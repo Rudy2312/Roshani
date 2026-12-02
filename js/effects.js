@@ -1,0 +1,726 @@
+/**
+ * Roshani Technologies – Visual Effects, Animations & Interactive UI
+ */
+
+(function (RT) {
+  "use strict";
+
+  const { $, $$ } = RT;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let mouseNormX = 0;
+  let mouseNormY = 0;
+
+  /* --------------------------------------------------------------------------
+     Page Loader (Water Wave Fill)
+     -------------------------------------------------------------------------- */
+  function initLoader() {
+    const ld = $("#ld");
+    const lp = $("#lp");
+    const waveFront = $("#ldWaveFront");
+    const waveBack = $("#ldWaveBack");
+    if (!ld || !lp) return;
+
+    let loaded = document.readyState === "complete";
+    window.addEventListener("load", () => {
+      loaded = true;
+    });
+
+    const buildWave = (pct, phase, amp) => {
+      const yBase = 215 - (pct / 100) * 205;
+      let d = `M 0 220 L 0 ${yBase.toFixed(1)}`;
+      for (let x = 0; x <= 900; x += 30) {
+        const y = yBase + Math.sin((x / 900) * Math.PI * 5 + phase) * amp;
+        d += ` L ${x} ${y.toFixed(1)}`;
+      }
+      return d + " L 900 220 Z";
+    };
+
+    const t0 = performance.now();
+    function step(t) {
+      const p = Math.min((t - t0) / 18, loaded ? 100 : 90);
+      const clamped = Math.max(0, p);
+      lp.textContent = Math.round(clamped);
+      ld.style.setProperty("--p", clamped + "%");
+
+      if (waveFront && waveBack) {
+        const phase = (t - t0) * 0.0055;
+        const amp = clamped >= 99 ? 0 : 10 * (1 - clamped / 130);
+        waveFront.setAttribute("d", buildWave(clamped, phase, amp));
+        waveBack.setAttribute("d", buildWave(clamped, -phase * 0.8 + 1.4, amp * 1.15));
+      }
+
+      if (p >= 100) {
+        ld.classList.add("out");
+        document.body.classList.remove("ld");
+        setTimeout(() => ld.remove(), 1200);
+        return;
+      }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* --------------------------------------------------------------------------
+     Hero 3D CAD Wireframe Sphere (HiDPI, Detailed Rings & Viewport-Aware)
+     -------------------------------------------------------------------------- */
+  function initHeroCanvas() {
+    const cv = $("#cv");
+    if (!cv) return;
+    const g = cv.getContext("2d");
+    if (!g) return;
+
+    let W = 0;
+    let H = 0;
+    let dpr = 1;
+    const COUNT = 130;
+    const pts = [];
+    for (let i = 0; i < COUNT; i++) {
+      const a = i * 2.39996;
+      const z = 1 - (2 * i) / COUNT;
+      const r = Math.sqrt(1 - z * z);
+      pts.push([Math.cos(a) * r, z, Math.sin(a) * r]);
+    }
+
+    // Precompute 3D great-circle ring samples (equatorial + 2 tilted CAD orbital rings)
+    const RING_STEPS = 56;
+    const rings = [
+      { tiltX: 0, tiltZ: 0, color: "rgba(30,50,36,0.30)", scale: 1.04 },
+      { tiltX: 1.05, tiltZ: 0.45, color: "rgba(196,85,47,0.34)", scale: 1.08 },
+      { tiltX: -0.85, tiltZ: 1.15, color: "rgba(46,74,54,0.22)", scale: 1.02 },
+    ].map((cfg) => {
+      const coords = [];
+      const cxT = Math.cos(cfg.tiltX);
+      const sxT = Math.sin(cfg.tiltX);
+      const czT = Math.cos(cfg.tiltZ);
+      const szT = Math.sin(cfg.tiltZ);
+      for (let k = 0; k <= RING_STEPS; k++) {
+        const th = (k / RING_STEPS) * Math.PI * 2;
+        const x0 = Math.cos(th) * cfg.scale;
+        const y0 = 0;
+        const z0 = Math.sin(th) * cfg.scale;
+        const y1 = y0 * cxT - z0 * sxT;
+        const z1 = y0 * sxT + z0 * cxT;
+        const x2 = x0 * czT - y1 * szT;
+        const y2 = x0 * szT + y1 * czT;
+        coords.push([x2, y2, z1]);
+      }
+      return { coords, color: cfg.color };
+    });
+
+    function resizeCanvas() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = cv.offsetWidth;
+      H = cv.offsetHeight;
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+    }
+
+    RT.resizeHeroCanvas = resizeCanvas;
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(resizeCanvas).observe(cv);
+    }
+
+    let heroVisible = true;
+    let rafId = 0;
+
+    function frame(t) {
+      rafId = 0;
+      if (W > 0 && H > 0 && heroVisible) {
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, W, H);
+
+        const isDesktop = W > 960;
+        const R = isDesktop ? Math.min(W * 0.23, H * 0.33) : Math.min(W * 0.34, H * 0.25);
+        const cx = isDesktop ? W * 0.74 : W * 0.5;
+        const cy = isDesktop ? H * 0.5 : H * 0.34;
+        const a = t / 4200 + mouseNormX * 0.9;
+        const b = mouseNormY * 0.75 + 0.25;
+        const cosA = Math.cos(a);
+        const sinA = Math.sin(a);
+        const cosB = Math.cos(b);
+        const sinB = Math.sin(b);
+
+        // 1. Project geodesic sphere points
+        const projected = new Array(COUNT);
+        for (let i = 0; i < COUNT; i++) {
+          const p = pts[i];
+          const x = p[0] * cosA - p[2] * sinA;
+          const z0 = p[0] * sinA + p[2] * cosA;
+          const y = p[1] * cosB - z0 * sinB;
+          const z = p[1] * sinB + z0 * cosB;
+          projected[i] = [cx + x * R, cy + y * R, z];
+        }
+
+        // 3. Batched back-hemisphere & front-hemisphere geodesic edges
+        const thresholdSq = R * R * 0.082;
+        g.lineWidth = 0.9;
+        g.strokeStyle = "rgba(46,74,54,0.12)";
+        g.beginPath();
+        for (let i = 0; i < COUNT; i++) {
+          const pi = projected[i];
+          if (pi[2] > 0.1) continue;
+          for (let j = i + 1; j < COUNT; j++) {
+            const pj = projected[j];
+            const dx = pi[0] - pj[0];
+            const dy = pi[1] - pj[1];
+            if (dx * dx + dy * dy < thresholdSq) {
+              g.moveTo(pi[0], pi[1]);
+              g.lineTo(pj[0], pj[1]);
+            }
+          }
+        }
+        g.stroke();
+
+        g.lineWidth = 1.1;
+        g.strokeStyle = "rgba(30,50,36,0.28)";
+        g.beginPath();
+        for (let i = 0; i < COUNT; i++) {
+          const pi = projected[i];
+          if (pi[2] <= 0.1) continue;
+          for (let j = i + 1; j < COUNT; j++) {
+            const pj = projected[j];
+            const dx = pi[0] - pj[0];
+            const dy = pi[1] - pj[1];
+            if (dx * dx + dy * dy < thresholdSq) {
+              g.moveTo(pi[0], pi[1]);
+              g.lineTo(pj[0], pj[1]);
+            }
+          }
+        }
+        g.stroke();
+
+        // 4. 3D CAD orbital rings
+        rings.forEach((ring) => {
+          g.strokeStyle = ring.color;
+          g.lineWidth = 1.25;
+          g.beginPath();
+          for (let k = 0; k <= RING_STEPS; k++) {
+            const p = ring.coords[k];
+            const x = p[0] * cosA - p[2] * sinA;
+            const z0 = p[0] * sinA + p[2] * cosA;
+            const y = p[1] * cosB - z0 * sinB;
+            const px = cx + x * R;
+            const py = cy + y * R;
+            if (k === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.stroke();
+        });
+
+        // 5. Crisp circular vertex nodes + terracotta key accents
+        for (let i = 0; i < COUNT; i++) {
+          const p = projected[i];
+          const isFront = p[2] > 0;
+          g.fillStyle = i % 5 === 0 ? "#C4552F" : isFront ? "#1E3224" : "rgba(46,74,54,0.45)";
+          g.beginPath();
+          g.arc(p[0], p[1], isFront ? 2.1 : 1.4, 0, Math.PI * 2);
+          g.fill();
+
+          if (isFront && i % 15 === 0) {
+            g.strokeStyle = "rgba(196,85,47,0.55)";
+            g.lineWidth = 1;
+            g.beginPath();
+            g.arc(p[0], p[1], 5.5, 0, Math.PI * 2);
+            g.stroke();
+          }
+        }
+      }
+      if (heroVisible && !reducedMotion) {
+        rafId = requestAnimationFrame(frame);
+      }
+    }
+
+    if (typeof IntersectionObserver !== "undefined") {
+      new IntersectionObserver(([entry]) => {
+        heroVisible = entry.isIntersecting;
+        if (heroVisible && !rafId) rafId = requestAnimationFrame(frame);
+      }).observe(cv);
+    }
+
+    rafId = requestAnimationFrame(frame);
+  }
+
+  /* --------------------------------------------------------------------------
+     Scroll Progress, Word Reveal & Section Masking
+     -------------------------------------------------------------------------- */
+  function initScrollEffects() {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in");
+          }
+        });
+      },
+      { threshold: 0.15 }
+    );
+
+    const observeReveal = () => $$(".rv:not(.in)").forEach((el) => io.observe(el));
+    observeReveal();
+    new MutationObserver(observeReveal).observe(document.body, { childList: true, subtree: true });
+
+    const big = $("#big");
+    let words = [];
+    if (big) {
+      big.innerHTML = big.textContent
+        .split(" ")
+        .map((w) => `<span>${w}</span>`)
+        .join(" ");
+      words = $$("#big span");
+      words.forEach((w) => {
+        w.style.display = "inline-block";
+        w.style.transition = "none";
+      });
+    }
+
+    let scrollScheduled = false;
+    function updateScroll() {
+      scrollScheduled = false;
+      const y = window.scrollY;
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      const bar = $("#bar");
+      if (bar) {
+        bar.style.width = (h > 0 ? (y / h) * 100 : 0) + "%";
+      }
+
+      const hd = $("#hd");
+      if (hd) hd.classList.toggle("s", y > 30);
+
+      const topBtn = $("#top");
+      if (topBtn) topBtn.classList.toggle("v", y > 600);
+
+      const cv = $("#cv");
+      if (cv && y < window.innerHeight * 1.2) {
+        cv.style.transform = `translate3d(0, ${y * 0.22}px, 0)`;
+      }
+
+      if (big && words.length && !reducedMotion) {
+        const r = big.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) {
+          const p = Math.min(1, Math.max(0, (window.innerHeight * 0.85 - r.top) / (window.innerHeight * 0.6 + r.height * 0.4)));
+          words.forEach((w, i) => {
+            const q = Math.min(1, Math.max(0, (p - (i / words.length) * 0.8) / 0.2));
+            w.style.opacity = 0.14 + 0.86 * q;
+            w.style.transform = `translateY(${(1 - q) * 8}px)`;
+          });
+        }
+      }
+
+      const se = $("#se");
+      if (se) {
+        const r = se.parentElement.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) {
+          se.style.setProperty("--p", Math.min(1, Math.max(0, (window.innerHeight * 0.9 - r.top) / (window.innerHeight * 0.7))));
+        }
+      }
+
+      $$("#main h2.rv").forEach((heading) => {
+        if (reducedMotion) {
+          heading.style.setProperty("--m", "100%");
+          return;
+        }
+        const r = heading.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) {
+          const pct = ((window.innerHeight * 0.96 - r.top) / (window.innerHeight * 0.42)) * 100;
+          heading.style.setProperty("--m", Math.min(100, Math.max(35, pct)) + "%");
+        }
+      });
+    }
+
+    function onScroll() {
+      if (!scrollScheduled) {
+        scrollScheduled = true;
+        requestAnimationFrame(updateScroll);
+      }
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    updateScroll();
+  }
+
+  /* --------------------------------------------------------------------------
+     Kinetic MaskedHeading (Draw. Model. Build.)
+     -------------------------------------------------------------------------- */
+  function initMaskedHeading() {
+    const mh = $("#mh");
+    if (!mh || !RT.createMaskedHeading) return;
+
+    RT.createMaskedHeading(mh, {
+      text: "Draw. Model. Build.",
+      tag: "h2",
+      mediaType: "image",
+      src: "assets/images/banner-cad.jpg",
+      fillScale: 1.3,
+      parallax: 30,
+      drift: 16,
+      hoverZoom: 0.06,
+      brightness: 1.1,
+      saturation: 1.15,
+      spotlight: true,
+      spotlightRadius: 180,
+      outline: true,
+      outlineColor: "#1E3224",
+      outlineWidth: 1.2,
+      reveal: "scale",
+      duration: 1.0,
+      stagger: 0.09,
+      trigger: "view",
+      textScale: 0.105,
+    });
+  }
+
+  RT.animateContent = function (selector, childSelector) {
+    $$(selector).forEach((container) => {
+      const kids = [...container.querySelectorAll(childSelector)];
+      if (reducedMotion) {
+        kids.forEach((k) => {
+          k.classList.remove("rv", "l", "r");
+          k.style.opacity = 1;
+        });
+        return;
+      }
+
+      kids.forEach((k) => {
+        k.classList.remove("rv", "l", "r");
+        k.style.opacity = 0;
+      });
+
+      new IntersectionObserver(
+        (entries, observer) => {
+          if (!entries[0].isIntersecting) return;
+          observer.disconnect();
+          kids.forEach((k, i) => {
+            k.animate(
+              [
+                { opacity: 0, transform: "translateY(100px)" },
+                { opacity: 1, transform: "none" },
+              ],
+              {
+                duration: 800,
+                delay: i * 80,
+                easing: "cubic-bezier(.215,.61,.355,1)",
+              }
+            );
+            setTimeout(() => {
+              k.style.opacity = 1;
+            }, 800 + i * 80);
+          });
+        },
+        { threshold: 0.1 }
+      ).observe(container);
+    });
+  };
+
+  /* --------------------------------------------------------------------------
+     Gooey Nav (Configurable), Scroll-Spy, Cursor & Magnetic Interactions
+     -------------------------------------------------------------------------- */
+  RT.createGooeyNav = function (container, options) {
+    if (!container) return null;
+
+    const config = Object.assign(
+      {
+        initialActiveIndex: 0,
+        theme: "dark",
+        size: "md",
+        frame: true,
+        particleCount: 15,
+        spread: 56,
+        animationTime: 600,
+        timeVariance: 300,
+        gooeyness: 0.5,
+        wobble: 0.5,
+        hoverEffect: true,
+        onChange: null,
+      },
+      options || {}
+    );
+
+    container.dataset.theme = config.theme;
+    container.dataset.size = config.size;
+    container.dataset.frame = String(config.frame);
+
+    // Tune SVG gooey filter blur from gooeyness (0..1)
+    const blurNode = $("#goo feGaussianBlur");
+    if (blurNode) {
+      blurNode.setAttribute("stdDeviation", (3 + config.gooeyness * 6).toFixed(1));
+    }
+
+    const links = [...container.querySelectorAll("a")];
+    if (!links.length) return null;
+
+    const layer = document.createElement("span");
+    layer.className = "gn-l";
+    layer.innerHTML = '<span class="gn-b"></span>';
+    container.prepend(layer);
+    const blob = layer.firstChild;
+
+    let activeIndex = Math.max(0, Math.min(config.initialActiveIndex, links.length - 1));
+    links.forEach((a, idx) => a.classList.toggle("act", idx === activeIndex));
+
+    const moveBlob = (el, withWobble, instant) => {
+      if (!el) {
+        blob.style.opacity = 0;
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      const p = container.getBoundingClientRect();
+      if (!r.width) return;
+
+      const x = r.left - p.left;
+      if (instant) {
+        blob.style.transition = "none";
+      }
+      blob.style.opacity = 1;
+      blob.style.width = r.width + "px";
+      blob.style.transform = `translateX(${x}px)`;
+      if (instant) {
+        void blob.offsetWidth;
+        blob.style.transition = "";
+      }
+
+      if (withWobble && !instant && config.wobble > 0 && !reducedMotion) {
+        const sx = 1 + config.wobble * 0.16;
+        const sy = 1 - config.wobble * 0.14;
+        blob.animate(
+          [
+            { transform: `translateX(${x}px) scale(1, 1)` },
+            { transform: `translateX(${x}px) scale(${sx}, ${sy})` },
+            { transform: `translateX(${x}px) scale(0.96, 1.04)` },
+            { transform: `translateX(${x}px) scale(1, 1)` },
+          ],
+          { duration: 420, easing: "cubic-bezier(.34,1.56,.64,1)" }
+        );
+      }
+    };
+
+    const burst = (el) => {
+      if (reducedMotion || config.particleCount <= 0) return;
+      const r = el.getBoundingClientRect();
+      const p = container.getBoundingClientRect();
+      const x = r.left - p.left + r.width / 2;
+      const y = p.height / 2;
+
+      for (let i = 0; i < config.particleCount; i++) {
+        const dot = document.createElement("i");
+        dot.className = "gn-p";
+        dot.style.left = x + "px";
+        dot.style.top = y + "px";
+        layer.appendChild(dot);
+
+        const angle = Math.random() * Math.PI * 2;
+        const dist = config.spread * (0.4 + Math.random());
+        const duration =
+          config.animationTime + (Math.random() - 0.5) * 2 * config.timeVariance;
+        const anim = dot.animate(
+          [
+            { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+            {
+              transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px),calc(-50% + ${Math.sin(angle) * dist}px)) scale(0)`,
+              opacity: 0.9,
+            },
+          ],
+          { duration: Math.max(150, duration), easing: "cubic-bezier(.2,.7,.2,1)" }
+        );
+        anim.onfinish = () => dot.remove();
+        setTimeout(() => dot.remove(), Math.max(150, duration) + 100);
+      }
+    };
+
+    const setActive = (index, triggerBurst) => {
+      if (index < 0 || index >= links.length) return;
+      activeIndex = index;
+      links.forEach((a, idx) => a.classList.toggle("act", idx === index));
+      moveBlob(links[index], triggerBurst);
+      if (triggerBurst) burst(links[index]);
+      if (typeof config.onChange === "function") {
+        config.onChange(index, {
+          label: links[index].textContent.trim(),
+          href: links[index].getAttribute("href"),
+        });
+      }
+    };
+
+    links.forEach((a, idx) => {
+      if (config.hoverEffect) {
+        a.addEventListener("mouseenter", () => moveBlob(a, false));
+      }
+      a.addEventListener("click", () => {
+        setActive(idx, true);
+      });
+    });
+
+    container.addEventListener("mouseleave", () => moveBlob(links[activeIndex], false, false));
+    window.addEventListener("resize", () => moveBlob(links[activeIndex], false, true));
+    window.addEventListener("load", () => moveBlob(links[activeIndex], false, true));
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => moveBlob(links[activeIndex], false, true));
+    }
+    moveBlob(links[activeIndex], false, true);
+    requestAnimationFrame(() => moveBlob(links[activeIndex], false, true));
+
+    return { setActive, getActiveLink: () => links[activeIndex] };
+  };
+
+  function initGooeyNavAndScrollSpy() {
+    const lk = $("#lk");
+    const gooey = RT.createGooeyNav(lk, {
+      initialActiveIndex: 0,
+      theme: "dark",
+      size: "md",
+      frame: true,
+      particleCount: 15,
+      spread: 56,
+      animationTime: 600,
+      timeVariance: 300,
+      gooeyness: 0.5,
+      wobble: 0.5,
+      hoverEffect: true,
+    });
+
+    const links = lk ? [...lk.querySelectorAll("a")] : [];
+    const spy = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && gooey) {
+            const idx = links.findIndex(
+              (a) => a.getAttribute("href") === "#" + entry.target.id
+            );
+            if (idx >= 0 && !lk.matches(":hover")) {
+              gooey.setActive(idx, false);
+            }
+          }
+        });
+      },
+      { rootMargin: "-45% 0px -50% 0px" }
+    );
+    $$("#main section[id]").forEach((sec) => spy.observe(sec));
+  }
+
+  function initCursorAndHoverEffects() {
+    const cur = $("#cur");
+    const cr = $("#cr");
+    const ci = cr ? cr.firstChild : null;
+
+    let activeBtn = null;
+    let activeCard = null;
+
+    window.addEventListener("pointermove", (e) => {
+      mouseNormX = e.clientX / window.innerWidth - 0.5;
+      mouseNormY = e.clientY / window.innerHeight - 0.5;
+
+      if (cur) {
+        cur.style.transform = `translate3d(${e.clientX - 7}px,${e.clientY - 7}px,0)`;
+      }
+
+      if (e.pointerType !== "touch") {
+        const target = e.target.closest ? e.target : null;
+        const t = target && target.closest(".rf,.cc");
+        if (t) {
+          const r = t.getBoundingClientRect();
+          t.style.setProperty("--x", e.clientX - r.left + "px");
+          t.style.setProperty("--y", e.clientY - r.top + "px");
+        }
+
+        const btn = target && target.closest(".btn");
+        if (activeBtn && activeBtn !== btn) {
+          activeBtn.style.removeProperty("--mx");
+          activeBtn.style.removeProperty("--my");
+        }
+        activeBtn = btn;
+        if (btn) {
+          const r = btn.getBoundingClientRect();
+          btn.style.setProperty("--mx", (e.clientX - r.left - r.width / 2) * 0.18 + "px");
+          btn.style.setProperty("--my", (e.clientY - r.top - r.height / 2) * 0.28 + "px");
+        }
+
+        const card = target && target.closest(".cc,.pc");
+        if (activeCard && activeCard !== card) {
+          activeCard.style.removeProperty("--rx");
+          activeCard.style.removeProperty("--ry");
+        }
+        activeCard = card;
+        if (card && !reducedMotion) {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty("--ry", ((e.clientX - r.left) / r.width - 0.5) * 10 + "deg");
+          card.style.setProperty("--rx", -((e.clientY - r.top) / r.height - 0.5) * 10 + "deg");
+        }
+
+        if (cur) {
+          cur.classList.toggle(
+            "h",
+            !!(target && target.closest("a,button,.cc,.pc,.chip,summary,.ag div,select"))
+          );
+        }
+      }
+    });
+
+    if (cr && ci) {
+      let x = -100;
+      let y = -100;
+      let rx = -100;
+      let ry = -100;
+      const labels = [
+        [".cc", "View"],
+        [".pc", "Open"],
+        [".ag div", "Explore"],
+        [".ct", "Drag"],
+      ];
+
+      window.addEventListener("pointermove", (e) => {
+        x = e.clientX;
+        y = e.clientY;
+        const target = e.target.closest ? e.target : null;
+        if (!target) return;
+
+        const interactive = target.closest("a,button,.cc,.pc,.chip,summary,.ag div,.ct,select,label");
+        const input = target.closest("input,textarea");
+        let label = "";
+        if (!target.closest("a,button,.chip")) {
+          labels.forEach(([sel, text]) => {
+            if (target.closest(sel)) label = text;
+          });
+        }
+        cr.classList.toggle("v", !!label);
+        cr.classList.toggle("h", !!interactive && !label);
+        cr.classList.toggle("tx", !!input);
+        if (ci.textContent !== label) ci.textContent = label;
+      });
+
+      window.addEventListener("pointerdown", () => cr.classList.add("d"));
+      window.addEventListener("pointerup", () => cr.classList.remove("d"));
+      document.addEventListener("mouseleave", () => {
+        cr.style.opacity = 0;
+      });
+      document.addEventListener("mouseenter", () => {
+        cr.style.opacity = 1;
+      });
+
+      function follow() {
+        rx += (x - rx) * 0.16;
+        ry += (y - ry) * 0.16;
+        cr.style.transform = `translate(${rx}px,${ry}px)`;
+        requestAnimationFrame(follow);
+      }
+      requestAnimationFrame(follow);
+    }
+  }
+
+  RT.initEffects = function () {
+    $$(".sw").forEach((swatch) => {
+      swatch.innerHTML = ["#1E3224", "#2E4A36", "#CDBBA5", "#E9DCCB", "#C4552F"]
+        .map((c) => `<i style="background:${c}"></i>`)
+        .join("");
+    });
+
+    initLoader();
+    initHeroCanvas();
+    initScrollEffects();
+    initMaskedHeading();
+    initGooeyNavAndScrollSpy();
+    initCursorAndHoverEffects();
+  };
+})(window.RT);

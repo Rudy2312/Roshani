@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roshani Technologies – CAD, BIM &amp; Product Design Training, Vadodara</title>
+<meta name="description" content="Professional CAD, BIM and product design training in Vadodara: AutoCAD, Revit, Tekla, SketchUp, Rhino, Grasshopper, CATIA, Inventor, iLogic and Fusion 360.">
+<meta property="og:title" content="Roshani Technologies – Engineering Ideas Into Reality"><meta property="og:type" content="website">
+<style>
+:root{color-scheme:dark;--bg:#10192F;--bg2:#1F2937;--tx:#F9FAFB;--mu:#A9B1BE;--te:#D9BE98;--gr:linear-gradient(135deg,#10192F,#3A3A3D 55%,#C4552F);--or:#C4552F;--ln:rgba(255,255,255,.12);--card:rgba(255,255,255,.04);--f:"Helvetica Neue",Arial,sans-serif}
+
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+*,*:before,*:after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--f);overflow-x:hidden;line-height:1.5}
+a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-weight:600;letter-spacing:-.03em;line-height:1;margin:0}
+.w{max-width:1240px;margin:auto;padding:0 clamp(18px,4vw,40px)}
+section{padding:clamp(70px,11vw,150px) 0}
+.eyebrow{color:var(--te);font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;margin-bottom:18px}
+h2{font-size:clamp(2.2rem,6vw,5rem)}
+.rv{opacity:0;transform:translateY(46px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+.rv.in{opacity:1;transform:none}
+#bar{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--te),var(--or));width:0;z-index:99}
+header{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:50;transition:.4s}
+header.s{background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--ln)}
+body:before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:49;background:var(--bg)}
+nav{display:flex;align-items:center;justify-content:space-between;height:68px}
+.logo{font-weight:700;letter-spacing:-.02em}.logo b{color:var(--or)}
+.links{display:flex;gap:28px;font-size:.92rem}.links a{color:var(--mu);transition:.3s}.links a:hover{color:var(--tx)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 24px;border-radius:99px;border:1px solid var(--ln);background:none;cursor:pointer;transition:.35s;font-size:.95rem;min-height:44px}
+.btn.p{background:var(--or);border-color:var(--or);color:#fff}.btn:hover{transform:translateY(-3px);box-shadow:0 12px 30px -10px var(--or)}
+#mb{display:none;background:none;border:1px solid var(--ln);border-radius:10px;width:44px;height:44px;cursor:pointer}
+@media(max-width:860px){#mb{display:block}.links{position:fixed;inset:68px 0 auto;background:var(--bg);flex-direction:column;padding:24px;gap:18px;border-bottom:1px solid var(--ln);transform:translateY(-130%);transition:.4s;font-size:1.2rem}.links.o{transform:none}nav>.btn{display:none}}
+#hero{min-height:100svh;display:flex;align-items:flex-end;position:relative;padding:120px 0 60px;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#hero h1{font-size:clamp(3rem,10.5vw,10rem);max-width:12ch}
+#hero h1 span{display:inline-block;overflow:hidden;vertical-align:top}
+#hero h1 i{display:inline-block;font-style:normal;transform:translateY(110%);animation:up 1s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:calc(var(--i)*.12s + .2s)}
+@keyframes up{to{transform:none}}
+#hero p{max-width:520px;color:var(--mu);font-size:1.1rem;margin:28px 0}
+.hb{position:relative;z-index:2}.cta{display:flex;gap:12px;flex-wrap:wrap}
+.mq{border-block:1px solid var(--ln);overflow:hidden;padding:22px 0;white-space:nowrap}
+.mq div{display:inline-block;animation:mq 40s linear infinite;font-size:clamp(1.6rem,4vw,3rem);letter-spacing:-.02em}
+.mq span{margin:0 28px}.mq em{color:var(--or);font-style:normal}
+@keyframes mq{to{transform:translateX(-50%)}}
+.big{font-size:clamp(1.6rem,4vw,3.2rem);line-height:1.15;letter-spacing:-.02em;max-width:22ch}
+.big span{opacity:.18;transition:opacity .4s}.big span.on{opacity:1}
+.tools{display:grid;gap:14px;grid-template-columns:1fr 1fr 1fr;margin-bottom:34px}
+@media(max-width:700px){.tools{grid-template-columns:1fr}}
+.tools>*{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;width:100%}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin:30px 0 20px}
+.chip{padding:10px 18px;border-radius:99px;border:1px solid var(--ln);background:none;cursor:pointer;min-height:44px;transition:.3s}
+.chip.a{background:var(--te);border-color:var(--te);color:#fff}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.cc{background:var(--card);border:1px solid var(--ln);border-radius:22px;overflow:hidden;transition:.5s cubic-bezier(.2,.7,.2,1);display:flex;flex-direction:column}
+.cc:hover{transform:translateY(-10px);border-color:var(--te)}
+.th{height:170px;position:relative;overflow:hidden;background:var(--bg2)}
+.th svg{width:100%;height:100%;transition:transform .8s}.cc:hover .th svg{transform:scale(1.15) rotate(4deg)}
+.th b{position:absolute;left:16px;bottom:12px;font-size:2.4rem;opacity:.9;letter-spacing:-.04em}
+.cb{padding:22px;display:flex;flex-direction:column;gap:12px;flex:1}
+.cb small{color:var(--te);letter-spacing:.12em;text-transform:uppercase;font-size:.7rem}
+.cb h3{font-size:1.4rem}.cb p{color:var(--mu);margin:0;font-size:.93rem}
+.tp{display:flex;flex-wrap:wrap;gap:6px}.tp span{font-size:.75rem;border:1px solid var(--ln);padding:3px 10px;border-radius:99px;color:var(--mu)}
+.ac{display:flex;gap:8px;margin-top:auto;flex-wrap:wrap}.ac .btn{padding:10px 16px;font-size:.85rem}
+.sv{display:grid;gap:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));border-top:1px solid var(--ln);margin-top:50px}
+.sv div{padding:30px 24px 30px 0;border-bottom:1px solid var(--ln);transition:.4s}
+.sv div:hover{padding-left:14px;color:var(--te)}.sv h3{font-size:1.35rem;margin-bottom:10px}.sv p{margin:0 0 12px;color:var(--mu);font-size:.92rem}.sv a{font-size:.85rem;color:var(--or)}
+.pj{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.pc{aspect-ratio:4/5;border-radius:20px;position:relative;overflow:hidden;cursor:pointer;border:1px solid var(--ln);background:var(--bg2)}
+.pc svg{position:absolute;inset:0;width:100%;height:100%;transition:transform .8s}.pc:hover svg{transform:scale(1.12)}
+.pc div{position:absolute;inset:auto 0 0;padding:18px;background:linear-gradient(transparent,rgba(5,10,20,.88));color:#fff;transition:.4s}
+.pc small{opacity:.7;display:block;font-size:.75rem}.pc p{margin:6px 0 0;font-size:.85rem;max-height:0;overflow:hidden;opacity:0;transition:.5s}.pc:hover p,.pc:focus p{max-height:90px;opacity:.9}
+.mt{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));counter-reset:s}
+.mt div{border-top:2px solid var(--te);padding-top:18px;counter-increment:s}
+.mt div:before{content:"0" counter(s);color:var(--or);font-size:.9rem}.mt h3{font-size:1.5rem;margin:10px 0}.mt p{color:var(--mu);margin:0}
+details{border-bottom:1px solid var(--ln);padding:22px 0}summary{cursor:pointer;font-size:1.25rem;list-style:none;display:flex;justify-content:space-between}
+summary:after{content:"+";color:var(--or)}details[open] summary:after{content:"–"}details p{color:var(--mu);max-width:60ch}
+form{display:grid;gap:14px}.fr{display:grid;gap:14px;grid-template-columns:1fr 1fr}@media(max-width:600px){.fr{grid-template-columns:1fr}}
+form input,form select,form textarea{width:100%;background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;min-height:46px}
+form input:focus,form select:focus,form textarea:focus,.btn:focus-visible,.chip:focus-visible{outline:2px solid var(--te);outline-offset:2px}
+.er{color:var(--or);font-size:.8rem;min-height:1em}.ok{padding:14px;border:1px solid var(--te);border-radius:12px;color:var(--te)}
+.two{display:grid;gap:50px;grid-template-columns:1fr 1fr}@media(max-width:860px){.two{grid-template-columns:1fr}}
+#det{display:none;padding-top:130px}.dm{border-bottom:1px solid var(--ln);padding:16px 0;display:flex;gap:16px}.dm b{color:var(--or);min-width:2.5ch}
+.note{font-size:.8rem;color:var(--mu);border:1px dashed var(--ln);padding:10px 14px;border-radius:10px}
+footer{border-top:1px solid var(--ln);padding:60px 0 40px;color:var(--mu);font-size:.9rem}
+.fg{display:grid;gap:30px;grid-template-columns:2fr 1fr 1fr}@media(max-width:700px){.fg{grid-template-columns:1fr}}
+#top{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:48px;height:48px;border-radius:50%;border:1px solid var(--ln);background:var(--bg2);cursor:pointer;opacity:0;pointer-events:none;transition:.4s;z-index:40}
+#top.v{opacity:1;pointer-events:auto}
+#cur{position:fixed;width:14px;height:14px;border-radius:50%;background:var(--or);pointer-events:none;z-index:99;mix-blend-mode:screen;transition:width .3s,height .3s;display:none}
+@media(hover:hover) and (pointer:fine){#cur{display:block}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}#hero h1 i{transform:none}}
+h2{background:linear-gradient(90deg,var(--tx) var(--m,100%),color-mix(in srgb,var(--tx) 16%,transparent) var(--m,100%));-webkit-background-clip:text;background-clip:text;color:transparent}
+.rv.l:not(.in){transform:translateX(-60px)}.rv.r:not(.in){transform:translateX(60px)}
+.mq{-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}.mq:hover div{animation-play-state:paused}
+.ct{position:absolute;right:6vw;top:22%;width:150px;color:var(--mu);z-index:2;animation:rot 18s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}@media(max-width:700px){.ct{display:none}}
+.cc{position:relative}.rf{position:relative;overflow:hidden}.rf:before,.cc:before{content:"";position:absolute;inset:0;z-index:2;background:radial-gradient(300px circle at var(--x,50%) var(--y,50%),rgba(255,255,255,.15),transparent 60%);opacity:0;transition:.4s;pointer-events:none}.rf:hover:before,.cc:hover:before{opacity:1}
+.se{padding:0 clamp(10px,2vw,30px)}.se-b{position:relative;height:80vh;margin:auto;overflow:hidden;width:calc(40% + 60%*var(--p,0));min-width:260px;border-radius:calc(48px - 48px*var(--p,0));background:var(--bg2)}.se-b svg{position:absolute;inset:0;width:100%;height:100%}.se-b h2{position:absolute;left:5%;bottom:8%;max-width:12ch;color:#fff;-webkit-text-fill-color:#fff;background:none;font-size:clamp(2rem,6vw,5rem)}
+.ag{display:flex;gap:10px;height:420px;margin-top:40px}.ag div{flex:1;position:relative;overflow:hidden;border-radius:20px;cursor:pointer;transition:flex .7s cubic-bezier(.2,.7,.2,1);border:1px solid var(--ln)}.ag div.on{flex:4.33}.ag svg{position:absolute;inset:0;width:100%;height:100%}.ag b{position:absolute;left:16px;bottom:14px;color:#fff;font-size:1.2rem;text-shadow:0 2px 12px #000}@media(max-width:700px){.ag{flex-direction:column;height:auto}.ag div{flex:none;height:70px}.ag div.on{height:220px}}
+#pt{display:none}.cardp{background:var(--card);border:1px solid var(--ln);border-radius:20px;padding:22px;margin:16px 0;position:relative;overflow:hidden}.cardp h3{font-size:1.4rem;margin-bottom:12px}.cardp input:not([type=checkbox]),.cardp select,.cardp textarea{width:100%;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:12px;margin:6px 0;min-height:44px}.cardp .btn{margin-top:6px}.pg{display:grid;gap:16px;grid-template-columns:1fr 1fr}@media(max-width:700px){.pg{grid-template-columns:1fr}}.pb{height:8px;background:var(--ln);border-radius:9px;margin:12px 0}.pb i{display:block;height:100%;background:linear-gradient(90deg,var(--te),var(--or));border-radius:9px;transition:width .6s}.dm input{width:20px;height:20px;margin-right:10px}.dm{align-items:center}
+.mh{font-size:clamp(2.6rem,11.5vw,12rem);text-align:center;font-weight:700;letter-spacing:-.03em;line-height:1.06;margin:0;background-size:125% 125%;background-position:50% 50%;-webkit-background-clip:text;background-clip:text;color:transparent;clip-path:inset(0 0 100% 0);transition:clip-path 1.1s cubic-bezier(.16,1,.3,1)}.mh.in{clip-path:inset(0)}
+.ct{pointer-events:auto;cursor:grab;touch-action:none}
+.mq span{display:inline-block;transition:transform .4s}.mq span:hover{transform:scale(1.15)}
+.rf{background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.04) 45%,rgba(255,255,255,.16));backdrop-filter:blur(6px);border-color:rgba(255,255,255,.3)}.rf:after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.22) 50%,transparent 60%);transform:translateX(-100%);animation:sh 4.5s infinite;pointer-events:none}@keyframes sh{to{transform:translateX(100%)}}
+/* hover layer */
+.links a{position:relative;padding:4px 0}.links a:after{content:"";position:absolute;left:0;bottom:-2px;height:2px;width:100%;background:linear-gradient(90deg,var(--te),var(--or));transform:scaleX(0);transform-origin:right;transition:transform .45s cubic-bezier(.2,.7,.2,1)}.links a:hover:after{transform:scaleX(1);transform-origin:left}
+.logo{display:inline-block;transition:letter-spacing .5s,color .4s}.logo:hover{letter-spacing:.12em;color:var(--te)}
+.btn{position:relative;overflow:hidden;transform:translate(var(--mx,0),var(--my,0));transition:transform .25s ease-out,box-shadow .35s,border-color .3s,background .3s}.btn:before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-120%);transition:transform .7s}.btn:hover:before{transform:translateX(120%)}.btn:hover{transform:translate(var(--mx,0),calc(var(--my,0) - 3px));border-color:var(--te)}.btn.p:hover{border-color:var(--or)}.btn:active{transform:scale(.95)}
+.chip:hover{transform:translateY(-3px);border-color:var(--te);box-shadow:0 8px 20px -10px var(--te)}
+.cc:hover{transform:perspective(900px) translateY(-10px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));box-shadow:0 30px 60px -30px var(--te)}.cc{transition:transform .25s ease-out,border-color .4s,box-shadow .5s}.th b{transition:transform .6s,letter-spacing .6s}.cc:hover .th b{transform:translateX(10px);letter-spacing:.06em}.tp span{transition:.3s}.tp span:hover{background:var(--te);border-color:var(--te);color:#fff;transform:translateY(-2px)}.cb h3{transition:color .3s}.cc:hover h3{color:var(--te)}
+.sv div{position:relative;background:linear-gradient(90deg,var(--card),transparent) no-repeat;background-size:0 100%;transition:.5s}.sv div:hover{background-size:100% 100%}.sv a{display:inline-block;transition:transform .4s}.sv div:hover a{transform:translateX(10px)}
+.pc{transition:transform .25s ease-out,border-color .4s,box-shadow .5s}.pc:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1.03);border-color:var(--or);box-shadow:0 30px 60px -30px var(--or)}
+.mt div{transition:transform .5s cubic-bezier(.2,.7,.2,1),border-color .4s}.mt div:hover{transform:translateY(-8px);border-color:var(--or)}.mt div:hover h3{color:var(--te)}.mt h3{transition:color .3s}
+details{transition:padding .4s,background .4s}details:hover{padding-left:14px;background:var(--card)}summary{transition:color .3s}details:hover summary{color:var(--te)}
+.cardp{transition:transform .4s,border-color .4s,box-shadow .4s}.cardp:hover{transform:translateY(-4px);border-color:var(--te);box-shadow:0 20px 40px -26px var(--te)}
+.dm{transition:padding .3s,color .3s}.dm:hover{padding-left:10px;color:var(--te)}
+form input,form select,form textarea{transition:border-color .3s,box-shadow .3s,transform .3s}form input:hover,form select:hover,form textarea:hover{border-color:var(--te)}form input:focus,form textarea:focus{transform:translateY(-2px);box-shadow:0 10px 24px -14px var(--te)}
+.big span:hover{color:var(--te)}#hero h1 i{transition:color .3s}#hero h1 span:hover i{color:var(--te)}
+.mh{transition:clip-path 1.1s cubic-bezier(.16,1,.3,1),filter .6s}.mh:hover{filter:saturate(1.5) drop-shadow(0 0 30px rgba(47,209,201,.3))}
+.ct{transition:color .4s}.ct:hover{color:var(--te)}
+.ag svg{transition:filter .6s,transform .8s}.ag div:not(.on) svg{filter:brightness(.55)}.ag div:hover svg{transform:scale(1.1)}.ag b{transition:transform .5s}.ag div.on b{transform:translateY(-6px) scale(1.15);transform-origin:left}
+#top{transition:.4s}#top:hover{background:var(--or);transform:translateY(-6px)}#mb:hover{border-color:var(--te)}
+footer a{transition:.3s;display:inline-block}footer a:hover{color:var(--te);transform:translateX(6px)}
+#cur{margin:0;transition:width .3s,height .3s,margin .3s,opacity .3s}#cur.h{width:56px;height:56px;margin:-21px 0 0 -21px;opacity:.45}
+/* Obsidian Ember */
+#hero{background:linear-gradient(165deg,#10192F 0%,#3A3A3D 65%,rgba(196,85,47,.5) 135%)}footer{background:linear-gradient(180deg,#10192F,#3A3A3D)}.se-b{background:var(--gr)}
+.btn.p{background:linear-gradient(135deg,#C4552F,#D9BE98);color:#10192F;border-color:transparent;font-weight:600}.btn.p:hover{border-color:var(--te);box-shadow:0 12px 26px -12px #C4552F}.btn:hover{box-shadow:0 10px 24px -14px #C4552F}
+.chip.a{background:linear-gradient(135deg,#C4552F,#D9BE98);border-color:transparent;color:#10192F}.tp span:hover{background:var(--or);border-color:var(--or);color:#10192F}
+.er{color:var(--te)}.ok{border-color:var(--te);color:var(--te)}.pc div{background:linear-gradient(transparent,rgba(17,24,39,.92))}
+.cc:hover,.cardp:hover,.chip:hover{box-shadow:0 22px 44px -30px #C4552F}.cc:hover{border-color:var(--te)}.mh:hover{filter:saturate(1.3) drop-shadow(0 0 24px rgba(196,85,47,.3))}
+.pb i,#bar,.ld-b{background:linear-gradient(90deg,#C4552F,#D9BE98)}
+/* loader */
+#ld{position:fixed;inset:0;z-index:300;background:linear-gradient(160deg,#10192F,#3A3A3D 70%,#C4552F 170%);display:flex;align-items:center;justify-content:center;transition:transform 1s cubic-bezier(.76,0,.24,1);animation:ldf 0s 8s forwards}@keyframes ldf{to{visibility:hidden}}#ld.out{transform:translateY(-100%)}
+.ld-n{font-size:clamp(3rem,16vw,15rem);font-weight:700;letter-spacing:-.04em;line-height:1;color:transparent;-webkit-text-stroke:1px rgba(249,250,251,.35);background:linear-gradient(0deg,#D9BE98,#C4552F) no-repeat 0 100%/100% var(--p,0%);-webkit-background-clip:text;background-clip:text}
+.ld-p{position:absolute;left:clamp(18px,4vw,40px);bottom:calc(28px + env(safe-area-inset-bottom,0px));font-size:.85rem;color:var(--mu);letter-spacing:.12em;text-transform:uppercase}.ld-p b{color:var(--tx);font-weight:500;display:inline-block;min-width:3ch;text-align:right}.ld-b{position:absolute;left:0;bottom:0;height:3px;width:var(--p,0%)}
+body.ld{overflow:hidden}body.ld #hero h1 i{animation-play-state:paused}
+/* Fabric palette: navy, olive, beige, terracotta, charcoal */
+:root{--bg:#10192F;--bg2:#1A2850;--tx:#F3EAD7;--mu:#BDB19A;--te:#D9BE98;--or:#C4552F;--ol:#6F7340;--ln:rgba(243,234,215,.14);--card:rgba(243,234,215,.05);--gr:linear-gradient(135deg,#10192F,#3A3A3D 50%,#A8442A)}
+#hero{background:radial-gradient(60% 55% at 85% 95%,rgba(168,68,42,.4),transparent),linear-gradient(165deg,#10192F 0%,#1A2850 60%,#3A3A3D 120%)}footer{background:linear-gradient(180deg,#10192F,#1d1d22)}
+#method{background:linear-gradient(180deg,#2C2F1B,#3A3D22)!important}#faq{background:#2B2B2E!important}
+#contact{--tx:#1F2937;--mu:#4A4338;--te:#8A2F19;--ln:rgba(31,41,55,.25);--card:rgba(255,255,255,.45);background:#CDB594;color:var(--tx)}
+.btn.p{background:linear-gradient(135deg,#A8442A,#C4552F);color:#fff;border-color:transparent}.btn.p:hover{border-color:var(--te);box-shadow:0 12px 26px -12px #C4552F}
+.chip.a{background:linear-gradient(135deg,#A8442A,#C4552F);color:#fff;border-color:transparent}.tp span:hover{background:var(--or);border-color:var(--or);color:#fff}
+.pb i,#bar,.ld-b{background:linear-gradient(90deg,#4A4D2B,#C4552F,#D9BE98)}
+.cc:hover,.cardp:hover,.chip:hover{box-shadow:0 22px 44px -30px #C4552F}.mh:hover{filter:saturate(1.2) drop-shadow(0 0 24px rgba(196,85,47,.3))}
+#ld{background:linear-gradient(160deg,#10192F,#1A2850 60%,#3A3A3D)}.ld-n{background:linear-gradient(0deg,#D9BE98,#C4552F) no-repeat 0 100%/100% var(--p,0%);-webkit-background-clip:text;background-clip:text}
+.sw{display:flex;height:8px}.sw i{flex:1;transition:flex .5s}.sw i:hover{flex:3}
+/* neoleaf-style features */
+.links a.act{color:var(--tx)}.links a.act:after{transform:scaleX(1)}
+.stat{display:flex;flex-direction:column;align-items:flex-start}.stat b{font-size:clamp(5rem,16vw,12rem);line-height:1;letter-spacing:-.05em;color:var(--te);font-weight:600}.stat span{color:var(--mu);text-transform:uppercase;letter-spacing:.2em;font-size:.8rem}
+.kf div{display:grid;grid-template-columns:80px 1fr 1.2fr;gap:24px;padding:32px 0;border-top:1px solid var(--ln);align-items:baseline;transition:padding .4s,background .4s}.kf div:hover{padding-left:16px;background:linear-gradient(90deg,var(--card),transparent)}.kf b{color:var(--or)}.kf h3{font-size:1.6rem}.kf p{color:var(--mu);margin:0}@media(max-width:700px){.kf div{grid-template-columns:1fr;gap:8px}}
+.qf{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start}.qf .st{grid-column:1/-1}.qf input{width:100%;background:rgba(16,25,47,.55);border:1px solid var(--ln);border-radius:12px;padding:14px;min-height:46px}
+.md{position:fixed;inset:0;z-index:150;background:rgba(10,14,28,.72);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .4s;padding:18px}.md.open{opacity:1;pointer-events:auto}
+.mdb{background:var(--bg2);border:1px solid var(--ln);border-radius:24px;padding:28px;width:min(100%,520px);max-height:90vh;overflow:auto;position:relative;transform:translateY(30px) scale(.97);transition:transform .5s cubic-bezier(.2,.7,.2,1)}.md.open .mdb{transform:none}.mdb h3{font-size:2rem;margin-bottom:18px}.x{position:absolute;right:14px;top:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--ln);background:none;cursor:pointer;font-size:1.4rem}.x:hover{border-color:var(--te)}.cn{display:flex;gap:10px;align-items:flex-start;font-size:.85rem;color:var(--mu)}.cn input{width:20px;min-height:20px;margin-top:2px}
+/* gooey nav */
+@media(min-width:861px){.links{position:relative;padding:6px;gap:2px;border:1px solid var(--ln);border-radius:99px;background:rgba(16,25,47,.55);backdrop-filter:blur(10px)}.links a{position:relative;z-index:2;padding:8px 14px;font-size:.88rem;border-radius:99px}.links a:after{display:none}.links a.act{color:#fff}}
+.gn-l{position:absolute;inset:0;filter:url(#goo);pointer-events:none;z-index:1}.gn-b{position:absolute;left:0;top:6px;bottom:6px;width:0;border-radius:99px;background:linear-gradient(135deg,#A8442A,#C4552F);opacity:0;transition:transform .6s cubic-bezier(.34,1.56,.64,1),width .6s cubic-bezier(.34,1.56,.64,1),opacity .3s}.gn-p{position:absolute;width:9px;height:9px;border-radius:50%;background:#C4552F}@media(max-width:860px){.gn-l{display:none}.links a.act{color:var(--te)}}
+/* animated cursor */
+#cr,#cur{display:none}@media(hover:hover) and (pointer:fine){#cr{display:block;position:fixed;left:0;top:0;z-index:999;pointer-events:none;transition:opacity .3s}#cur{z-index:999}html,body,a,button,summary,label,.cc,.pc,.chip,.ag div,.ct,.btn{cursor:none!important}input,textarea,select{cursor:text}}
+#cr i{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-22px 0 0 -22px;border:1.5px solid rgba(243,234,215,.7);border-radius:50%;transition:width .4s cubic-bezier(.2,.7,.2,1),height .4s cubic-bezier(.2,.7,.2,1),margin .4s cubic-bezier(.2,.7,.2,1),background .4s,border-color .4s,border-radius .4s;font-style:normal;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:#fff}
+#cr.h i{width:72px;height:72px;margin:-36px 0 0 -36px;background:rgba(196,85,47,.25);border-color:var(--or)}#cr.v i{width:96px;height:96px;margin:-48px 0 0 -48px;background:var(--or);border-color:var(--or)}#cr.tx i{width:3px;height:26px;margin:-13px 0 0 -1px;border-radius:2px;background:var(--te);border-color:transparent}#cr.d i{width:30px;height:30px;margin:-15px 0 0 -15px}#cur.h{width:14px;height:14px;margin:0;opacity:1}
+/* dashboard */
+.db{display:grid;grid-template-columns:250px 1fr;gap:24px;align-items:start}.sb{position:sticky;top:90px;background:var(--card);border:1px solid var(--ln);border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:4px}.sb small{color:var(--mu)}.av{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#A8442A,#4A4D2B);display:flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:10px;color:#fff}
+.sbs{display:flex;flex-direction:column;gap:4px}.sbt{display:flex;align-items:center;gap:12px;background:none;border:0;border-radius:12px;padding:11px 12px;text-align:left;cursor:pointer;color:var(--mu);transition:.3s;min-height:44px}.sbt i{font-style:normal;width:20px;text-align:center}.sbt:hover{background:var(--card);color:var(--tx);padding-left:18px}.sbt.on{background:linear-gradient(135deg,#A8442A,#C4552F);color:#fff}
+.ph{font-size:2rem;margin-bottom:16px}.sg{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.stc b{display:block;font-size:2.4rem;color:var(--te);line-height:1.1}.stc span{color:var(--mu);font-size:.85rem}
+.br{display:grid;grid-template-columns:minmax(110px,1.4fr) 3fr 44px;gap:12px;align-items:center;margin:8px 0}.br .pb{margin:0}.row{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}.ring{width:96px;height:96px}
+@media(max-width:860px){.db{grid-template-columns:1fr}.sb{position:static}.sbs{flex-direction:row;overflow-x:auto;padding-bottom:6px}.sbt{white-space:nowrap}}
+</style><meta name="theme-color" content="#10192F"></head><body class="ld"><div id="ld" role="status" aria-label="Loading"><div class="ld-n">ROSHANI</div><div class="ld-p">loading... <b id="lp">0</b>%</div><div class="ld-b"></div><div class="sw" style="position:absolute;left:0;right:0;bottom:3px"></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="goo" x="-20%" y="-120%" width="140%" height="340%"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/><feColorMatrix in="b" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 19 -9" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter></svg>
+<div id="bar"></div><div id="cur"></div><div id="cr"><i></i></div>
+<header id="hd"><div class="w"><nav>
+<a class="logo" href="#hero">ROSHANI<b>.</b>TECH</a>
+<div class="links" id="lk"><a href="#courses">Courses</a><a href="#services">Services</a><a href="#projects">Projects</a><a href="#method">Method</a><a href="#faq">FAQ</a><a href="#corporate">Corporate</a><a href="#portal">Portal</a></div>
+<button class="btn p" id="lt">Let’s Talk!</button><button id="mb" aria-label="Menu">☰</button></nav></div></header>
+
+<main id="main">
+<section id="hero"><canvas id="cv"></canvas><div class="w hb">
+<div class="eyebrow">Roshani Technologies Pvt. Ltd. · Vadodara</div>
+<h1><span><i style="--i:0">Engineering</i></span> <span><i style="--i:1">Ideas</i></span> <span><i style="--i:2">Into</i></span> <span><i style="--i:3">Reality.</i></span></h1>
+<p>Transform your engineering knowledge into practical industry skills through professional CAD, BIM and product design training.</p>
+<div class="cta"><a class="btn p" href="#courses">Explore Courses →</a><a class="btn" href="#contact">Contact Our Experts</a></div></div><svg class="ct" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="cp" d="M100,100 m-76,0 a76,76 0 1,1 152,0 a76,76 0 1,1 -152,0"/></defs><text font-size="15" letter-spacing="4" fill="currentColor"><textPath href="#cp">CAD · BIM · PRODUCT DESIGN · VADODARA · </textPath></text></svg></section>
+<div class="mq"><div id="mq"></div></div><div class="mq" style="border-top:0"><div id="mq2" style="animation-direction:reverse;animation-duration:55s"></div></div>
+
+<section style="padding:30px 0"><div class="w"><h2 class="mh" id="mh">Draw. Model. Build.</h2></div></section>
+<section id="about"><div class="w"><div class="eyebrow">Who we are</div>
+<p class="big" id="big">Roshani Technologies is a Vadodara-based engineering technology company that brings together software solutions, consultancy, skilled manpower and hands-on CAD, BIM and product design training.</p>
+<p class="rv" style="color:var(--mu);margin-top:30px;max-width:60ch">Technology Park Roshani, near Karelibaug Water Tank, Vadodara, Gujarat, India. Company history, management and verified statistics will be added after review against roshani.net.</p></div></section>
+
+<section id="courses"><div class="w"><div class="eyebrow">Training programmes</div><h2 class="rv">Ten courses.<br>One craft: building.</h2>
+<div class="chips rv" id="chips"></div>
+<div class="tools rv"><input id="q" type="search" placeholder="Search courses or topics…" aria-label="Search courses"><select id="so" aria-label="Sort"><option value="d">Sort: Featured</option><option value="a">Name A–Z</option><option value="z">Name Z–A</option></select><div id="cnt" aria-live="polite"></div></div>
+<div class="grid" id="grid"></div></div></section>
+
+<section style="padding:40px 0"><div class="se"><div class="se-b" id="se"></div></div></section>
+<section id="training"><div class="w"><div class="eyebrow">Training approach</div><h2 class="rv">How you learn with us.</h2><div class="ag" id="ag"></div></div></section>
+<section id="expertise"><div class="w"><div class="eyebrow">Expertise</div><h2 class="rv">What we bring to the table.</h2><div class="chips" id="xt"></div><div class="two" style="align-items:end"><div id="xtx"></div><div class="stat"><b id="xn">0</b><span id="xl"></span></div></div></div></section>
+<section id="features" style="background:var(--bg2)"><div class="w"><div class="eyebrow">Key features</div><h2 class="rv">Built for practical skills.</h2><div class="kf" id="kf" style="margin-top:50px"></div></div></section>
+<section id="services" style="background:var(--bg2)"><div class="w"><div class="eyebrow">What we do</div><h2 class="rv">Services beyond the classroom.</h2><div class="sv" id="sv"></div></div></section>
+
+<section id="projects"><div class="w"><div class="eyebrow">Project showcase</div><h2 class="rv">Sample demonstrations.</h2>
+<p class="rv note" style="margin:24px 0 0">These are clearly labelled sample demonstrations, not actual Roshani projects. Real project images can replace them.</p>
+<div class="chips" id="pch"></div><div class="pj" id="pj"></div></div></section>
+
+<section id="method" style="background:var(--bg2)"><div class="w"><div class="eyebrow">Methodology</div><h2 class="rv" style="margin-bottom:50px">Learn by building.</h2>
+<div class="mt"><div class="rv"><h3>Understand</h3><p>Core concepts and the interface of each software tool.</p></div><div class="rv" style="--d:.1s"><h3>Practise</h3><p>Guided exercises on drawings, models and assemblies.</p></div><div class="rv" style="--d:.2s"><h3>Apply</h3><p>Real-world style projects in architecture, structure and product design.</p></div><div class="rv" style="--d:.3s"><h3>Review</h3><p>Trainer feedback to reach industry-ready output.</p></div></div></div></section>
+
+<section id="corporate"><div class="w two"><div><div class="eyebrow">Corporate training</div><h2 class="rv">Train your team on site or at our park.</h2><p class="rv" style="color:var(--mu)">Tell us your requirement and we will respond with details.</p></div>
+<form id="fc" class="rv" novalidate data-k="corp"><div class="fr"><div><input name="company" placeholder="Company name"><div class="er"></div></div><div><input name="person" placeholder="Contact person"><div class="er"></div></div></div>
+<div class="fr"><div><input name="email" type="email" placeholder="Email"><div class="er"></div></div><div><input name="phone" placeholder="Phone"><div class="er"></div></div></div>
+<div class="fr"><div><input name="req" placeholder="Training requirement"><div class="er"></div></div><div><input name="n" type="number" min="1" placeholder="Participants"><div class="er"></div></div></div>
+<textarea name="msg" rows="3" placeholder="Message"></textarea><button class="btn p" type="submit">Send corporate enquiry</button><div class="st"></div></form></div></section>
+
+<section id="faq" style="background:var(--bg2)"><div class="w"><div class="eyebrow">FAQ</div><h2 class="rv" style="margin-bottom:40px">Questions.</h2>
+<details><summary>What are the fees and batch dates?</summary><p>Contact us for details. We do not publish unverified fees or dates.</p></details>
+<details><summary>Which courses are offered?</summary><p>Ten: AutoCAD, Revit, Tekla Structures, SketchUp Pro, Rhinoceros, Grasshopper, CATIA, Inventor Professional, iLogic programming and Fusion 360.</p></details>
+<details><summary>Is a certificate provided?</summary><p>Contact us for details.</p></details>
+<details><summary>Can I learn online?</summary><p>Select your preferred learning mode in the enquiry form and our team will confirm availability.</p></details></div></section>
+
+<section id="contact"><div class="w two"><div><div class="eyebrow">Contact</div><h2 class="rv">Let’s build your skills.</h2><p class="rv" style="color:var(--mu)">Technology Park Roshani, near Karelibaug Water Tank, Vadodara, Gujarat, India.<br>Phone and email: see <a href="https://roshani.net/" style="color:var(--te)">roshani.net</a>.</p></div>
+<form id="fe" class="rv" novalidate data-k="course"><div><input name="name" placeholder="Your name"><div class="er"></div></div><div class="fr"><div><input name="email" type="email" placeholder="Email"><div class="er"></div></div><div><input name="phone" placeholder="Phone"><div class="er"></div></div></div>
+<div class="fr"><div><select name="course" id="cs"></select><div class="er"></div></div><div><select name="mode"><option>Classroom</option><option>Online</option><option>Not sure yet</option></select></div></div>
+<textarea name="msg" rows="3" placeholder="Message"></textarea><button class="btn p" type="submit">Send enquiry</button><div class="st"></div></form></div></section>
+</main>
+
+<main id="pt"><div class="w" id="ptc" style="padding-top:130px;padding-bottom:80px"></div></main>
+<main id="det"><div class="w" id="dc"></div></main>
+<section id="ask" style="padding:70px 0;background:var(--gr)"><div class="w two" style="align-items:center"><h2 style="font-size:clamp(2rem,5vw,3.5rem)">Still have questions?</h2><form id="qa" class="qf" novalidate><div><input name="email" type="email" placeholder="Your email" aria-label="Your email"><div class="er"></div></div><button class="btn p" type="submit">Send</button><div class="st"></div></form></div></section>
+<div class="sw"></div>
+<footer><div class="w fg"><div><div class="logo">ROSHANI<b>.</b>TECH</div><p>Roshani Technologies Pvt. Ltd.<br>Vadodara, Gujarat, India</p></div><div><a href="#courses">Courses</a><br><a href="#services">Services</a><br><a href="#projects">Projects</a></div><div><a href="https://roshani.net/">roshani.net</a><br><a href="#contact">Contact</a></div></div></footer>
+<div class="md" id="md"><div class="mdb" role="dialog" aria-modal="true" aria-label="Get in touch"><button class="x" id="mx" aria-label="Close">×</button><h3>Get in touch</h3><form id="ft" novalidate style="display:grid;gap:14px"><div><input name="name" placeholder="Name*"><div class="er"></div></div><div><input name="email" type="email" placeholder="Email*"><div class="er"></div></div><div><textarea name="msg" rows="3" placeholder="Message*"></textarea><div class="er"></div></div><label class="cn"><input type="checkbox" name="ok"> I agree to the processing of my personal data.</label><div class="er"></div><button class="btn p" type="submit">Send</button><div class="st"></div></form></div></div>
+<button id="top" aria-label="Back to top">↑</button>
+
+<script>
+const A="Architecture, Civil and BIM",M="Mechanical and Product Design";
+const C=[
+["autocad","Autodesk AutoCAD",A,"2D drafting and 3D design for architectural and engineering drawings.",["2D drafting","Layers","Dimensioning","Plotting"],["Interface and drawing setup","Drawing and modify tools","Annotation and dimensions","Blocks and layouts","Plotting and 3D basics"]],
+["revit-architecture-structure-mep","Revit Architecture / Structure / MEP",A,"BIM modelling across architecture, structure and MEP disciplines.",["BIM","Families","Documentation","Coordination"],["BIM concepts and interface","Architectural modelling","Structural modelling","MEP systems","Sheets and schedules"]],
+["tekla-structures","Trimble Tekla Structures",A,"Detailed structural steel and concrete modelling.",["Steel detailing","Concrete","Drawings","Reports"],["Interface and grids","Steel members and connections","Concrete modelling","Drawings and numbering","Reports and exports"]],
+["sketchup-pro","Trimble SketchUp Pro",A,"Fast 3D modelling for architecture and interiors.",["3D modelling","Components","Scenes","LayOut"],["Interface and navigation","Drawing and push-pull","Groups and components","Materials and scenes","Presentation with LayOut"]],
+["rhinoceros","Rhinoceros (Rhino)",A,"Free-form NURBS modelling for design and architecture.",["NURBS","Surfaces","Curves","Rendering"],["Interface and navigation","Curves and surfaces","Solid modelling","Editing and analysis","Presentation output"]],
+["grasshopper","Grasshopper",A,"Visual programming for parametric and generative design in Rhino.",["Parametric","Algorithms","Data trees","Generative"],["Canvas and components","Numbers and geometry","Lists and data trees","Parametric patterns","Design to model workflow"]],
+["catia","CATIA",M,"Advanced 3D CAD for complex product and mechanical design.",["Part design","Assembly","Surfaces","Drafting"],["Interface and sketcher","Part design","Assembly design","Surface basics","Drafting"]],
+["inventor-professional","Autodesk Inventor Professional",M,"Mechanical design, assemblies and engineering drawings.",["Parts","Assemblies","Sheet metal","Drawings"],["Sketching and parts","Assemblies and constraints","Sheet metal","Presentations","Drawings and BOM"]],
+["ilogic-programming","Programming with iLogic",M,"Automate Inventor designs with rule-based programming.",["Rules","Parameters","Automation","Forms"],["iLogic basics and parameters","Rules and logic","Conditional design","Forms and automation","Configurable assemblies"]],
+["fusion-360","Autodesk Fusion 360",M,"Cloud CAD for modelling, assemblies and product design.",["Modelling","Assemblies","Rendering","Collaboration"],["Interface and sketches","Solid and form modelling","Assemblies and joints","Rendering","Drawings and sharing"]]];
+const S=[["Software Solutions","Software for engineering and design workflows."],["Hardware Compatibility","Guidance on hardware suited to CAD and BIM software."],["Skilled Manpower","Trained professionals for your project needs."],["Corporate Training","Customised team training programmes."],["Architecture Consultancy","Architectural design and planning support."],["Interior Design Consultancy","Interior design concepts and detailing."],["Structural Consultancy","Structural design and detailing support."],["Product Design Consultancy","Concept-to-model product design support."]];
+const P=[["Residential concept","Architectural design","SketchUp Pro","Sample massing and presentation."],["Parametric facade","Architectural design","Rhino, Grasshopper","Sample algorithmic pattern."],["Building model","BIM modelling","Revit","Sample multi-discipline BIM."],["Steel frame","Structural engineering","Tekla Structures","Sample steel detailing."],["Gearbox assembly","Mechanical product design","Inventor","Sample parts and drawings."],["Configurable bracket","Mechanical product design","iLogic","Sample rule-driven design."],["Consumer housing","Industrial design","Fusion 360","Sample form modelling."],["Surface body","Industrial design","CATIA","Sample surface modelling."]];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const art=(i,w)=>{let h=[222,68,32,12,230][i%5],p="";for(let k=0;k<7;k++)p+=`<path d="M${20+k*40} 180 L${60+k*30} ${20+((k+i)*23)%90} L${140+k*20} 180Z" fill="none" stroke="hsla(${h+k*8},70%,60%,.55)"/>`;return `<svg viewBox="0 0 300 180" preserveAspectRatio="xMidYMid slice"><rect width="300" height="180" fill="hsl(${h},35%,16%)"/>${p}<circle cx="${60+i*20}" cy="50" r="${w||22}" fill="none" stroke="#C4552F"/></svg>`};
+$("#mq").innerHTML=[...C,...C].map(c=>`<span>${c[1].split(" / ")[0].replace(/Autodesk |Trimble /,"")} <em>✦</em></span>`).join("");
+$("#cs").innerHTML='<option value="">Select course</option>'+C.map(c=>`<option>${c[1]}</option>`).join("");
+let cat="All",saved=JSON.parse((()=>{try{return localStorage.getItem("rt")||"[]"}catch(e){return"[]"}})());
+$("#chips").innerHTML=["All",A,M].map(x=>`<button class="chip${x=="All"?" a":""}" data-c="${x}">${x}</button>`).join("");
+$("#chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cat=b.dataset.c;$$("#chips .chip").forEach(x=>x.classList.toggle("a",x==b));draw()};
+$("#q").oninput=draw;$("#so").onchange=draw;
+function draw(){const q=$("#q").value.toLowerCase();let L=C.filter(c=>(cat=="All"||c[2]==cat)&&(c[1]+c[3]+c[5].join()+c[4].join()).toLowerCase().includes(q));
+const s=$("#so").value;if(s=="a")L.sort((a,b)=>a[1].localeCompare(b[1]));if(s=="z")L.sort((a,b)=>b[1].localeCompare(a[1]));
+$("#cnt").textContent=L.length+" of 10 courses";
+$("#grid").innerHTML=L.map(c=>`<article class="cc rv in"><div class="th">${art(C.indexOf(c))}<b>${c[1].match(/[A-Z]/g).slice(0,2).join("")}</b></div><div class="cb"><small>${c[2]}</small><h3>${c[1]}</h3><p>${c[3]}</p><div class="tp">${c[4].map(t=>`<span>${t}</span>`).join("")}</div><p>Fees &amp; batches: Contact us for details</p><div class="ac"><a class="btn p" href="#course-${c[0]}">Explore Course</a><a class="btn" href="#contact" data-e="${c[1]}">Enquire Now</a></div></div></article>`).join("")||'<p style="color:var(--mu)">No matching courses.</p>'}
+draw();
+document.addEventListener("click",e=>{const b=e.target.closest("[data-e]");if(b)setTimeout(()=>{$("#cs").value=b.dataset.e},50)});
+$("#sv").innerHTML=S.map((s,i)=>`<div class="rv" style="--d:${(i%4)*.08}s"><h3>${s[0]}</h3><p>${s[1]} Detailed scope: contact us.</p><a href="#contact">Enquire →</a></div>`).join("");
+let pc="All";const pcs=["All",...new Set(P.map(p=>p[1]))];
+$("#pch").innerHTML=pcs.map(x=>`<button class="chip${x=="All"?" a":""}" data-p="${x}">${x}</button>`).join("");
+$("#pch").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;pc=b.dataset.p;$$("#pch .chip").forEach(x=>x.classList.toggle("a",x==b));dp()};
+function dp(){$("#pj").innerHTML=P.map((p,i)=>[p,i]).filter(x=>pc=="All"||x[0][1]==pc).map(([p,i])=>`<div class="pc" tabindex="0">${art(i+3,34)}<div><small>${p[1]} · ${p[2]} · Sample</small><b>${p[0]}</b><p>${p[3]}</p></div></div>`).join("")}dp();
+/* forms */
+document.addEventListener("submit",e=>{const f=e.target;if(!f.dataset.k)return;e.preventDefault();let ok=1;const d=Object.fromEntries(new FormData(f));
+f.querySelectorAll(".er").forEach(x=>x.textContent="");
+const bad=(n,m)=>{const el=f.elements[n];if(el){el.parentElement.querySelector(".er").textContent=m}ok=0};
+Object.entries({name:"Enter your name",company:"Enter company",person:"Enter contact person",req:"Describe requirement",course:"Select a course"}).forEach(([k,m])=>{if(k in d&&!d[k].trim())bad(k,m)});
+if(!/^\S+@\S+\.\S+$/.test(d.email||""))bad("email","Valid email required");
+if(!/^[+\d][\d\s-]{7,15}$/.test((d.phone||"").trim()))bad("phone","Valid phone required");
+if("n" in d&&!(+d.n>0))bad("n","Enter participants");
+const st=f.querySelector(".st"),btn=f.querySelector("button");if(!ok)return;
+const key=JSON.stringify([f.dataset.k,d.email,d.course||d.req]);if(saved.some(s=>s.key==key)){st.innerHTML='<div class="ok">You have already submitted this enquiry.</div>';return}
+btn.disabled=1;btn.textContent="Sending…";
+setTimeout(()=>{saved.push({key,type:f.dataset.k,data:d,at:new Date().toISOString()});try{localStorage.setItem("rt",JSON.stringify(saved))}catch(x){}
+btn.disabled=0;btn.textContent="Sent ✓";st.innerHTML='<div class="ok">Thank you! Your enquiry is saved in this browser. A live backend is needed to deliver it to Roshani.</div>';f.reset()},700)});
+/* course detail route */
+function route(){const h=location.hash.slice(1),c=C.find(x=>"course-"+x[0]==h);
+const pt=h=="portal";$("#main").style.display=(c||pt)?"none":"";$("#det").style.display=c?"block":"none";$("#pt").style.display=pt?"block":"none";if(pt){scrollTo(0,0);portal2()}
+if(c){const rel=C.filter(x=>x[2]==c[2]&&x!=c).slice(0,3);
+$("#dc").innerHTML=`<a href="#courses" class="btn">← All courses</a><div class="eyebrow" style="margin-top:40px">${c[2]}</div><h2 class="rv in">${c[1]}</h2><p style="color:var(--mu);max-width:60ch;font-size:1.15rem">${c[3]}</p>
+<div class="two" style="margin-top:50px"><div><h3 style="margin-bottom:10px">Curriculum, beginner to advanced</h3><p class="note">Proposed curriculum – pending company review before publishing.</p>${c[5].map((m,i)=>`<div class="dm"><b>0${i+1}</b>${m}</div>`).join("")}<h3 style="margin:34px 0 12px">Skills developed</h3><div class="tp">${c[4].map(t=>`<span>${t}</span>`).join("")}</div><p style="color:var(--mu)">Fees, batch dates, duration and certification: Contact us for details.</p></div>
+<div><h3 style="margin-bottom:14px">Enquire about ${c[1]}</h3><p class="note">Use the main enquiry form.</p><p><a class="btn p" href="#contact" data-e="${c[1]}">Enquire Now</a></p><h3 style="margin:34px 0 12px">Related courses</h3>${rel.map(r=>`<p><a href="#course-${r[0]}" style="color:var(--te)">${r[1]} →</a></p>`).join("")}</div></div>`;
+document.title=c[1]+" Course – Roshani Technologies";scrollTo(0,0)}else document.title="Roshani Technologies – CAD, BIM & Product Design Training, Vadodara"}
+addEventListener("hashchange",()=>{route();const hh=location.hash.slice(1),t=hh&&document.getElementById(hh);if(t&&$("#main").style.display!="none")setTimeout(()=>t.scrollIntoView(),30)});route();
+/* scroll effects */
+const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add("in")),{threshold:.15});
+const obs=()=>$$(".rv:not(.in)").forEach(x=>io.observe(x));obs();new MutationObserver(obs).observe(document.body,{childList:1,subtree:1});
+const big=$("#big");big.innerHTML=big.textContent.split(" ").map(w=>`<span>${w}</span>`).join(" ");const ws=$$("#big span");
+function sc(){const y=scrollY,h=document.documentElement.scrollHeight-innerHeight;$("#bar").style.width=y/h*100+"%";$("#hd").classList.toggle("s",y>30);$("#top").classList.toggle("v",y>600);
+const r=big.getBoundingClientRect(),p=Math.min(1,Math.max(0,(innerHeight*.85-r.top)/(innerHeight*.6)));ws.forEach((w,i)=>w.classList.toggle("on",i/ws.length<p));
+$("#cv").style.transform=`translateY(${y*.25}px)`}
+addEventListener("scroll",sc,{passive:1});sc();
+$("#top").onclick=()=>scrollTo({top:0});$("#mb").onclick=()=>$("#lk").classList.toggle("o");$("#lk").onclick=()=>$("#lk").classList.remove("o");
+const cur=$("#cur");addEventListener("mousemove",e=>{cur.style.transform=`translate(${e.clientX-7}px,${e.clientY-7}px)`;mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+/* hero 3D wireframe */
+let mx=0,my=0;const cv=$("#cv"),g=cv.getContext("2d");let W,H;const pts=[];
+for(let i=0;i<260;i++){const a=i*2.399,z=1-2*i/260,r=Math.sqrt(1-z*z);pts.push([Math.cos(a)*r,z,Math.sin(a)*r])}
+function rs(){W=cv.width=cv.offsetWidth;H=cv.height=cv.offsetHeight}rs();addEventListener("resize",rs);
+(function f(t){g.clearRect(0,0,W,H);const R=Math.min(W,H)*.34,cx=W*(W>800?.7:.5),cy=H*.42,a=t/4000+mx,b=my;
+const P=pts.map(p=>{let x=p[0]*Math.cos(a)-p[2]*Math.sin(a),z=p[0]*Math.sin(a)+p[2]*Math.cos(a),y=p[1]*Math.cos(b)-z*Math.sin(b);z=p[1]*Math.sin(b)+z*Math.cos(b);return[cx+x*R,cy+y*R,z]});
+g.lineWidth=1;for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j+=1){const dx=P[i][0]-P[j][0],dy=P[i][1]-P[j][1];if(dx*dx+dy*dy<R*R*.04){g.strokeStyle=`rgba(217,190,152,${.1+.25*(P[i][2]+1)/2})`;g.beginPath();g.moveTo(P[i][0],P[i][1]);g.lineTo(P[j][0],P[j][1]);g.stroke()}}
+P.forEach(p=>{g.fillStyle=p[2]>0?"#D9BE98":"#C4552F";g.fillRect(p[0],p[1],2.2,2.2)});requestAnimationFrame(f)})(0);
+/* extras: scroll expand, accordion gallery, reflective cards, masked headings */
+$("#se").innerHTML=art(5,70)+"<h2>From drawing to design to build.</h2>";
+$("#ag").innerHTML=["Concepts","Hands-on practice","Guided projects","Trainer feedback","Industry workflow"].map((t,i)=>`<div class="${i==2?"on":""}" tabindex="0">${art(i*2+1,40)}<b>${t}</b></div>`).join("");
+const ags=$$("#ag div"),on=e=>{ags.forEach(x=>x.classList.toggle("on",x==e.currentTarget))};ags.forEach(x=>{x.onmouseenter=on;x.onclick=e=>{if(x.classList.contains("on"))location.hash="courses";on(e)};x.onfocus=on});
+$$(".mt .rv").forEach((x,i)=>x.classList.add(i%2?"r":"l"));
+addEventListener("mousemove",e=>{const t=e.target.closest&&e.target.closest(".rf,.cc");if(t){const r=t.getBoundingClientRect();t.style.setProperty("--x",e.clientX-r.left+"px");t.style.setProperty("--y",e.clientY-r.top+"px")}});
+function ex(){const se=$("#se");if(se){const r=se.parentElement.getBoundingClientRect();se.style.setProperty("--p",Math.min(1,Math.max(0,(innerHeight*.9-r.top)/(innerHeight*.7))))}
+$$("#main h2.rv").forEach(h=>{const r=h.getBoundingClientRect();h.style.setProperty("--m",Math.min(100,Math.max(0,(innerHeight*.9-r.top)/(innerHeight*.45)*100))+"%")})}
+addEventListener("scroll",ex,{passive:1});ex();
+/* portal (demo, browser-local) */
+let R;try{R=JSON.parse(localStorage.getItem("rp"))}catch(e){}R=R||{role:"s",name:"",enr:{},posts:[],sub:{}};
+const sv=()=>{try{localStorage.setItem("rp",JSON.stringify(R))}catch(e){}},E=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),opt=a=>(a?'<option value="all">All courses</option>':"")+C.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join("");
+function posts(s){const ids=Object.keys(R.enr),L=R.posts.filter(p=>!s||p.c=="all"||ids.includes(p.c));return L.map(p=>`<div class="cardp"><small style="color:var(--te)">${p.k} · ${p.c=="all"?"All courses":E(C.find(x=>x[0]==p.c)[1])}</small><h3>${E(p.t)}</h3><p style="color:var(--mu)">${E(p.x)}</p>${s?(p.k=="Assignment"?`<button class="btn" data-a="sub" data-id="${p.id}">${R.sub[p.id]?"Submitted ✓":"Mark submitted"}</button>`:""):`<button class="btn" data-a="del" data-id="${p.id}">Delete</button>`}</div>`).join("")||'<p style="color:var(--mu)">Nothing posted yet.</p>'}
+function portal(){const s=R.role=="s",ids=Object.keys(R.enr);let h=`<div class="eyebrow">Learning portal · demo</div><h2 style="margin-bottom:20px">${s?"Student":"Faculty"} dashboard.</h2><p class="note">Demo mode: all data stays in this browser. Real student and faculty logins need a backend.</p><div class="chips"><button class="chip${s?" a":""}" data-r="s">Student</button><button class="chip${s?"":" a"}" data-r="f">Faculty</button></div>`;
+if(s){h+=`<div class="pg"><div class="cardp rf"><small style="color:var(--te)">Student ID card</small><h3>${E(R.name||"Your name")}</h3><input id="nm" placeholder="Enter your name" value="${E(R.name)}"><p style="color:var(--mu)">Roshani Technologies · ${ids.length} course(s)</p></div><div class="cardp"><h3>Enrol in a course</h3><select id="en">${opt()}</select><button class="btn p" data-a="enrol">Enrol</button></div></div>`;
+h+=ids.map(id=>{const c=C.find(x=>x[0]==id),d=R.enr[id],p=Math.round(d.length/c[5].length*100);return `<div class="cardp"><h3>${c[1]} · ${p}%</h3><div class="pb"><i style="width:${p}%"></i></div>${c[5].map((m,i)=>`<label class="dm"><input type="checkbox" data-a="tick" data-id="${id}" data-i="${i}" ${d.includes(i)?"checked":""}>${m}</label>`).join("")}<button class="btn" data-a="drop" data-id="${id}">Leave course</button></div>`}).join("")||'<p style="color:var(--mu)">No enrolled courses yet.</p>';h+="<h3 style='margin-top:30px'>Announcements and assignments</h3>"+posts(1)}
+else{const q=saved.length;h+=`<div class="cardp"><h3>Post to students</h3><select id="pk"><option>Announcement</option><option>Assignment</option></select><select id="pc">${opt(1)}</select><input id="pt2" placeholder="Title"><textarea id="px" rows="3" placeholder="Details, batch dates or due date"></textarea><button class="btn p" data-a="post">Publish</button></div><div class="cardp"><h3>Student progress (this browser)</h3>${ids.map(id=>{const c=C.find(x=>x[0]==id);return `<p>${E(R.name||"Student")} · ${c[1]}: ${Math.round(R.enr[id].length/c[5].length*100)}%</p>`}).join("")||'<p style="color:var(--mu)">No enrolments.</p>'}</div><div class="cardp"><h3>Enquiries saved here (${q})</h3>${saved.map(x=>`<p style="color:var(--mu)">${x.type}: ${E(x.data.name||x.data.company||"Visitor")} · ${E(x.data.email)} · ${E(x.data.course||x.data.req||"")}</p>`).join("")||"<p style='color:var(--mu)'>None yet.</p>"}</div><h3>Your posts</h3>`+posts(0)}
+$("#ptc").innerHTML=h}
+$("#ptc").addEventListener("click",e=>{const b=e.target.closest("[data-r],[data-a]");if(!b)return;const a=b.dataset.a,id=b.dataset.id;if(b.dataset.r)R.role=b.dataset.r;
+if(a=="enrol"){const v=$("#en").value;if(!R.enr[v])R.enr[v]=[]}if(a=="drop")delete R.enr[id];if(a=="sub")R.sub[id]=!R.sub[id];if(a=="del")R.posts=R.posts.filter(p=>p.id!=id);
+if(a=="post"){const t=$("#pt2").value.trim();if(!t){$("#pt2").focus();return}R.posts.unshift({id:Date.now(),k:$("#pk").value,c:$("#pc").value,t,x:$("#px").value.trim()})}
+if(a=="tick")return;sv();portal()});
+$("#ptc").addEventListener("change",e=>{const t=e.target;if(t.id=="nm"){R.name=t.value.trim();sv();portal()}if(t.dataset.a=="tick"){const d=R.enr[t.dataset.id],i=+t.dataset.i,k=d.indexOf(i);k<0?d.push(i):d.splice(k,1);sv();portal()}});
+/* ports of the supplied React Bits code */
+const rm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* MaskedHeading: text filled with moving media, parallax + drift, rise-in reveal */
+const mk=(a,b,c)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><rect width="800" height="400" fill="url(#g)"/><g stroke="#fff" stroke-opacity=".4" fill="none">${Array.from({length:14},(_,i)=>`<path d="M${i*60} 0V400M0 ${i*30}H800"/>`).join("")}<circle cx="260" cy="200" r="130"/><circle cx="560" cy="170" r="90"/><path d="M60 360L400 40L740 360Z"/></g></svg>`;
+const mh=$("#mh");mh.style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(mk("#D9BE98","#C4552F","#E8CFA6"))}")`;
+let mpx=0,mpy=0,vis=1,bx=0,by=0;
+new IntersectionObserver(([e])=>{vis=e.isIntersecting;if(vis)mh.classList.add("in")},{threshold:.25}).observe(mh);
+mh.addEventListener("pointermove",e=>{const r=mh.getBoundingClientRect();mpx=-((e.clientX-r.left)/r.width*2-1)*26;mpy=-((e.clientY-r.top)/r.height*2-1)*26});
+mh.addEventListener("pointerleave",()=>{mpx=mpy=0});
+(function l(t){if(vis&&!rm){bx+=(mpx+Math.sin(t/1000*.21)*18-bx)*.08;by+=(mpy+Math.cos(t/1000*.17)*11-by)*.08;mh.style.backgroundPosition=`calc(50% + ${bx}px) calc(50% + ${by}px)`}requestAnimationFrame(l)})(0);
+if(rm)mh.classList.add("in");
+/* CircularText: speedUp on hover, draggable, hoverTilt 20, 20s spin */
+const ct=$(".ct");ct.style.animation="none";let ang=0,hov=0,drag=0,la=0,tx=0,ty=0;
+const ctr=()=>{const r=ct.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]},dg=e=>{const[x,y]=ctr();return Math.atan2(e.clientY-y,e.clientX-x)*180/Math.PI};
+ct.onpointerenter=()=>hov=1;ct.onpointerleave=()=>{hov=0;tx=ty=0};
+ct.onpointerdown=e=>{drag=1;la=dg(e);ct.setPointerCapture(e.pointerId)};ct.onpointerup=()=>drag=0;
+ct.onpointermove=e=>{if(drag){const a=dg(e);ang+=a-la;la=a}else{const[x,y]=ctr();tx=(e.clientY-y)/75*-20;ty=(e.clientX-x)/75*20}};
+(function r(){if(!drag&&!rm)ang+=(360/20)*(hov?4:1)/60;ct.style.transform=`perspective(500px) rotateX(${tx}deg) rotateY(${ty}deg) rotate(${ang}deg)`;requestAnimationFrame(r)})();
+/* ScrollReveal: scrub, words, baseOpacity .1, baseRotation 3, blur 4 */
+ws.forEach(w=>{w.style.display="inline-block";w.style.transition="none"});
+function sr(){const r=big.getBoundingClientRect(),p=Math.min(1,Math.max(0,(innerHeight*.85-r.top)/(innerHeight*.6+r.height*.4)));ws.forEach((w,i)=>{const q=Math.min(1,Math.max(0,(p-i/ws.length*.8)/.2));w.style.opacity=.1+.9*q;w.style.filter=`blur(${4*(1-q)}px)`;w.style.transform=`rotate(${3*(1-q)}deg)`})}
+addEventListener("scroll",sr,{passive:1});sr();
+/* AnimatedContent: distance 100, vertical, 0.8s, power3.out, stagger .08, threshold .1 */
+function AC(sel,kid){$$(sel).forEach(c=>{const k=[...c.querySelectorAll(kid)];k.forEach(x=>{x.classList.remove("rv","l","r");x.style.opacity=0});new IntersectionObserver((es,o)=>{if(!es[0].isIntersecting)return;o.disconnect();k.forEach((x,i)=>{x.animate([{opacity:0,transform:"translateY(100px)"},{opacity:1,transform:"none"}],{duration:800,delay:i*80,easing:"cubic-bezier(.215,.61,.355,1)"});setTimeout(()=>x.style.opacity=1,800+i*80)})},{threshold:.1}).observe(c)})}
+AC("#sv","div");AC(".mt","div");
+/* LogoLoop: second row, opposite direction, scaleOnHover, pause on hover */
+const lw=["Architecture","BIM","Structure","MEP","Product Design","Parametric","Automation","Assemblies"];
+$("#mq2").innerHTML=[...lw,...lw].map(x=>`<span>${x} <em>✦</em></span>`).join("");
+/* hover behaviours: magnetic buttons, 3D tilt, cursor grow */
+addEventListener("pointermove",e=>{if(e.pointerType=="touch")return;const b=e.target.closest&&e.target.closest(".btn");
+$$(".btn").forEach(x=>{if(x!=b){x.style.removeProperty("--mx");x.style.removeProperty("--my")}});
+if(b){const r=b.getBoundingClientRect();b.style.setProperty("--mx",(e.clientX-r.left-r.width/2)*.18+"px");b.style.setProperty("--my",(e.clientY-r.top-r.height/2)*.28+"px")}
+const t=e.target.closest&&e.target.closest(".cc,.pc");$$(".cc,.pc").forEach(x=>{if(x!=t){x.style.removeProperty("--rx");x.style.removeProperty("--ry")}});
+if(t&&!rm){const r=t.getBoundingClientRect();t.style.setProperty("--ry",((e.clientX-r.left)/r.width-.5)*10+"deg");t.style.setProperty("--rx",-((e.clientY-r.top)/r.height-.5)*10+"deg")}
+cur.classList.toggle("h",!!(e.target.closest&&e.target.closest("a,button,.cc,.pc,.chip,summary,.ag div,.ct,select")))});
+/* loader */
+(function(){const ld=$("#ld"),lp=$("#lp");let loaded=document.readyState=="complete";addEventListener("load",()=>loaded=true);const t0=performance.now();
+(function s(t){const p=Math.min((t-t0)/18,loaded?100:90);lp.textContent=Math.max(0,Math.round(p));ld.style.setProperty("--p",Math.max(0,p)+"%");if(p>=100){ld.classList.add("out");document.body.classList.remove("ld");setTimeout(()=>ld.remove(),1200);return}requestAnimationFrame(s)})(t0)})();
+/* neoleaf-style features: modal, quick question, tabs with counters, key features, scroll-spy */
+$$(".sw").forEach(s=>s.innerHTML=["#1B2A52","#4A4D2B","#B99D7C","#A8442A","#3A3A3D"].map(c=>`<i style="background:${c}"></i>`).join(""));
+const mini=(f,type,ck)=>f.addEventListener("submit",e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));let ok=1;f.querySelectorAll(".er").forEach(x=>x.textContent="");
+const bad=(n,m)=>{ok=0;const el=f.elements[n],er=el.parentElement.querySelector(".er")||el.parentElement.nextElementSibling;er.textContent=m};
+if("name" in d&&!d.name.trim())bad("name","Enter your name");if("msg" in d&&!d.msg.trim())bad("msg","Enter a message");
+if(!/^\S+@\S+\.\S+$/.test(d.email||""))bad("email","Valid email required");if(ck&&!d.ok)bad("ok","Please accept to continue");
+if(!ok)return;const key=JSON.stringify([type,d.email,d.msg||""]),st=f.querySelector(".st"),b=f.querySelector("button[type=submit]");
+if(saved.some(s=>s.key==key)){st.innerHTML='<div class="ok">Already submitted.</div>';return}
+b.disabled=1;const t=b.textContent;b.textContent="Sending…";
+setTimeout(()=>{saved.push({key,type,data:d,at:new Date().toISOString()});try{localStorage.setItem("rt",JSON.stringify(saved))}catch(x){}b.disabled=0;b.textContent=t;st.innerHTML='<div class="ok">Thank you! Saved in this browser. A live backend is needed to deliver it to Roshani.</div>';f.reset()},700)});
+mini($("#ft"),"talk",1);mini($("#qa"),"question",0);
+const md=$("#md"),cl=()=>md.classList.remove("open");$("#lt").onclick=()=>{md.classList.add("open");setTimeout(()=>$("#ft").elements.name.focus(),300)};$("#mx").onclick=cl;md.onclick=e=>{if(e.target==md)cl()};addEventListener("keydown",e=>{if(e.key=="Escape")cl()});
+const na=C.filter(c=>c[2]==A).length,nm=C.filter(c=>c[2]==M).length;
+const X=[["Architecture & BIM","AutoCAD, Revit, Tekla Structures, SketchUp Pro, Rhinoceros and Grasshopper take you from drafting to BIM and parametric design.",na,"courses"],["Mechanical design","CATIA, Inventor Professional, iLogic programming and Fusion 360 cover parts, assemblies and product design.",nm,"courses"],["Automation","Programming with iLogic and Grasshopper add rule-based and parametric automation to your workflow.",2,"courses"],["Consultancy","Architecture, interior, structural and product design consultancy sit alongside our training.",4,"services"]];
+$("#xt").innerHTML=X.map((x,i)=>`<button class="chip" data-x="${i}">${x[0]}</button>`).join("");
+function xs(i){$$("#xt .chip").forEach((c,j)=>c.classList.toggle("a",j==i));$("#xtx").innerHTML=`<h3 style="font-size:1.8rem;margin-bottom:14px">${X[i][0]}</h3><p style="color:var(--mu);max-width:44ch">${X[i][1]}</p>`;$("#xl").textContent=X[i][3];const n=X[i][2],t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/900);$("#xn").textContent=Math.round(n*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)}
+$("#xt").onclick=e=>{const b=e.target.closest("[data-x]");if(b)xs(+b.dataset.x)};xs(0);
+new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){xs(0);o.disconnect()}}).observe($("#xn"));
+$("#kf").innerHTML=[["01","Ten focused software courses","Architecture, BIM and mechanical design tools, and nothing else."],["02","Beginner-to-advanced structure","Every course is laid out in stages. Proposed curriculum, pending company review."],["03","Training and consultancy together","Roshani also works in architecture, structural and product design consultancy."]].map(r=>`<div><b>${r[0]}</b><h3>${r[1]}</h3><p>${r[2]}</p></div>`).join("");AC("#kf","div");
+const spy=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)$$(".links a").forEach(a=>a.classList.toggle("act",a.getAttribute("href")=="#"+e.target.id))}),{rootMargin:"-45% 0px -50% 0px"});$$("#main section[id]").forEach(s=>spy.observe(s));
+/* GooeyNav port: particleCount 15, spread 56, animationTime 600, variance 300, gooeyness .5, hoverEffect */
+(function(){const lk=$("#lk"),L=[...lk.querySelectorAll("a")],lay=document.createElement("span");lay.className="gn-l";lay.innerHTML='<span class="gn-b"></span>';lk.prepend(lay);const bl=lay.firstChild;
+const act=()=>L.find(a=>a.classList.contains("act")),mv=a=>{if(!a){bl.style.opacity=0;return}const r=a.getBoundingClientRect(),p=lk.getBoundingClientRect();bl.style.opacity=1;bl.style.width=r.width+"px";bl.style.transform=`translateX(${r.left-p.left}px)`};
+const burst=a=>{const r=a.getBoundingClientRect(),p=lk.getBoundingClientRect(),x=r.left-p.left+r.width/2,y=p.height/2;for(let i=0;i<15;i++){const d=document.createElement("i");d.className="gn-p";d.style.left=x+"px";d.style.top=y+"px";lay.appendChild(d);const an=Math.random()*Math.PI*2,ds=56*(.4+Math.random()),t=600+(Math.random()-.5)*600;const A=d.animate([{transform:"translate(-50%,-50%) scale(1)",opacity:1},{transform:`translate(calc(-50% + ${Math.cos(an)*ds}px),calc(-50% + ${Math.sin(an)*ds}px)) scale(0)`,opacity:.9}],{duration:t,easing:"cubic-bezier(.2,.7,.2,1)"});A.onfinish=()=>d.remove();setTimeout(()=>d.remove(),t+100)}};
+L.forEach(a=>{a.addEventListener("mouseenter",()=>mv(a));a.addEventListener("click",()=>{L.forEach(x=>x.classList.toggle("act",x==a));mv(a);burst(a)})});
+lk.addEventListener("mouseleave",()=>mv(act()));new MutationObserver(()=>{if(!lk.matches(":hover"))mv(act())}).observe(lk,{attributes:true,subtree:true,attributeFilter:["class"]});addEventListener("resize",()=>mv(act()));})();
+/* animated cursor: lerped ring, contextual labels, press state */
+(function(){const cr=$("#cr"),ci=cr.firstChild;let x=-100,y=-100,rx=-100,ry=-100;const M=[[".cc","View"],[".pc","Open"],[".ag div","Explore"],[".ct","Drag"]];
+addEventListener("pointermove",e=>{x=e.clientX;y=e.clientY;const T=e.target.closest?e.target:null;if(!T)return;const t=T.closest("a,button,.cc,.pc,.chip,summary,.ag div,.ct,select,label"),tx=T.closest("input,textarea");let lab="";if(!T.closest("a,button,.chip"))M.forEach(m=>{if(T.closest(m[0]))lab=m[1]});cr.classList.toggle("v",!!lab);cr.classList.toggle("h",!!t&&!lab);cr.classList.toggle("tx",!!tx);if(ci.textContent!=lab)ci.textContent=lab});
+addEventListener("pointerdown",()=>cr.classList.add("d"));addEventListener("pointerup",()=>cr.classList.remove("d"));document.addEventListener("mouseleave",()=>cr.style.opacity=0);document.addEventListener("mouseenter",()=>cr.style.opacity=1);
+(function f(){rx+=(x-rx)*.16;ry+=(y-ry)*.16;cr.style.transform=`translate(${rx}px,${ry}px)`;requestAnimationFrame(f)})()})();
+/* full dashboard (student / faculty), browser-local demo */
+R.sch=R.sch||[];R.att=R.att||[];R.tab=R.tab||"o";
+const TB=[["o","Overview","▦"],["c","Courses","◧"],["s","Schedule","◷"],["a","Assignments","✎"],["n","Notices","✉"],["t","Attendance","✓"],["e","Enquiries","☰"],["p","Profile","☺"]];
+const cn=id=>id=="all"?"All courses":(C.find(x=>x[0]==id)||[0,"Course"])[1],prog=id=>{const c=C.find(x=>x[0]==id);return c?Math.round((R.enr[id]||[]).length/c[5].length*100):0},kc=(n,l)=>`<div class="cardp stc"><b>${n}</b><span>${l}</span></div>`,emp=t=>`<p style="color:var(--mu)">${t}</p>`;
+const PL=(k,s,ttl)=>`<h3 class="ph">${ttl}</h3>`+(s?"":`<div class="cardp"><h3>Post ${k.toLowerCase()}</h3><select id="pc3">${opt(1)}</select><input id="pt3" placeholder="Title"><textarea id="px3" rows="3" placeholder="Details${k=="Assignment"?" and due date":""}"></textarea><button class="btn p" data-do="post" data-k="${k}">Publish</button></div>`)+(R.posts.filter(p=>p.k==k&&(!s||p.c=="all"||R.enr[p.c])).map(p=>`<div class="cardp"><small style="color:var(--te)">${E(cn(p.c))}</small><h3>${E(p.t)}</h3><p style="color:var(--mu)">${E(p.x)}</p>${s?(k=="Assignment"?`<button class="btn" data-do="sub" data-id="${p.id}">${R.sub[p.id]?"Submitted ✓":"Mark submitted"}</button>`:""):`<button class="btn" data-do="del" data-id="${p.id}">Delete</button>`}</div>`).join("")||emp("Nothing posted yet."));
+const PV={
+o:s=>{const ids=Object.keys(R.enr),avg=ids.length?Math.round(ids.reduce((a,i)=>a+prog(i),0)/ids.length):0,asg=R.posts.filter(p=>p.k=="Assignment"),pend=asg.filter(p=>!R.sub[p.id]).length,pr=R.att.filter(a=>a.s=="P").length,nx=[...R.sch].sort((a,b)=>(a.d+a.tm).localeCompare(b.d+b.tm)).slice(0,3);
+return `<h3 class="ph">Overview</h3><div class="sg">${kc(ids.length,"Enrolled courses")}${kc(avg+"%","Average progress")}${s?kc(pend,"Pending assignments"):kc(asg.length,"Assignments posted")}${kc(R.att.length?Math.round(pr/R.att.length*100)+"%":"–","Attendance")}</div><div class="cardp"><h3>Course progress</h3>${ids.map(i=>`<div class="br"><span>${E(cn(i))}</span><div class="pb"><i style="width:${prog(i)}%"></i></div><b>${prog(i)}%</b></div>`).join("")||emp("Enrol in a course to see progress.")}</div><div class="cardp"><h3>Next classes</h3>${nx.map(x=>`<div class="dm"><b>${E(x.d)}</b>${E(x.t)} · ${E(cn(x.c))}</div>`).join("")||emp("No classes scheduled.")}</div>`},
+c:s=>{const ids=Object.keys(R.enr);return `<h3 class="ph">Courses</h3>`+(s?`<div class="cardp"><h3>Enrol in a course</h3><select id="en">${opt()}</select><button class="btn p" data-do="enrol">Enrol</button></div>`:"")+(ids.map(id=>{const c=C.find(x=>x[0]==id),d=R.enr[id];return `<div class="cardp"><h3>${c[1]} · ${prog(id)}%</h3><div class="pb"><i style="width:${prog(id)}%"></i></div>${s?c[5].map((m,i)=>`<label class="dm"><input type="checkbox" data-do="tick" data-id="${id}" data-i="${i}" ${d.includes(i)?"checked":""}>${m}</label>`).join("")+`<button class="btn" data-do="drop" data-id="${id}">Leave course</button>`:""}</div>`}).join("")||emp(s?"No enrolled courses yet.":"No enrolments in this browser yet."))},
+s:s=>{const L=[...R.sch].sort((a,b)=>(a.d+a.tm).localeCompare(b.d+b.tm)).filter(x=>!s||x.c=="all"||R.enr[x.c]);return `<h3 class="ph">Class schedule</h3>`+(s?"":`<div class="cardp"><h3>Add a class</h3><select id="sc">${opt(1)}</select><input id="st" placeholder="Topic / title"><input id="sd" type="date"><input id="sm" type="time"><button class="btn p" data-do="sched">Add class</button></div>`)+(L.map(x=>`<div class="cardp row"><div><b>${E(x.d)} ${E(x.tm||"")}</b><br><small style="color:var(--te)">${E(cn(x.c))}</small><h3 style="margin:6px 0 0">${E(x.t)}</h3></div>${s?"":`<button class="btn" data-do="delc" data-id="${x.id}">Delete</button>`}</div>`).join("")||emp("No classes scheduled."))},
+a:s=>PL("Assignment",s,"Assignments"),n:s=>PL("Announcement",s,"Notices"),
+t:s=>{const n=R.att.length,p=R.att.filter(a=>a.s=="P").length,pc=n?Math.round(p/n*100):0;return `<h3 class="ph">Attendance</h3><div class="cardp row"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--ln)" stroke-width="3"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--or)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${pc} 100" transform="rotate(-90 18 18)"/></svg><div><h3>${n?pc+"%":"–"}</h3><p style="color:var(--mu);margin:0">${p} present of ${n} recorded classes</p></div></div>`+(s?"":`<div class="cardp"><h3>Mark attendance</h3><input id="ad" type="date"><select id="as"><option value="P">Present</option><option value="A">Absent</option></select><button class="btn p" data-do="att">Save</button></div>`)+R.att.slice().sort((a,b)=>b.d.localeCompare(a.d)).map(a=>`<div class="dm"><b>${E(a.d)}</b>${a.s=="P"?"Present":"Absent"}</div>`).join("")},
+e:()=>`<h3 class="ph">Enquiries (${saved.length})</h3>`+(saved.map(x=>`<div class="cardp"><small style="color:var(--te)">${E(x.type)}</small><h3>${E(x.data.name||x.data.company||"Visitor")}</h3><p style="color:var(--mu);margin:0">${E(x.data.email||"")} ${E(x.data.course||x.data.req||x.data.msg||"")}</p></div>`).join("")||emp("No enquiries saved in this browser yet.")),
+p:()=>`<h3 class="ph">Profile</h3><div class="cardp"><input id="pn" placeholder="Full name" value="${E(R.name||"")}"><input id="pe" type="email" placeholder="Email" value="${E(R.email||"")}"><button class="btn p" data-do="prof">Save profile</button></div>`};
+function portal2(){const s=R.role=="s",tabs=TB.filter(t=>s?t[0]!="e":true);if(!tabs.some(t=>t[0]==R.tab))R.tab="o";const ini=(R.name||"RT").split(" ").map(x=>x[0]).join("").slice(0,2).toUpperCase();
+$("#ptc").innerHTML=`<div class="db"><aside class="sb"><div class="av">${E(ini)}</div><b>${E(R.name||"Your name")}</b><small>${s?"Student":"Faculty"} dashboard</small><div class="chips" style="margin:14px 0"><button class="chip${s?" a":""}" data-role="s">Student</button><button class="chip${s?"":" a"}" data-role="f">Faculty</button></div><div class="sbs">${tabs.map(t=>`<button class="sbt${R.tab==t[0]?" on":""}" data-tab="${t[0]}"><i>${t[2]}</i>${t[1]}</button>`).join("")}</div></aside><div class="dp"><div class="note" style="margin-bottom:18px">Demo mode: data stays in this browser. Real logins, shared data and official attendance need a backend.</div>${PV[R.tab](s)}</div></div>`}
+$("#ptc").addEventListener("click",e=>{const b=e.target.closest("[data-role],[data-tab],[data-do]");if(!b)return;const D=b.dataset,v=i=>($(i)&&$(i).value.trim())||"";
+if(D.role)R.role=D.role;if(D.tab)R.tab=D.tab;
+if(D.do=="enrol"){const x=$("#en").value;if(!R.enr[x])R.enr[x]=[]}if(D.do=="drop")delete R.enr[D.id];
+if(D.do=="tick"){const d=R.enr[D.id],i=+D.i,k=d.indexOf(i);k<0?d.push(i):d.splice(k,1)}
+if(D.do=="sub")R.sub[D.id]=!R.sub[D.id];if(D.do=="del")R.posts=R.posts.filter(p=>p.id!=D.id);if(D.do=="delc")R.sch=R.sch.filter(p=>p.id!=D.id);
+if(D.do=="post"){const t=v("#pt3");if(!t){$("#pt3").focus();return}R.posts.unshift({id:Date.now(),k:D.k,c:$("#pc3").value,t,x:v("#px3")})}
+if(D.do=="sched"){const t=v("#st"),d=v("#sd");if(!t||!d){$(t?"#sd":"#st").focus();return}R.sch.push({id:Date.now(),c:$("#sc").value,t,d,tm:v("#sm")})}
+if(D.do=="att"){const d=v("#ad");if(!d){$("#ad").focus();return}R.att=R.att.filter(a=>a.d!=d);R.att.push({d,s:$("#as").value})}
+if(D.do=="prof"){R.name=v("#pn");R.email=v("#pe")}
+sv();portal2()});
+</script></body></html>

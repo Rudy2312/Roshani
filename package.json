@@ -1,0 +1,10 @@
+{
+  "name": "roshani-technologies",
+  "version": "1.0.0",
+  "description": "Roshani Technologies – CAD, BIM & Product Design Training website",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "private": true
+}

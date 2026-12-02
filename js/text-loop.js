@@ -1,0 +1,580 @@
+/**
+ * Roshani Technologies – TextLoop Component (Vanilla JS port of React Bits TextLoop)
+ */
+
+(function (RT) {
+  "use strict";
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const VIEW_W = 1200;
+  const VIEW_H = 520;
+  const CX = VIEW_W / 2;
+  const CY = VIEW_H / 2;
+  const EDGE_PAD = 6;
+  const FADE_STEPS = 8;
+  const MAX_FLING = 2600;
+  const MAX_BOOST = 1600;
+
+  let instanceCounter = 0;
+
+  const smootherstep = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+  const wrap = (v, length) => ((v % length) + length) % length;
+
+  function circleRadius(curviness, ribbonWidth) {
+    return Math.min(
+      90 + Math.max(0, curviness) * 0.95,
+      Math.max(20, CY - Math.max(0, ribbonWidth) / 2 - EDGE_PAD)
+    );
+  }
+
+  function buildPath(shape, curviness, ribbonWidth, mirrored) {
+    const c = Math.max(0, curviness);
+    const room = Math.max(20, CY - Math.max(0, ribbonWidth) / 2 - EDGE_PAD);
+    const flip = mirrored ? -1 : 1;
+
+    switch (shape) {
+      case "circle": {
+        const r = circleRadius(curviness, ribbonWidth);
+        if (mirrored) {
+          const rx = r * 1.22;
+          const ry = r * 0.42;
+          return `M ${CX - rx} ${CY} A ${rx} ${ry} 0 1 1 ${CX + rx} ${CY} A ${rx} ${ry} 0 1 1 ${CX - rx} ${CY} Z`;
+        }
+        return `M ${CX - r} ${CY} A ${r} ${r} 0 1 1 ${CX + r} ${CY} A ${r} ${r} 0 1 1 ${CX - r} ${CY} Z`;
+      }
+      case "infinity": {
+        const r = 150 + c * 1.4;
+        const h = Math.min(60 + c * 0.95, room);
+        return [
+          `M ${CX} ${CY}`,
+          `C ${CX + r * 0.55} ${CY - h} ${CX + r} ${CY - h} ${CX + r} ${CY}`,
+          `C ${CX + r} ${CY + h} ${CX + r * 0.55} ${CY + h} ${CX} ${CY}`,
+          `C ${CX - r * 0.55} ${CY - h} ${CX - r} ${CY - h} ${CX - r} ${CY}`,
+          `C ${CX - r} ${CY + h} ${CX - r * 0.55} ${CY + h} ${CX} ${CY}`,
+          "Z",
+        ].join(" ");
+      }
+      case "arch": {
+        const rise = Math.min(120 + c * 1.1, room * 2) * flip;
+        return `M 120 ${CY + rise / 2} Q ${CX} ${CY - rise * 1.5} ${VIEW_W - 120} ${CY + rise / 2}`;
+      }
+      case "line":
+        return `M -320 ${CY} L ${VIEW_W + 320} ${CY}`;
+      case "wave":
+      default: {
+        const a = Math.min(c * 2.2, room * 2) * flip;
+        return `M -320 ${CY} Q -160 ${CY - a} 0 ${CY} T 320 ${CY} T 640 ${CY} T 960 ${CY} T 1280 ${CY} T ${VIEW_W + 320} ${CY}`;
+      }
+    }
+  }
+
+  function buildFade(edgeFade) {
+    const width = Math.min(1, Math.max(0, edgeFade)) * 0.3;
+    if (width <= 0) return [];
+    const stops = [];
+    for (let i = 0; i <= FADE_STEPS; i++) {
+      const t = i / FADE_STEPS;
+      stops.push({ offset: t * width, opacity: smootherstep(t) });
+    }
+    for (let i = FADE_STEPS; i >= 0; i--) {
+      const t = i / FADE_STEPS;
+      stops.push({ offset: 1 - t * width, opacity: smootherstep(t) });
+    }
+    return stops;
+  }
+
+  function parseHex(value) {
+    const match = /^#?([\da-f]{3}|[\da-f]{6})$/i.exec(String(value || "").trim());
+    if (!match) return null;
+    const hex = match[1].length === 3 ? match[1].replace(/./g, (ch) => ch + ch) : match[1];
+    return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  }
+
+  function tint(color, amount) {
+    const rgb = parseHex(color);
+    if (!rgb) return color;
+    return (
+      "#" +
+      rgb
+        .map((v) =>
+          Math.round(v + (255 - v) * amount)
+            .toString(16)
+            .padStart(2, "0")
+        )
+        .join("")
+    );
+  }
+
+  function inkOn(color) {
+    const rgb = parseHex(color);
+    if (!rgb) return "#ffffff";
+    const [r, g, b] = rgb.map((v) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? "#1E3224" : "#F4EFE6";
+  }
+
+  function svgEl(tag, attrs, textContent) {
+    const el = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      Object.entries(attrs).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) el.setAttribute(k, String(v));
+      });
+    }
+    if (textContent !== undefined) el.textContent = textContent;
+    return el;
+  }
+
+  RT.createTextLoop = function (container, options) {
+    if (!container) return null;
+
+    const props = Object.assign(
+      {
+        text: "AutoCAD ✦ Revit ✦ Tekla ✦ SketchUp ✦ Rhino ✦ Grasshopper",
+        shape: "wave",
+        path: undefined,
+        speed: 90,
+        direction: "forward",
+        separator: "✦",
+        curviness: 90,
+        tilt: 0,
+        fontSize: 46,
+        fontWeight: 800,
+        letterSpacing: 2,
+        uppercase: true,
+        color: undefined,
+        ribbon: true,
+        ribbonColor: "#1E3224",
+        ribbonWidth: 86,
+        edgeFade: 0,
+        pauseOnHover: true,
+        cross: false,
+        crossColor: undefined,
+        crossAngle: 16,
+        draggable: false,
+        scrollBoost: 0,
+        outline: false,
+        outlineWidth: 1.5,
+        className: "",
+      },
+      options || {}
+    );
+
+    instanceCounter += 1;
+    const pathId = `text-loop-${instanceCounter}`;
+    const crossId = `${pathId}-cross`;
+    const fadeId = `${pathId}-fade`;
+    const maskId = `${pathId}-mask`;
+    const shadowId = `${pathId}-shadow`;
+    const underId = `${pathId}-under`;
+
+    const custom = Boolean(props.path);
+    const d = props.path || buildPath(props.shape, props.curviness, props.ribbonWidth, false);
+    const crossD = props.cross
+      ? props.path ||
+        buildPath(
+          props.shape,
+          props.curviness,
+          props.ribbonWidth,
+          props.shape === "wave" || props.shape === "arch" || props.shape === "circle"
+        )
+      : "";
+
+    const fade = buildFade(props.edgeFade);
+    const fill = props.color || (props.ribbon ? "#F4EFE6" : "currentColor");
+    const half = props.cross ? props.crossAngle / 2 : 0;
+    const mainAngle = props.tilt + half;
+    const crossAngleDeg = props.tilt - half;
+    const mainTransform = mainAngle ? `rotate(${mainAngle} ${CX} ${CY})` : undefined;
+    const crossTransform = crossAngleDeg ? `rotate(${crossAngleDeg} ${CX} ${CY})` : undefined;
+    const crossTape = props.crossColor || tint(props.ribbonColor, 0.62);
+    const crossFill = props.ribbon ? inkOn(crossTape) : props.crossColor || "currentColor";
+    const crossDim = !props.ribbon && !props.crossColor ? 0.45 : 1;
+
+    const base = props.uppercase ? String(props.text).toUpperCase() : String(props.text);
+    const gap = props.separator ? `\u00A0${props.separator}\u00A0` : "\u00A0\u00A0\u00A0";
+    const unit = `${base}${gap}`;
+    const textCss = `font-size:${props.fontSize}px;font-weight:${props.fontWeight};letter-spacing:${props.letterSpacing}px;`;
+
+    const paintAttrs = (ink, opacity) =>
+      props.outline
+        ? {
+            fill: "none",
+            stroke: ink,
+            "stroke-opacity": opacity,
+            "stroke-width": props.outlineWidth,
+            "stroke-linejoin": "round",
+          }
+        : { fill: ink, "fill-opacity": opacity };
+
+    const root = document.createElement("div");
+    root.className = `text-loop ${props.draggable ? "text-loop--draggable" : ""} ${props.className}`.trim();
+
+    const vbY = !custom && props.shape === "wave" ? 120 : !custom && props.shape === "line" ? 180 : 0;
+    const vbH = !custom && props.shape === "wave" ? 280 : !custom && props.shape === "line" ? 160 : VIEW_H;
+
+    const svg = svgEl("svg", {
+      class: "text-loop-svg",
+      viewBox: `0 ${vbY} ${VIEW_W} ${vbH}`,
+      preserveAspectRatio: "xMidYMid meet",
+      role: "img",
+      "aria-label": props.text,
+    });
+
+    const defs = svgEl("defs");
+    if (fade.length > 0) {
+      const grad = svgEl("linearGradient", { id: fadeId, x1: "0", y1: "0", x2: "1", y2: "0" });
+      fade.forEach((s) =>
+        grad.appendChild(svgEl("stop", { offset: s.offset, "stop-color": "#ffffff", "stop-opacity": s.opacity }))
+      );
+      defs.appendChild(grad);
+
+      const mask = svgEl("mask", { id: maskId, maskUnits: "userSpaceOnUse", x: "0", y: "0", width: VIEW_W, height: VIEW_H });
+      mask.appendChild(svgEl("rect", { width: VIEW_W, height: VIEW_H, fill: `url(#${fadeId})` }));
+      defs.appendChild(mask);
+    }
+
+    if (props.cross && props.ribbon) {
+      const filter = svgEl("filter", {
+        id: shadowId,
+        filterUnits: "userSpaceOnUse",
+        x: -VIEW_W,
+        y: -VIEW_H,
+        width: VIEW_W * 3,
+        height: VIEW_H * 3,
+      });
+      filter.appendChild(svgEl("feGaussianBlur", { stdDeviation: Math.max(4, props.ribbonWidth * 0.11) }));
+      defs.appendChild(filter);
+
+      const underMask = svgEl("mask", {
+        id: underId,
+        maskUnits: "userSpaceOnUse",
+        x: -VIEW_W,
+        y: -VIEW_H,
+        width: VIEW_W * 3,
+        height: VIEW_H * 3,
+      });
+      const underG = svgEl("g", { transform: crossTransform });
+      underG.appendChild(
+        svgEl("path", {
+          d: crossD,
+          fill: "none",
+          stroke: "#ffffff",
+          "stroke-width": props.ribbonWidth,
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        })
+      );
+      underMask.appendChild(underG);
+      defs.appendChild(underMask);
+    }
+
+    svg.appendChild(defs);
+
+    const measureEl = svgEl("text", { class: "text-loop-measure", style: textCss, "aria-hidden": "true" }, unit);
+    svg.appendChild(measureEl);
+
+    const maskedGroup = svgEl("g", { mask: fade.length > 0 ? `url(#${maskId})` : undefined });
+
+    let crossPathEl = null;
+    let crossHead = null;
+    let crossTail = null;
+    let crossTextEls = [];
+
+    if (props.cross) {
+      const crossGroup = svgEl("g", { transform: crossTransform });
+      crossPathEl = svgEl("path", {
+        id: crossId,
+        d: crossD,
+        fill: "none",
+        stroke: props.ribbon ? crossTape : "none",
+        "stroke-width": props.ribbon ? props.ribbonWidth : 0,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      });
+      crossGroup.appendChild(crossPathEl);
+
+      const cPaint = paintAttrs(crossFill, crossDim);
+      const t1 = svgEl("text", Object.assign({ class: "text-loop-text", style: textCss, dy: "0.04em", "dominant-baseline": "central", "aria-hidden": "true" }, cPaint));
+      crossHead = svgEl("textPath", { href: `#${crossId}`, startOffset: "0" });
+      t1.appendChild(crossHead);
+
+      const t2 = svgEl("text", Object.assign({ class: "text-loop-text", style: textCss, dy: "0.04em", "dominant-baseline": "central", "aria-hidden": "true" }, cPaint));
+      crossTail = svgEl("textPath", { href: `#${crossId}`, startOffset: "0" });
+      t2.appendChild(crossTail);
+
+      crossGroup.appendChild(t1);
+      crossGroup.appendChild(t2);
+      crossTextEls = [t1, t2];
+      maskedGroup.appendChild(crossGroup);
+    }
+
+    if (props.cross && props.ribbon) {
+      const shadowWrap = svgEl("g", { mask: `url(#${underId})` });
+      const shadowBlur = svgEl("g", {
+        filter: `url(#${shadowId})`,
+        transform: `translate(0 ${Math.max(4, props.ribbonWidth * 0.08)})`,
+      });
+      const shadowRot = svgEl("g", { transform: mainTransform });
+      shadowRot.appendChild(
+        svgEl("path", {
+          d,
+          fill: "none",
+          stroke: "#000000",
+          "stroke-opacity": "0.35",
+          "stroke-width": props.ribbonWidth,
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        })
+      );
+      shadowBlur.appendChild(shadowRot);
+      shadowWrap.appendChild(shadowBlur);
+      maskedGroup.appendChild(shadowWrap);
+    }
+
+    const mainGroup = svgEl("g", { transform: mainTransform });
+    const pathEl = svgEl("path", {
+      id: pathId,
+      d,
+      fill: "none",
+      stroke: props.ribbon ? props.ribbonColor : "none",
+      "stroke-width": props.ribbon ? props.ribbonWidth : 0,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    });
+    mainGroup.appendChild(pathEl);
+
+    const mPaint = paintAttrs(fill, 1);
+    const mainT1 = svgEl("text", Object.assign({ class: "text-loop-text", style: textCss, dy: "0.04em", "dominant-baseline": "central", "aria-hidden": "true" }, mPaint));
+    const head = svgEl("textPath", { href: `#${pathId}`, startOffset: "0" });
+    mainT1.appendChild(head);
+
+    const mainT2 = svgEl("text", Object.assign({ class: "text-loop-text", style: textCss, dy: "0.04em", "dominant-baseline": "central", "aria-hidden": "true" }, mPaint));
+    const tail = svgEl("textPath", { href: `#${pathId}`, startOffset: "0" });
+    mainT2.appendChild(tail);
+
+    mainGroup.appendChild(mainT1);
+    mainGroup.appendChild(mainT2);
+    maskedGroup.appendChild(mainGroup);
+    svg.appendChild(maskedGroup);
+    root.appendChild(svg);
+
+    container.innerHTML = "";
+    container.appendChild(root);
+
+    let length = 0;
+    let crossLength = 0;
+    let stepLength = 0;
+    let crossStepLength = 0;
+    let travel = 0;
+
+    function measure() {
+      let unitWidth = 0;
+      try {
+        length = pathEl.getTotalLength();
+        unitWidth = measureEl.getComputedTextLength();
+        crossLength = crossPathEl ? crossPathEl.getTotalLength() : 0;
+      } catch {
+        return;
+      }
+      if (!length || !unitWidth) return;
+
+      const repsFor = (total) => Math.max(1, Math.ceil(total / unitWidth));
+      const mainReps = repsFor(length);
+      stepLength = mainReps * unitWidth;
+      const loopStr = unit.repeat(mainReps);
+      head.textContent = loopStr;
+      tail.textContent = loopStr;
+
+      if (crossHead && crossTail && crossLength > 0) {
+        const cReps = repsFor(crossLength);
+        crossStepLength = cReps * unitWidth;
+        const crossStr = unit.repeat(cReps);
+        crossHead.textContent = crossStr;
+        crossTail.textContent = crossStr;
+      }
+      apply();
+    }
+
+    function apply() {
+      if (!stepLength) return;
+      const offset = wrap(travel, stepLength);
+      head.setAttribute("startOffset", String(offset));
+      tail.setAttribute("startOffset", String(offset - stepLength));
+      if (crossHead && crossTail && crossStepLength > 0) {
+        const crossOffset = wrap(-travel, crossStepLength);
+        crossHead.setAttribute("startOffset", String(crossOffset));
+        crossTail.setAttribute("startOffset", String(crossOffset - crossStepLength));
+      }
+    }
+
+    measure();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(measure).catch(() => {});
+    }
+
+    const reduced = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const sign = props.direction === "reverse" ? -1 : 1;
+    const baseSpeed = reduced ? 0 : Math.max(0, props.speed) * sign;
+    const angle = (mainAngle * Math.PI) / 180;
+    const circular = !custom && props.shape === "circle";
+    const radius = circleRadius(props.curviness, props.ribbonWidth);
+    const boosting = props.scrollBoost > 0 && !reduced;
+
+    let hoverScale = 1;
+    let hoverTarget = 1;
+    let fling = 0;
+    let boost = 0;
+    let scrollVelocity = 0;
+    let scrollAt = 0;
+    let scrollPos = 0;
+    let scrollSource = null;
+    let dragging = false;
+    let pointerId = null;
+    let lastX = 0;
+    let lastY = 0;
+    let lastT = 0;
+    let velocity = 0;
+    let center = { x: 0, y: 0 };
+    let rafId = null;
+    let lastFrame = performance.now();
+
+    function tick(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+      lastFrame = now;
+
+      if (!dragging) {
+        const hoverRate = hoverTarget < hoverScale ? 0.22 : 0.35;
+        hoverScale += (hoverTarget - hoverScale) * (1 - Math.exp(-dt / hoverRate));
+        fling *= Math.exp(-dt / 0.55);
+
+        if (boosting) {
+          if (now - scrollAt > 90) scrollVelocity *= Math.exp(-dt / 0.12);
+          const target = clamp(scrollVelocity * props.scrollBoost * 0.35 * sign, -MAX_BOOST, MAX_BOOST);
+          boost += (target - boost) * (1 - Math.exp(-dt / 0.18));
+        }
+
+        const v = baseSpeed * hoverScale + fling + boost;
+        if (Math.abs(v) >= 0.01 && length > 0) {
+          travel += v * dt;
+          apply();
+        }
+      }
+
+      if (rafId !== null) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function start() {
+      if (rafId !== null || reduced) return;
+      lastFrame = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function stop() {
+      if (rafId === null) return;
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+
+    if (props.pauseOnHover) {
+      root.addEventListener("pointerenter", (e) => {
+        if (e.pointerType !== "touch") hoverTarget = 0;
+      });
+      root.addEventListener("pointerleave", () => {
+        hoverTarget = 1;
+      });
+    }
+
+    if (props.draggable) {
+      root.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        dragging = true;
+        pointerId = e.pointerId;
+        root.setPointerCapture && root.setPointerCapture(e.pointerId);
+        lastX = e.clientX;
+        lastY = e.clientY;
+        lastT = performance.now();
+        velocity = baseSpeed * hoverScale + fling + boost;
+        const rect = svg.getBoundingClientRect();
+        center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        root.style.cursor = "grabbing";
+      });
+
+      root.addEventListener("pointermove", (e) => {
+        if (!dragging || e.pointerId !== pointerId) return;
+        const now = performance.now();
+        let delta;
+        if (circular) {
+          let turn =
+            Math.atan2(e.clientY - center.y, e.clientX - center.x) -
+            Math.atan2(lastY - center.y, lastX - center.x);
+          if (turn > Math.PI) turn -= Math.PI * 2;
+          if (turn < -Math.PI) turn += Math.PI * 2;
+          delta = turn * radius;
+        } else {
+          const scale = VIEW_W / (svg.getBoundingClientRect().width || VIEW_W);
+          delta = ((e.clientX - lastX) * Math.cos(angle) + (e.clientY - lastY) * Math.sin(angle)) * scale;
+        }
+        travel += delta;
+        apply();
+        const dt = Math.max(1, now - lastT) / 1000;
+        velocity = velocity * 0.6 + (delta / dt) * 0.4;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        lastT = now;
+      });
+
+      const endDrag = (e) => {
+        if (!dragging || e.pointerId !== pointerId) return;
+        dragging = false;
+        pointerId = null;
+        root.style.cursor = "";
+        if (reduced) return;
+        const release = performance.now() - lastT > 90 ? 0 : clamp(velocity, -MAX_FLING, MAX_FLING);
+        fling = release - (baseSpeed * hoverScale + boost);
+      };
+
+      root.addEventListener("pointerup", endDrag);
+      root.addEventListener("pointercancel", endDrag);
+    }
+
+    if (boosting) {
+      window.addEventListener(
+        "scroll",
+        (e) => {
+          const source = e.target;
+          const isPage = source === document || source === document.documentElement || source === document.body;
+          if (!isPage && !(source instanceof Node && source.contains(root))) return;
+          const pos = isPage ? window.scrollY : source.scrollTop;
+          const now = performance.now();
+          if (source !== scrollSource || now - scrollAt > 200) {
+            scrollSource = source;
+            scrollPos = pos;
+            scrollAt = now;
+            return;
+          }
+          const instant = (pos - scrollPos) / (Math.max(8, now - scrollAt) / 1000);
+          scrollVelocity = scrollVelocity * 0.5 + instant * 0.5;
+          scrollPos = pos;
+          scrollAt = now;
+        },
+        { capture: true, passive: true }
+      );
+    }
+
+    if (typeof IntersectionObserver !== "undefined") {
+      new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) start();
+        else stop();
+      }).observe(root);
+    } else {
+      start();
+    }
+
+    return { start, stop, measure };
+  };
+})(window.RT);
