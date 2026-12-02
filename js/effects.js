@@ -353,7 +353,7 @@
       text: "Draw. Model. Build.",
       tag: "h2",
       mediaType: "image",
-      src: "assets/images/banner-cad.jpg",
+      src: "/assets/images/banner-cad.jpg",
       fillScale: 1.3,
       parallax: 30,
       drift: 16,

@@ -414,6 +414,11 @@
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(measure).catch(() => {});
     }
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => {
+        if (!stepLength) measure();
+      }).observe(root);
+    }
 
     const reduced = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const sign = props.direction === "reverse" ? -1 : 1;

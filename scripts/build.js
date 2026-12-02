@@ -1,0 +1,61 @@
+const fs = require("fs");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+const ROOT = path.resolve(__dirname, "..");
+const DIST = path.join(ROOT, "dist");
+
+function copyRecursive(src, dest) {
+  const stat = fs.statSync(src);
+  if (stat.isDirectory()) {
+    fs.mkdirSync(dest, { recursive: true });
+    for (const entry of fs.readdirSync(src)) {
+      copyRecursive(path.join(src, entry), path.join(dest, entry));
+    }
+  } else {
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(src, dest);
+  }
+}
+
+// 1. Validate all client-side JS files
+const jsDir = path.join(ROOT, "js");
+for (const file of fs.readdirSync(jsDir)) {
+  if (file.endsWith(".js")) {
+    execFileSync(process.execPath, ["--check", path.join(jsDir, file)], { stdio: "inherit" });
+  }
+}
+
+// 2. Verify required assets exist with exact case-sensitive paths
+const requiredFiles = [
+  "index.html",
+  "css/styles.css",
+  "js/data.js",
+  "js/text-loop.js",
+  "js/masked-heading.js",
+  "js/effects.js",
+  "js/portal.js",
+  "js/main.js",
+  "assets/images/arch-bim.jpg",
+  "assets/images/banner-cad.jpg",
+  "assets/images/mech-design.jpg",
+  "assets/images/studio-training.jpg",
+];
+
+for (const rel of requiredFiles) {
+  const full = path.join(ROOT, rel);
+  if (!fs.existsSync(full)) {
+    throw new Error(`Missing required production file: ${rel}`);
+  }
+}
+
+// 3. Clean & build dist/
+fs.rmSync(DIST, { recursive: true, force: true });
+fs.mkdirSync(DIST, { recursive: true });
+
+fs.copyFileSync(path.join(ROOT, "index.html"), path.join(DIST, "index.html"));
+copyRecursive(path.join(ROOT, "css"), path.join(DIST, "css"));
+copyRecursive(path.join(ROOT, "js"), path.join(DIST, "js"));
+copyRecursive(path.join(ROOT, "assets"), path.join(DIST, "assets"));
+
+console.log("Production build succeeded -> dist/");

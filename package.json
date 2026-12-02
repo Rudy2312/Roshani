@@ -4,7 +4,11 @@
   "description": "Roshani Technologies – CAD, BIM & Product Design Training website",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build": "node scripts/build.js"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "private": true
 }

@@ -85,7 +85,7 @@
       list
         .map((c) => {
           const badge = (c[1].match(/[A-Z]/g) || ["R", "T"]).slice(0, 2).join("");
-          const thumbSrc = c[2] === ARCH ? "assets/images/arch-bim.jpg" : "assets/images/mech-design.jpg";
+          const thumbSrc = c[2] === ARCH ? "/assets/images/arch-bim.jpg" : "/assets/images/mech-design.jpg";
           return `<article class="cc rv in">
             <div class="th"><img src="${thumbSrc}" alt="${c[1]}" loading="lazy"><b>${badge}</b></div>
             <div class="cb">
@@ -147,17 +147,17 @@
   function initSections() {
     const se = $("#se");
     if (se) {
-      se.innerHTML = '<img src="assets/images/banner-cad.jpg" alt="CAD, BIM and Engineering Design"><h2>From drawing to design to build.</h2>';
+      se.innerHTML = '<img src="/assets/images/banner-cad.jpg" alt="CAD, BIM and Engineering Design"><h2>From drawing to design to build.</h2>';
     }
 
     const ag = $("#ag");
     if (ag) {
       const approachImages = [
-        "assets/images/banner-cad.jpg",
-        "assets/images/studio-training.jpg",
-        "assets/images/arch-bim.jpg",
-        "assets/images/mech-design.jpg",
-        "assets/images/studio-training.jpg",
+        "/assets/images/banner-cad.jpg",
+        "/assets/images/studio-training.jpg",
+        "/assets/images/arch-bim.jpg",
+        "/assets/images/mech-design.jpg",
+        "/assets/images/studio-training.jpg",
       ];
       ag.innerHTML = [
         "Concepts",
@@ -274,7 +274,7 @@
           .filter((x) => activeProjectCategory === "All" || x[0][1] === activeProjectCategory)
           .map(([p, i]) => {
             const isArch = p[1].includes("Architectural") || p[1].includes("BIM") || p[1].includes("Structural");
-            const imgSrc = isArch ? "assets/images/arch-bim.jpg" : "assets/images/mech-design.jpg";
+            const imgSrc = isArch ? "/assets/images/arch-bim.jpg" : "/assets/images/mech-design.jpg";
             return `<div class="pc" tabindex="0"><img src="${imgSrc}" alt="${p[0]}" loading="lazy"><div><small>${p[1]} · ${p[2]} · Sample</small><b>${p[0]}</b><p>${p[3]}</p></div></div>`;
           })
           .join("");
