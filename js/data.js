@@ -11,17 +11,18 @@ window.RT = window.RT || {};
   RT.$$ = (selector) => [...document.querySelectorAll(selector)];
 
   RT.CATEGORIES = {
-    ARCH: "Architecture, Civil and BIM",
-    MECH: "Mechanical and Product Design",
+    PDM: "PDM",
+    AEC: "AEC",
+    SPECIAL: "Special Courses",
   };
 
-  const { ARCH, MECH } = RT.CATEGORIES;
+  const { PDM, AEC, SPECIAL } = RT.CATEGORIES;
 
   RT.COURSES = [
     [
       "autocad",
       "Autodesk AutoCAD",
-      ARCH,
+      AEC,
       "2D drafting and 3D design for architectural and engineering drawings.",
       ["2D drafting", "Layers", "Dimensioning", "Plotting"],
       [
@@ -35,7 +36,7 @@ window.RT = window.RT || {};
     [
       "revit-architecture-structure-mep",
       "Revit Architecture / Structure / MEP",
-      ARCH,
+      AEC,
       "BIM modelling across architecture, structure and MEP disciplines.",
       ["BIM", "Families", "Documentation", "Coordination"],
       [
@@ -49,7 +50,7 @@ window.RT = window.RT || {};
     [
       "tekla-structures",
       "Trimble Tekla Structures",
-      ARCH,
+      AEC,
       "Detailed structural steel and concrete modelling.",
       ["Steel detailing", "Concrete", "Drawings", "Reports"],
       [
@@ -63,7 +64,7 @@ window.RT = window.RT || {};
     [
       "sketchup-pro",
       "Trimble SketchUp Pro",
-      ARCH,
+      AEC,
       "Fast 3D modelling for architecture and interiors.",
       ["3D modelling", "Components", "Scenes", "LayOut"],
       [
@@ -77,7 +78,7 @@ window.RT = window.RT || {};
     [
       "rhinoceros",
       "Rhinoceros (Rhino)",
-      ARCH,
+      AEC,
       "Free-form NURBS modelling for design and architecture.",
       ["NURBS", "Surfaces", "Curves", "Rendering"],
       [
@@ -91,7 +92,7 @@ window.RT = window.RT || {};
     [
       "grasshopper",
       "Grasshopper",
-      ARCH,
+      AEC,
       "Visual programming for parametric and generative design in Rhino.",
       ["Parametric", "Algorithms", "Data trees", "Generative"],
       [
@@ -105,7 +106,7 @@ window.RT = window.RT || {};
     [
       "catia",
       "CATIA",
-      MECH,
+      PDM,
       "Advanced 3D CAD for complex product and mechanical design.",
       ["Part design", "Assembly", "Surfaces", "Drafting"],
       [
@@ -119,7 +120,7 @@ window.RT = window.RT || {};
     [
       "inventor-professional",
       "Autodesk Inventor Professional",
-      MECH,
+      PDM,
       "Mechanical design, assemblies and engineering drawings.",
       ["Parts", "Assemblies", "Sheet metal", "Drawings"],
       [
@@ -133,7 +134,7 @@ window.RT = window.RT || {};
     [
       "ilogic-programming",
       "Programming with iLogic",
-      MECH,
+      PDM,
       "Automate Inventor designs with rule-based programming.",
       ["Rules", "Parameters", "Automation", "Forms"],
       [
@@ -147,7 +148,7 @@ window.RT = window.RT || {};
     [
       "fusion-360",
       "Autodesk Fusion 360",
-      MECH,
+      PDM,
       "Cloud CAD for modelling, assemblies and product design.",
       ["Modelling", "Assemblies", "Rendering", "Collaboration"],
       [
@@ -156,6 +157,62 @@ window.RT = window.RT || {};
         "Assemblies and joints",
         "Rendering",
         "Drawings and sharing",
+      ],
+    ],
+    [
+      "nav-nirman",
+      "Nav Nirman",
+      SPECIAL,
+      "Specialised engineering and construction course for practical project development.",
+      ["Project planning", "Engineering concepts", "Construction", "Professional practice"],
+      [
+        "Course orientation",
+        "Project fundamentals",
+        "Technical workflow",
+        "Practical application",
+        "Professional project review",
+      ],
+    ],
+    [
+      "rachnakar",
+      "Rachnakar",
+      SPECIAL,
+      "Specialised professional training for creative design and engineering project development.",
+      ["Creative design", "Planning", "Modelling", "Project work"],
+      [
+        "Course orientation",
+        "Design fundamentals",
+        "Technical modelling",
+        "Project development",
+        "Professional project review",
+      ],
+    ],
+    [
+      "lakshaya-nirman",
+      "Lakshaya Nirman",
+      SPECIAL,
+      "Specialised construction and engineering course focused on practical project execution.",
+      ["Construction", "Planning", "Execution", "Project work"],
+      [
+        "Course orientation",
+        "Planning fundamentals",
+        "Technical workflows",
+        "Project execution",
+        "Final project review",
+      ],
+    ],
+    [
+      "xyz",
+      "XYZ",
+      SPECIAL,
+      "A specialised programme covering practical engineering and design skills.",
+      ["Specialised training", "Design", "Technology", "Project work"],
+      [
+        "Course orientation",
+        "Core concepts",
+        "Technical skills",
+        "Practical application",
+        "Project review",
       ],
     ],
   ];

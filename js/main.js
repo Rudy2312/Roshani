@@ -16,7 +16,7 @@
     generateArtSvg,
   } = RT;
 
-  const { ARCH, MECH } = CATEGORIES;
+  const { PDM, AEC, SPECIAL } = CATEGORIES;
   let activeCategory = "All";
   let activeProjectCategory = "All";
 
@@ -161,7 +161,12 @@
       list
         .map((c) => {
           const badge = (c[1].match(/[A-Z]/g) || ["R", "T"]).slice(0, 2).join("");
-          const thumbSrc = c[2] === ARCH ? "/assets/images/arch-bim.jpg" : "/assets/images/mech-design.jpg";
+          const thumbSrc =
+            c[2] === PDM
+              ? "/assets/images/mech-design.jpg"
+              : c[2] === SPECIAL
+                ? "/assets/images/studio-training.jpg"
+                : "/assets/images/arch-bim.jpg";
           return `<article class="cc rv in">
             <div class="th"><img src="${thumbSrc}" alt="${c[1]}" loading="lazy"><b>${badge}</b></div>
             <div class="cb">
@@ -189,15 +194,28 @@
 
     const chips = $("#chips");
     if (chips) {
-      chips.innerHTML = ["All", ARCH, MECH]
-        .map((x) => `<button class="chip${x === "All" ? " a" : ""}" data-c="${x}">${x}</button>`)
+      const categoryCards = [
+        [PDM, "PDM", "Mechanical CAD, assemblies, product design and automation."],
+        [AEC, "AEC", "Architecture, civil engineering, BIM and 3D modelling."],
+        [SPECIAL, "Special Courses", "Nav Nirman, Rachnakar, Lakshaya Nirman and XYZ."],
+      ];
+
+      activeCategory = PDM;
+      chips.innerHTML = categoryCards
+        .map(([category, title, description], index) => `
+          <button class="course-category-card${index === 0 ? " a" : ""}" data-c="${category}" type="button">
+            <small>${String(index + 1).padStart(2, "0")}</small>
+            <h3>${title}</h3>
+            <p>${description}</p>
+          </button>
+        `)
         .join("");
 
       chips.onclick = (e) => {
-        const btn = e.target.closest(".chip");
+        const btn = e.target.closest(".course-category-card");
         if (!btn) return;
         activeCategory = btn.dataset.c;
-        $$("#chips .chip").forEach((x) => x.classList.toggle("a", x === btn));
+        $$("#chips .course-category-card").forEach((x) => x.classList.toggle("a", x === btn));
         renderCourses();
       };
     }
@@ -256,19 +274,26 @@
       });
     }
 
-    const archCount = COURSES.filter((c) => c[2] === ARCH).length;
-    const mechCount = COURSES.filter((c) => c[2] === MECH).length;
+    const pdmCount = COURSES.filter((c) => c[2] === PDM).length;
+    const aecCount = COURSES.filter((c) => c[2] === AEC).length;
+    const specialCount = COURSES.filter((c) => c[2] === SPECIAL).length;
     const expertiseTabs = [
       [
-        "Architecture & BIM",
-        "AutoCAD, Revit, Tekla Structures, SketchUp Pro, Rhinoceros and Grasshopper take you from drafting to BIM and parametric design.",
-        archCount,
+        "PDM",
+        "CATIA, Inventor Professional, iLogic programming and Fusion 360 cover parts, assemblies and product design.",
+        pdmCount,
         "courses",
       ],
       [
-        "Mechanical design",
-        "CATIA, Inventor Professional, iLogic programming and Fusion 360 cover parts, assemblies and product design.",
-        mechCount,
+        "AEC",
+        "AutoCAD, Revit, Tekla Structures, SketchUp Pro, Rhinoceros and Grasshopper take you from drafting to BIM and parametric design.",
+        aecCount,
+        "courses",
+      ],
+      [
+        "Special Courses",
+        "Explore focused professional training programmes, including Nav Nirman, Rachnakar, Lakshaya Nirman and XYZ.",
+        specialCount,
         "courses",
       ],
       [
