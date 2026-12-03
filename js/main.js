@@ -197,7 +197,7 @@
       const categoryCards = [
         [PDM, "PDM", "Mechanical CAD, assemblies, product design and automation."],
         [AEC, "AEC", "Architecture, civil engineering, BIM and 3D modelling."],
-        [SPECIAL, "Special Courses", "Nav Nirman, Rachnakar, Lakshaya Nirman and XYZ."],
+        [SPECIAL, "Special Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
       ];
 
       activeCategory = PDM;
@@ -292,7 +292,7 @@
       ],
       [
         "Special Courses",
-        "Explore focused professional training programmes, including Nav Nirman, Rachnakar, Lakshaya Nirman and XYZ.",
+        "Explore focused professional training programmes, including Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman.",
         specialCount,
         "courses",
       ],
