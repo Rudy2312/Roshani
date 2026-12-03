@@ -62,7 +62,9 @@
   <header id="hd">
     <div class="w">
       <nav aria-label="Main navigation">
-        <a class="logo" href="/" data-route="/">ROSHANI<b>.</b>TECH</a>
+       <a class="logo" href="/" data-route="/">
+  <img src="/assets/images/roshani-logo.png" alt="Roshani Technologies Pvt. Ltd.">
+</a>
         <div class="links" id="lk">
           <a href="/" data-route="/">Home</a>
           <a href="/services" data-route="/services">Services</a>
@@ -256,14 +258,82 @@
     <div class="w" id="bdc"></div>
   </section>
 
-  <section id="ask" style="padding:48px 0;background:var(--gr);color:#F8F1E7">
-    <div class="w two" style="align-items:center">
-      <h2 style="font-size:clamp(2rem,5vw,3.5rem)">Still have questions?</h2>
-      <form id="qa" class="qf" novalidate>
-        <div><input name="email" type="email" placeholder="Your email" aria-label="Your email"><div class="er"></div></div>
-        <button class="btn p" type="submit">Send</button>
-        <div class="st"></div>
-      </form>
+  <section id="ask">
+    <div class="w iq-wrap">
+      <!-- Left column -->
+      <div class="iq-info">
+        <div class="eyebrow">Get in Touch</div>
+        <h2>Let's talk about your goals.</h2>
+        <p class="iq-sub">Whether you want to enrol in a course, hire our team, or just ask a question — we're here.</p>
+        <ul class="iq-contact-list">
+          <li><span class="iq-icon">📍</span> Technology Park Roshani, Vadodara</li>
+          <li><a class="iq-clink" href="tel:+919408788205">📞 +91 94087 88205</a></li>
+          <li><a class="iq-clink" href="https://roshani.net/" target="_blank">🌐 roshani.net</a></li>
+        </ul>
+        <a class="btn iq-alt-cta" href="/contact" data-route="/contact">Full Enquiry Form →</a>
+      </div>
+
+      <!-- Right column -->
+      <div class="iq-form-col">
+        <!-- Enquiry type tabs -->
+        <div class="iq-tabs" role="tablist" aria-label="Enquiry type">
+          <button class="iq-tab on" role="tab" data-t="course" aria-selected="true" type="button">Course Enquiry</button>
+          <button class="iq-tab" role="tab" data-t="service" aria-selected="false" type="button">Service / Hire</button>
+          <button class="iq-tab" role="tab" data-t="general" aria-selected="false" type="button">General</button>
+        </div>
+
+        <!-- Form -->
+        <form id="qa" class="iq-form" novalidate data-type="course">
+          <div class="fr">
+            <label for="iq-name">Name</label>
+            <input id="iq-name" name="name" type="text" placeholder="Your full name" autocomplete="name">
+            <span class="er" aria-live="polite"></span>
+          </div>
+          <div class="fr">
+            <label for="iq-email">Email</label>
+            <input id="iq-email" name="email" type="email" placeholder="you@example.com" autocomplete="email">
+            <span class="er" aria-live="polite"></span>
+          </div>
+          <div class="fr">
+            <label for="iq-phone">Phone</label>
+            <input id="iq-phone" name="phone" type="tel" placeholder="+91 00000 00000" autocomplete="tel">
+            <span class="er" aria-live="polite"></span>
+          </div>
+
+          <!-- Course-only fields -->
+          <div class="fr iq-course-row">
+            <label for="iq-course">Course</label>
+            <select id="iq-course" name="course">
+              <option value="">Select a course…</option>
+            </select>
+            <span class="er" aria-live="polite"></span>
+          </div>
+          <div class="fr iq-course-row">
+            <label for="iq-mode">Learning Mode</label>
+            <select id="iq-mode" name="mode">
+              <option value="">Not sure yet</option>
+              <option value="Classroom">Classroom</option>
+              <option value="Online">Online</option>
+            </select>
+          </div>
+
+          <!-- Service/General only field -->
+          <div class="fr iq-interest-row" style="display:none">
+            <label for="iq-interest">What are you interested in?</label>
+            <input id="iq-interest" name="interest" type="text" placeholder="e.g. BIM consulting, custom training…">
+            <span class="er" aria-live="polite"></span>
+          </div>
+
+          <div class="fr">
+            <label for="iq-msg">Message <span class="iq-opt">(optional)</span></label>
+            <textarea id="iq-msg" name="msg" rows="3" placeholder="Anything else you'd like us to know…"></textarea>
+          </div>
+
+          <div class="iq-status" aria-live="polite"></div>
+
+          <button class="btn" type="submit">Send Enquiry</button>
+        </form>
+      </div>
     </div>
   </section>
 
@@ -307,5 +377,21 @@
   </div>
 
   <button id="top" aria-label="Back to top">↑</button>
+
+<!-- WhatsApp Chat with Us Button -->
+<a
+  href="https://wa.me/919408788205?text=Hello%2C%20I%20would%20like%20to%20know%20more%20about%20Roshani%20Technologies."
+  class="whatsapp-chat-button"
+  target="_blank"
+  rel="noopener noreferrer"
+  aria-label="Chat with us on WhatsApp"
+>
+  <svg class="whatsapp-chat-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path fill="#25D366" d="M16 2.7A13.2 13.2 0 0 0 4.65 22.65L3 29l6.5-1.7A13.2 13.2 0 1 0 16 2.7Z" />
+    <path fill="#fff" d="M22.1 18.8c-.34-.17-2-.98-2.31-1.09-.31-.12-.54-.17-.76.17-.23.34-.88 1.09-1.08 1.31-.2.23-.4.26-.74.09-.34-.17-1.44-.53-2.74-1.69-1.01-.9-1.7-2.02-1.9-2.36-.2-.34-.02-.53.15-.7.15-.14.34-.37.51-.57.17-.2.23-.34.34-.57.12-.23.06-.43-.03-.6-.08-.17-.76-1.83-1.04-2.5-.28-.65-.56-.56-.76-.57h-.65c-.23 0-.6.09-.91.43-.31.34-1.19 1.16-1.19 2.82s1.22 3.27 1.39 3.5c.17.23 2.4 3.67 5.81 5.14.81.35 1.44.56 1.93.72.81.26 1.55.22 2.13.13.65-.1 2-.82 2.28-1.61.28-.79.28-1.47.2-1.61-.08-.14-.31-.23-.65-.4Z" />
+  </svg>
+  <span>Chat with Us</span>
+</a>
+
 </body>
 </html>
