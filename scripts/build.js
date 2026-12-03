@@ -60,7 +60,6 @@ const requiredFiles = [
   "assets/images/hero-arch-cad.jpg",
   "assets/images/hero-bim.jpg",
   "assets/images/mech-design.jpg",
-  "assets/images/roshani-logo.jpeg",
   "assets/images/studio-training.jpg",
 ];
 
