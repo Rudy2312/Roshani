@@ -256,14 +256,82 @@
     <div class="w" id="bdc"></div>
   </section>
 
-  <section id="ask" style="padding:48px 0;background:var(--gr);color:#F8F1E7">
-    <div class="w two" style="align-items:center">
-      <h2 style="font-size:clamp(2rem,5vw,3.5rem)">Still have questions?</h2>
-      <form id="qa" class="qf" novalidate>
-        <div><input name="email" type="email" placeholder="Your email" aria-label="Your email"><div class="er"></div></div>
-        <button class="btn p" type="submit">Send</button>
-        <div class="st"></div>
-      </form>
+  <section id="ask">
+    <div class="w iq-wrap">
+      <!-- Left column -->
+      <div class="iq-info">
+        <div class="eyebrow">Get in Touch</div>
+        <h2>Let's talk about your goals.</h2>
+        <p class="iq-sub">Whether you want to enrol in a course, hire our team, or just ask a question — we're here.</p>
+        <ul class="iq-contact-list">
+          <li><span class="iq-icon">📍</span> Technology Park Roshani, Vadodara</li>
+          <li><a class="iq-clink" href="tel:+919408788205">📞 +91 94087 88205</a></li>
+          <li><a class="iq-clink" href="https://roshani.net/" target="_blank">🌐 roshani.net</a></li>
+        </ul>
+        <a class="btn iq-alt-cta" href="/contact" data-route="/contact">Full Enquiry Form →</a>
+      </div>
+
+      <!-- Right column -->
+      <div class="iq-form-col">
+        <!-- Enquiry type tabs -->
+        <div class="iq-tabs" role="tablist" aria-label="Enquiry type">
+          <button class="iq-tab on" role="tab" data-t="course" aria-selected="true" type="button">Course Enquiry</button>
+          <button class="iq-tab" role="tab" data-t="service" aria-selected="false" type="button">Service / Hire</button>
+          <button class="iq-tab" role="tab" data-t="general" aria-selected="false" type="button">General</button>
+        </div>
+
+        <!-- Form -->
+        <form id="qa" class="iq-form" novalidate data-type="course">
+          <div class="fr">
+            <label for="iq-name">Name</label>
+            <input id="iq-name" name="name" type="text" placeholder="Your full name" autocomplete="name">
+            <span class="er" aria-live="polite"></span>
+          </div>
+          <div class="fr">
+            <label for="iq-email">Email</label>
+            <input id="iq-email" name="email" type="email" placeholder="you@example.com" autocomplete="email">
+            <span class="er" aria-live="polite"></span>
+          </div>
+          <div class="fr">
+            <label for="iq-phone">Phone</label>
+            <input id="iq-phone" name="phone" type="tel" placeholder="+91 00000 00000" autocomplete="tel">
+            <span class="er" aria-live="polite"></span>
+          </div>
+
+          <!-- Course-only fields -->
+          <div class="fr iq-course-row">
+            <label for="iq-course">Course</label>
+            <select id="iq-course" name="course">
+              <option value="">Select a course…</option>
+            </select>
+            <span class="er" aria-live="polite"></span>
+          </div>
+          <div class="fr iq-course-row">
+            <label for="iq-mode">Learning Mode</label>
+            <select id="iq-mode" name="mode">
+              <option value="">Not sure yet</option>
+              <option value="Classroom">Classroom</option>
+              <option value="Online">Online</option>
+            </select>
+          </div>
+
+          <!-- Service/General only field -->
+          <div class="fr iq-interest-row" style="display:none">
+            <label for="iq-interest">What are you interested in?</label>
+            <input id="iq-interest" name="interest" type="text" placeholder="e.g. BIM consulting, custom training…">
+            <span class="er" aria-live="polite"></span>
+          </div>
+
+          <div class="fr">
+            <label for="iq-msg">Message <span class="iq-opt">(optional)</span></label>
+            <textarea id="iq-msg" name="msg" rows="3" placeholder="Anything else you'd like us to know…"></textarea>
+          </div>
+
+          <div class="iq-status" aria-live="polite"></div>
+
+          <button class="btn" type="submit">Send Enquiry</button>
+        </form>
+      </div>
     </div>
   </section>
 
