@@ -461,6 +461,50 @@
     }
   }
 
+  function initInquirySection() {
+    const form = $('#qa');
+    if (!form) return;
+    const tabs = $$('.iq-tab');
+    const courseRow = form.querySelectorAll('.iq-course-row');
+    const interestRow = form.querySelectorAll('.iq-interest-row');
+    const courseSelect = form.elements.course;
+
+    // Populate course dropdown from RT.COURSES
+    if (courseSelect && COURSES) {
+      courseSelect.innerHTML = '<option value="">Select course</option>';
+      COURSES.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c[0];
+        opt.textContent = c[1];
+        courseSelect.appendChild(opt);
+      });
+    }
+
+    // Tab switching
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => { t.classList.remove('on'); t.setAttribute('aria-selected', 'false'); });
+        tab.classList.add('on');
+        tab.setAttribute('aria-selected', 'true');
+
+        const type = tab.dataset.t;
+        form.dataset.type = type;
+
+        // Toggle field visibility
+        courseRow.forEach(el => el.style.display = (type === 'course') ? '' : 'none');
+        interestRow.forEach(el => el.style.display = (type === 'course') ? 'none' : '');
+      });
+    });
+
+    // Form submission
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (validateInquiryForm(form)) {
+        await submitInquiryForm(form);
+      }
+    });
+  }
+
   /* --------------------------------------------------------------------------
      Forms & Contact Modal (Persisted via /api/enquiries)
      -------------------------------------------------------------------------- */
@@ -571,7 +615,7 @@
     };
 
     setupMiniForm($("#ft"), "talk", true);
-    setupMiniForm($("#qa"), "question", false);
+    initInquirySection();
 
     const modal = $("#md");
     const closeModal = () => modal && modal.classList.remove("open");
