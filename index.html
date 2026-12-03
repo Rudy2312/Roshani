@@ -72,7 +72,7 @@
           <a href="/faq" data-route="/faq">FAQ</a>
         </div>
         <div class="nav-actions" id="navActions">
-          <a class="btn p" href="/contact" data-route="/contact">Let’s Talk</a>
+          <a class="btn p" href="/contact" data-route="/contact">Send Inquiry</a>
           <a class="btn nav-auth" href="/login" data-route="/login" id="navLogin">Log In</a>
         </div>
         <button id="mb" aria-label="Menu" aria-expanded="false">☰</button>
@@ -217,52 +217,10 @@
   </section>
 
   <section id="page-contact" class="page-view" style="display:none;padding-top:118px">
-    <div class="w two">
-      <div>
-        <div class="eyebrow">Let’s Talk</div>
-        <h2>Let’s build your skills.</h2>
-        <p style="color:var(--mu)">Technology Park Roshani, near Karelibaug Water Tank, Vadodara, Gujarat, India.<br>Official contact details: <a href="https://roshani.net/" target="_blank" rel="noopener" style="color:var(--or);text-decoration:underline">roshani.net</a>.</p>
-      </div>
-      <form id="fe" novalidate data-k="course">
-        <div><input name="name" placeholder="Your name"><div class="er"></div></div>
-        <div class="fr">
-          <div><input name="email" type="email" placeholder="Email"><div class="er"></div></div>
-          <div><input name="phone" placeholder="Phone"><div class="er"></div></div>
-        </div>
-        <div class="fr">
-          <div><select name="course" id="cs"></select><div class="er"></div></div>
-          <div>
-            <select name="mode">
-              <option>Classroom</option>
-              <option>Online</option>
-              <option>Not sure yet</option>
-            </select>
-          </div>
-        </div>
-        <textarea name="msg" rows="3" placeholder="Message"></textarea>
-        <button class="btn p" type="submit">Send enquiry</button>
-        <div class="st"></div>
-      </form>
-    </div>
-  </section>
-
-  <section id="pt" aria-label="User Dashboard">
-    <div class="w" id="ptc" style="padding-top:118px;padding-bottom:80px"></div>
-  </section>
-
-  <section id="det" aria-label="Course Details">
-    <div class="w" id="dc"></div>
-  </section>
-
-  <section id="blog-det" aria-label="Article Reader">
-    <div class="w" id="bdc"></div>
-  </section>
-
-  <section id="ask">
     <div class="w iq-wrap">
       <!-- Left column -->
       <div class="iq-info">
-        <div class="eyebrow">Get in Touch</div>
+        <div class="eyebrow">Send Inquiry</div>
         <h2>Let's talk about your goals.</h2>
         <p class="iq-sub">Whether you want to enrol in a course, hire our team, or just ask a question — we're here.</p>
         <ul class="iq-contact-list">
@@ -270,7 +228,6 @@
           <li><a class="iq-clink" href="tel:+919408788205">📞 +91 94087 88205</a></li>
           <li><a class="iq-clink" href="https://roshani.net/" target="_blank">🌐 roshani.net</a></li>
         </ul>
-        <a class="btn iq-alt-cta" href="/contact" data-route="/contact">Full Enquiry Form →</a>
       </div>
 
       <!-- Right column -->
@@ -304,7 +261,7 @@
           <div class="fr iq-course-row">
             <label for="iq-course">Course</label>
             <select id="iq-course" name="course">
-              <option value="">Select a course…</option>
+              <option value="">Select a course...</option>
             </select>
             <span class="er" aria-live="polite"></span>
           </div>
@@ -320,23 +277,34 @@
           <!-- Service/General only field -->
           <div class="fr iq-interest-row" style="display:none">
             <label for="iq-interest">What are you interested in?</label>
-            <input id="iq-interest" name="interest" type="text" placeholder="e.g. BIM consulting, custom training…">
+            <input id="iq-interest" name="interest" type="text" placeholder="e.g. BIM consulting, custom training...">
             <span class="er" aria-live="polite"></span>
           </div>
 
           <div class="fr">
             <label for="iq-msg">Message <span class="iq-opt">(optional)</span></label>
-            <textarea id="iq-msg" name="msg" rows="3" placeholder="Anything else you'd like us to know…"></textarea>
+            <textarea id="iq-msg" name="msg" rows="3" placeholder="Anything else you'd like us to know..."></textarea>
           </div>
 
           <div class="iq-status" aria-live="polite"></div>
 
-          <button class="btn" type="submit">Send Enquiry</button>
+          <button class="btn p" type="submit">Send Enquiry</button>
         </form>
       </div>
     </div>
   </section>
 
+  <section id="pt" aria-label="User Dashboard">
+    <div class="w" id="ptc" style="padding-top:118px;padding-bottom:80px"></div>
+  </section>
+
+  <section id="det" aria-label="Course Details">
+    <div class="w" id="dc"></div>
+  </section>
+
+  <section id="blog-det" aria-label="Article Reader">
+    <div class="w" id="bdc"></div>
+  </section>
   <div class="sw"></div>
 
   <footer>
