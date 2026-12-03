@@ -1051,13 +1051,20 @@ body.gate-on {
 }
 
 /* ==========================================================================
-   Inquiry Section – Light-background overrides (inside #page-contact)
+   Inquiry Section ï¿½ Light-background overrides (inside #page-contact)
    ========================================================================== */
 
-#page-contact .iq-info h2,
-#page-contact .iq-info .eyebrow {
+#page-contact .iq-info h2 {
+  background: none;
+  -webkit-background-clip: unset;
+  background-clip: unset;
   color: #1E3224;
   -webkit-text-fill-color: #1E3224;
+}
+
+#page-contact .iq-info .eyebrow {
+  color: #C96B50;
+  -webkit-text-fill-color: #C96B50;
 }
 
 #page-contact .iq-sub {
