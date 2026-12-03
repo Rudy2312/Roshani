@@ -2068,6 +2068,10 @@ header#hd .logo img {
 
 
 /* WhatsApp Chat with Us Button */
+body.ld .whatsapp-chat-button {
+  display: none !important;
+}
+
 .whatsapp-chat-button {
   position: fixed !important;
   right: 22px !important;
