@@ -357,21 +357,30 @@
 
     const errEl = $("#gErr");
     box.querySelectorAll("[data-oauth]").forEach((btn) => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const provider = btn.dataset.oauth;
+        if (errEl) errEl.textContent = "";
+        try {
+          const res = await fetch("/api/auth");
+          const data = await res.json();
+          if (data && data.oauth) oauthConfig = data.oauth;
+        } catch {
+          // Keep existing oauthConfig
+        }
+
         if (provider === "google") {
           if (oauthConfig.google) {
             window.location.href = "/api/auth?provider=google";
           } else if (errEl) {
             errEl.textContent =
-              "Google Sign-In is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in environment variables.";
+              "Google Sign-In is not configured on this server. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel Environment Variables (or .env locally).";
           }
         } else if (provider === "apple") {
           if (oauthConfig.apple) {
             window.location.href = "/api/auth?provider=apple";
           } else if (errEl) {
             errEl.textContent =
-              "Apple Sign-In is not configured. Set APPLE_CLIENT_ID in environment variables.";
+              "Apple Sign-In is not configured on this server. Add APPLE_CLIENT_ID in Vercel Environment Variables (or .env locally).";
           }
         }
       };
