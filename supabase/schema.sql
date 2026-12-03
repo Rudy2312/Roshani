@@ -58,3 +58,8 @@ alter table public.roshani_store enable row level security;
 alter table public.roshani_users enable row level security;
 alter table public.roshani_blogs enable row level security;
 alter table public.roshani_enquiries enable row level security;
+
+grant all on table public.roshani_store to service_role;
+grant all on table public.roshani_users to service_role;
+grant all on table public.roshani_blogs to service_role;
+grant all on table public.roshani_enquiries to service_role;
