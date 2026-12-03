@@ -401,6 +401,41 @@
     return valid;
   }
 
+  async function submitInquiryForm(form) {
+    const btn    = form.querySelector('[type="submit"]');
+    const status = form.querySelector('.iq-status');
+
+    btn.disabled    = true;
+    btn.textContent = 'Sending…';
+    if (status) status.innerHTML = '';
+
+    const type = form.dataset.type || 'course';
+    const data = {
+      name:  (form.elements.name?.value  || '').trim(),
+      email: (form.elements.email?.value || '').trim(),
+      phone: (form.elements.phone?.value || '').trim(),
+      msg:   (form.elements.msg?.value   || '').trim(),
+    };
+
+    if (type === 'course') {
+      data.course = (form.elements.course?.value || '').trim();
+      data.mode   = (form.elements.mode?.value   || '').trim();
+    } else {
+      data.interest = (form.elements.interest?.value || '').trim();
+    }
+
+    try {
+      const res = await postEnquiry(type, data);
+      form.reset();
+      if (status) status.innerHTML = `<div class="ok">${res.message || 'Thank you. We\u2019ll be in touch soon.'}</div>`;
+    } catch (err) {
+      if (status) status.innerHTML = `<div class="er">${err.message || 'Something went wrong. Please try again.'}</div>`;
+    } finally {
+      btn.disabled    = false;
+      btn.textContent = 'Send Enquiry';
+    }
+  }
+
   /* --------------------------------------------------------------------------
      Forms & Contact Modal (Persisted via /api/enquiries)
      -------------------------------------------------------------------------- */
