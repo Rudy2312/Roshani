@@ -2061,3 +2061,53 @@ header#hd .logo img {
   object-fit: contain;
   display: block;
 }
+
+
+/* WhatsApp Chat with Us Button */
+.whatsapp-chat-button {
+  position: fixed !important;
+  right: 22px !important;
+  left: auto !important;
+  bottom: 90px !important;
+
+  z-index: 999999 !important;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 13px 20px;
+  background: #245737;
+  color: #ffffff !important;
+
+  border-radius: 50px;
+  text-decoration: none !important;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: Arial, sans-serif;
+
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  cursor: pointer !important;
+
+  transition: all 0.25s ease;
+}
+
+.whatsapp-chat-button:hover {
+  background: #1ebe5d;
+  color: #ffffff !important;
+  transform: translateY(-3px);
+}
+
+.whatsapp-chat-icon {
+  font-size: 23px;
+  line-height: 1;
+}
+
+@media (max-width: 600px) {
+  .whatsapp-chat-button {
+    right: 12px !important;
+    bottom: 80px !important;
+    padding: 11px 16px;
+    font-size: 14px;
+  }
+}
