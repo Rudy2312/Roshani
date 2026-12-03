@@ -331,7 +331,7 @@
     if (sv) {
       sv.innerHTML = ORGANIZED_SERVICES.map(
         (s, i) =>
-          `<div class="rv in" style="--d:${(i % 3) * 0.08}s"><h3>${s[0]}</h3><p>${s[1]}</p><a href="/contact" data-route="/contact">Enquire →</a></div>`
+          `<a class="service-card rv in" href="/contact" data-route="/contact" style="--d:${(i % 3) * 0.08}s"><h3>${s[0]}</h3><p>${s[1]}</p><span>Enquire →</span></a>`
       ).join("");
     }
 
