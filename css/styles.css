@@ -2097,14 +2097,16 @@ header#hd .logo img {
 }
 
 .whatsapp-chat-button:hover {
-  background: #1ebe5d;
+  background: #245737;
   color: #ffffff !important;
   transform: translateY(-3px);
 }
 
 .whatsapp-chat-icon {
-  font-size: 23px;
-  line-height: 1;
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
 }
 
 @media (max-width: 600px) {
@@ -2114,4 +2116,7 @@ header#hd .logo img {
     padding: 11px 16px;
     font-size: 14px;
   }
+}
+body.website-loaded .whatsapp-chat-button {
+  visibility: visible;
 }
