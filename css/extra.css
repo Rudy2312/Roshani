@@ -757,3 +757,239 @@ body.gate-on {
 .mdl .btn {
   margin-right: 8px;
 }
+
+/* ==========================================================================
+   Inquiry Section (#ask) – Layout & Shell
+   ========================================================================== */
+
+#ask {
+  padding: clamp(56px, 8vw, 96px) 0;
+  background: var(--gr, linear-gradient(135deg, #18382b 0%, #2a1a14 60%, #c0583a 100%));
+  color: #F8F1E7;
+}
+
+.iq-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: clamp(32px, 5vw, 72px);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .iq-wrap {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Inquiry Section – Left Info Column
+   ========================================================================== */
+
+.iq-info {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 8px;
+}
+
+.iq-info h2 {
+  font-size: clamp(1.9rem, 3.8vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin: 0;
+  color: #F8F1E7;
+}
+
+.iq-sub {
+  color: rgba(248, 241, 231, 0.75);
+  line-height: 1.65;
+  margin: 0;
+  max-width: 42ch;
+}
+
+.iq-contact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.iq-contact-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(248, 241, 231, 0.85);
+  font-size: 0.95rem;
+}
+
+.iq-icon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.iq-clink {
+  color: rgba(248, 241, 231, 0.85);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.iq-clink:hover {
+  color: #F08A70;
+}
+
+.iq-alt-cta {
+  align-self: flex-start;
+  margin-top: 8px;
+  background: rgba(248, 241, 231, 0.12);
+  color: #F8F1E7;
+  border: 1px solid rgba(248, 241, 231, 0.3);
+}
+
+.iq-alt-cta:hover {
+  background: rgba(248, 241, 231, 0.22);
+  border-color: rgba(248, 241, 231, 0.5);
+}
+
+/* ==========================================================================
+   Inquiry Section – Enquiry Type Tabs
+   ========================================================================== */
+
+.iq-form-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.iq-tabs {
+  display: flex;
+  gap: 4px;
+  background: rgba(248, 241, 231, 0.1);
+  border-radius: 14px 14px 0 0;
+  padding: 6px 6px 0;
+  flex-wrap: wrap;
+}
+
+.iq-tab {
+  flex: 1;
+  min-width: 100px;
+  border: 0;
+  background: transparent;
+  color: rgba(248, 241, 231, 0.65);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 10px 10px 0 0;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  white-space: nowrap;
+}
+
+.iq-tab:hover {
+  color: #F8F1E7;
+  background: rgba(248, 241, 231, 0.1);
+}
+
+.iq-tab.on {
+  background: rgba(248, 241, 231, 0.18);
+  color: #F8F1E7;
+}
+
+/* ==========================================================================
+   Inquiry Section – Form Fields & Status
+   ========================================================================== */
+
+.iq-form {
+  background: rgba(248, 241, 231, 0.07);
+  border: 1px solid rgba(248, 241, 231, 0.15);
+  border-top: none;
+  border-radius: 0 0 16px 16px;
+  padding: clamp(20px, 3vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.iq-form .fr {
+  display: grid;
+  gap: 5px;
+}
+
+.iq-form label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(248, 241, 231, 0.8);
+}
+
+.iq-form input,
+.iq-form select,
+.iq-form textarea {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid rgba(248, 241, 231, 0.2);
+  border-radius: 10px;
+  background: rgba(248, 241, 231, 0.08);
+  color: #F8F1E7;
+  font: inherit;
+  font-size: 0.95rem;
+  min-height: 44px;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.iq-form input::placeholder,
+.iq-form textarea::placeholder {
+  color: rgba(248, 241, 231, 0.35);
+}
+
+.iq-form input:focus,
+.iq-form select:focus,
+.iq-form textarea:focus {
+  outline: none;
+  border-color: #F08A70;
+  background: rgba(248, 241, 231, 0.12);
+}
+
+.iq-form select option {
+  background: #1F2937;
+  color: #F8F1E7;
+}
+
+.iq-form .er {
+  color: #F08A70;
+  font-size: 0.8rem;
+  min-height: 1.1em;
+}
+
+.iq-opt {
+  color: rgba(248, 241, 231, 0.45);
+  font-weight: 400;
+}
+
+.iq-status {
+  min-height: 1.5em;
+}
+
+.iq-status .ok {
+  background: rgba(22, 101, 52, 0.25);
+  border: 1px solid rgba(22, 101, 52, 0.4);
+  color: #86efac;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.iq-status .er {
+  background: rgba(180, 35, 24, 0.2);
+  border: 1px solid rgba(180, 35, 24, 0.35);
+  color: #fca5a5;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.iq-form > .btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
