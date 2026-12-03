@@ -24,7 +24,28 @@
   <script src="/js/gate.js" defer></script>
   <script src="/js/main.js" defer></script>
 </head>
-<body>
+<body class="ld">
+  <div id="ld" role="status" aria-label="Loading">
+    <svg class="ld-svg" viewBox="0 0 900 220" aria-hidden="true">
+      <defs>
+        <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#C96B50" />
+          <stop offset="100%" stop-color="#18382B" />
+        </linearGradient>
+        <clipPath id="ldTextClip">
+          <text x="50%" y="56%" text-anchor="middle" dominant-baseline="middle" font-size="168" font-weight="700" letter-spacing="-6">ROSHANI</text>
+        </clipPath>
+      </defs>
+      <text x="50%" y="56%" text-anchor="middle" dominant-baseline="middle" font-size="168" font-weight="700" letter-spacing="-6" fill="none" stroke="rgba(24,56,43,0.22)" stroke-width="2">ROSHANI</text>
+      <g clip-path="url(#ldTextClip)">
+        <path id="ldWaveBack" fill="rgba(201,107,80,0.32)" />
+        <path id="ldWaveFront" fill="url(#waterGrad)" />
+      </g>
+    </svg>
+    <div class="ld-p">loading... <b id="lp">0</b>%</div>
+    <div class="ld-b"></div>
+    <div class="sw" style="position:absolute;left:0;right:0;bottom:3px"></div>
+  </div>
 
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <filter id="goo" x="-30%" y="-150%" width="160%" height="400%">
@@ -356,6 +377,21 @@
   </div>
 
   <button id="top" aria-label="Back to top">↑</button>
+
+<!-- WhatsApp Chat with Us Button -->
+<a
+  href="https://wa.me/919408788205?text=Hello%2C%20I%20would%20like%20to%20know%20more%20about%20Roshani%20Technologies."
+  class="whatsapp-chat-button"
+  target="_blank"
+  rel="noopener noreferrer"
+  aria-label="Chat with us on WhatsApp"
+>
+  <svg class="whatsapp-chat-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path fill="#25D366" d="M16 2.7A13.2 13.2 0 0 0 4.65 22.65L3 29l6.5-1.7A13.2 13.2 0 1 0 16 2.7Z" />
+    <path fill="#fff" d="M22.1 18.8c-.34-.17-2-.98-2.31-1.09-.31-.12-.54-.17-.76.17-.23.34-.88 1.09-1.08 1.31-.2.23-.4.26-.74.09-.34-.17-1.44-.53-2.74-1.69-1.01-.9-1.7-2.02-1.9-2.36-.2-.34-.02-.53.15-.7.15-.14.34-.37.51-.57.17-.2.23-.34.34-.57.12-.23.06-.43-.03-.6-.08-.17-.76-1.83-1.04-2.5-.28-.65-.56-.56-.76-.57h-.65c-.23 0-.6.09-.91.43-.31.34-1.19 1.16-1.19 2.82s1.22 3.27 1.39 3.5c.17.23 2.4 3.67 5.81 5.14.81.35 1.44.56 1.93.72.81.26 1.55.22 2.13.13.65-.1 2-.82 2.28-1.61.28-.79.28-1.47.2-1.61-.08-.14-.31-.23-.65-.4Z" />
+  </svg>
+  <span>Chat with Us</span>
+</a>
 
 </body>
 </html>
