@@ -65,6 +65,7 @@
      Hero 3D CAD Wireframe Sphere (HiDPI, Detailed Rings & Viewport-Aware)
      -------------------------------------------------------------------------- */
   function initHeroCanvas() {
+    if (document.documentElement.hasAttribute("data-machine")) return; // globe replaced by js/machine.js
     const cv = $("#cv");
     if (!cv) return;
     const g = cv.getContext("2d");
@@ -353,17 +354,16 @@
       text: "Draw. Model. Build.",
       tag: "h2",
       mediaType: "image",
-      src: "/assets/images/banner-cad.jpg",
+      src: "/assets/images/hero-arch-cad.jpg",
       fillScale: 1.3,
       parallax: 30,
       drift: 16,
       hoverZoom: 0.06,
-      brightness: 1.1,
-      saturation: 1.15,
-      spotlight: true,
-      spotlightRadius: 180,
+      brightness: 1.0,
+      saturation: 1.05,
+      spotlight: false,
       outline: true,
-      outlineColor: "#1E3224",
+      outlineColor: "#18382B",
       outlineWidth: 1.2,
       reveal: "scale",
       duration: 1.0,
@@ -581,23 +581,17 @@
       hoverEffect: true,
     });
 
-    const links = lk ? [...lk.querySelectorAll("a")] : [];
-    const spy = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting && gooey) {
-            const idx = links.findIndex(
-              (a) => a.getAttribute("href") === "#" + entry.target.id
-            );
-            if (idx >= 0 && !lk.matches(":hover")) {
-              gooey.setActive(idx, false);
-            }
-          }
-        });
-      },
-      { rootMargin: "-45% 0px -50% 0px" }
-    );
-    $$("#main section[id]").forEach((sec) => spy.observe(sec));
+    const links = lk ? [...lk.querySelectorAll("a[data-route]")] : [];
+    RT.syncGooeyNavRoute = (path) => {
+      if (!gooey || !links.length) return;
+      const base = path.startsWith("/blogs")
+        ? "/blogs"
+        : path.startsWith("/courses")
+        ? "/services"
+        : path;
+      const idx = links.findIndex((a) => a.dataset.route === base);
+      if (idx >= 0) gooey.setActive(idx, false);
+    };
   }
 
   function initCursorAndHoverEffects() {
@@ -625,7 +619,7 @@
           t.style.setProperty("--y", e.clientY - r.top + "px");
         }
 
-        const btn = target && target.closest(".btn");
+        const btn = target && target.closest(".btn, .specular-btn");
         if (activeBtn && activeBtn !== btn) {
           activeBtn.style.removeProperty("--mx");
           activeBtn.style.removeProperty("--my");
@@ -711,7 +705,7 @@
 
   RT.initEffects = function () {
     $$(".sw").forEach((swatch) => {
-      swatch.innerHTML = ["#1E3224", "#2E4A36", "#CDBBA5", "#E9DCCB", "#C4552F"]
+      swatch.innerHTML = ["#18382B", "#244C3A", "#F6F0E4", "#C96B50", "#DF9278"]
         .map((c) => `<i style="background:${c}"></i>`)
         .join("");
     });

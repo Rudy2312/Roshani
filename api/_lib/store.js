@@ -1,0 +1,466 @@
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { hashPassword } = require("./auth");
+
+const LOCAL_DB_PATH = path.join(process.cwd(), "data", "db.json");
+const TMP_DB_PATH = "/tmp/roshani-db.json";
+const KV_KEY = "roshani_technologies_db_v1";
+
+const DEFAULT_CATEGORIES = [
+  "Engineering and Technology",
+  "CAD / CAM / CAE",
+  "BIM and Architecture",
+  "Mechanical and Product Design",
+  "Manufacturing and Industrial Automation",
+  "AI, IoT and Emerging Technologies",
+  "Student Projects and Learning",
+  "Career Guidance and Skill Development",
+  "Sustainable Design and Innovation",
+  "Company News and Events",
+];
+
+const DEFAULT_SERVICES = [
+  {
+    id: "software-solutions",
+    title: "Software Solutions",
+    description: "Licensed CAD, BIM and product design software tailored for engineering offices, studios and educational labs.",
+    tag: "Licensing & Workflows",
+  },
+  {
+    id: "hardware-compatibility",
+    title: "Hardware Compatibility",
+    description: "Practical guidance on workstations, GPUs and hardware configurations suited to demanding CAD and BIM workloads.",
+    tag: "Workstation Sizing",
+  },
+  {
+    id: "skilled-manpower",
+    title: "Skilled Manpower",
+    description: "Trained CAD, BIM and product design professionals ready to support project delivery and drafting schedules.",
+    tag: "Project Staffing",
+  },
+  {
+    id: "corporate-training",
+    title: "Corporate Training",
+    description: "Customised team training programmes delivered on site or at Technology Park Roshani to standardise team output.",
+    tag: "Team Upskilling",
+  },
+  {
+    id: "consultancy-aec",
+    title: "Architecture, Interior & Structural Consultancy",
+    description: "Technical consultancy covering architectural planning, interior detailing, structural steel/concrete modelling and BIM coordination.",
+    tag: "AEC Consultancy",
+  },
+  {
+    id: "product-design-consultancy",
+    title: "Product Design Consultancy",
+    description: "Concept-to-model mechanical and industrial product design support, assemblies, surface modelling and manufacturing drawings.",
+    tag: "Mechanical & Industrial",
+  },
+];
+
+const DEFAULT_COURSES = [
+  {
+    slug: "autocad",
+    name: "Autodesk AutoCAD",
+    category: "Architecture, Civil and BIM",
+    description: "2D drafting and 3D design for architectural and engineering drawings.",
+    topics: ["2D drafting", "Layers", "Dimensioning", "Plotting"],
+    modules: [
+      "Interface and drawing setup",
+      "Drawing and modify tools",
+      "Annotation and dimensions",
+      "Blocks and layouts",
+      "Plotting and 3D basics",
+    ],
+  },
+  {
+    slug: "revit-architecture-structure-mep",
+    name: "Revit Architecture / Structure / MEP",
+    category: "Architecture, Civil and BIM",
+    description: "BIM modelling across architecture, structure and MEP disciplines.",
+    topics: ["BIM", "Families", "Documentation", "Coordination"],
+    modules: [
+      "BIM concepts and interface",
+      "Architectural modelling",
+      "Structural modelling",
+      "MEP systems",
+      "Sheets and schedules",
+    ],
+  },
+  {
+    slug: "tekla-structures",
+    name: "Trimble Tekla Structures",
+    category: "Architecture, Civil and BIM",
+    description: "Detailed structural steel and concrete modelling.",
+    topics: ["Steel detailing", "Concrete", "Drawings", "Reports"],
+    modules: [
+      "Interface and grids",
+      "Steel members and connections",
+      "Concrete modelling",
+      "Drawings and numbering",
+      "Reports and exports",
+    ],
+  },
+  {
+    slug: "sketchup-pro",
+    name: "Trimble SketchUp Pro",
+    category: "Architecture, Civil and BIM",
+    description: "Fast 3D modelling for architecture and interiors.",
+    topics: ["3D modelling", "Components", "Scenes", "LayOut"],
+    modules: [
+      "Interface and navigation",
+      "Drawing and push-pull",
+      "Groups and components",
+      "Materials and scenes",
+      "Presentation with LayOut",
+    ],
+  },
+  {
+    slug: "rhinoceros",
+    name: "Rhinoceros (Rhino 3D)",
+    category: "Architecture, Civil and BIM",
+    description: "Free-form NURBS modelling for design and architecture.",
+    topics: ["NURBS", "Surfaces", "Curves", "Rendering"],
+    modules: [
+      "Interface and navigation",
+      "Curves and surfaces",
+      "Solid modelling",
+      "Editing and analysis",
+      "Presentation output",
+    ],
+  },
+  {
+    slug: "grasshopper",
+    name: "Grasshopper",
+    category: "Architecture, Civil and BIM",
+    description: "Visual programming for parametric and generative design in Rhino.",
+    topics: ["Parametric", "Algorithms", "Data trees", "Generative"],
+    modules: [
+      "Canvas and components",
+      "Numbers and geometry",
+      "Lists and data trees",
+      "Parametric patterns",
+      "Design to model workflow",
+    ],
+  },
+  {
+    slug: "catia",
+    name: "CATIA",
+    category: "Mechanical and Product Design",
+    description: "Advanced 3D CAD for complex product and mechanical design.",
+    topics: ["Part design", "Assembly", "Surfaces", "Drafting"],
+    modules: [
+      "Interface and sketcher",
+      "Part design",
+      "Assembly design",
+      "Surface basics",
+      "Drafting",
+    ],
+  },
+  {
+    slug: "inventor-professional",
+    name: "Autodesk Inventor Professional",
+    category: "Mechanical and Product Design",
+    description: "Mechanical design, assemblies and engineering drawings.",
+    topics: ["Parts", "Assemblies", "Sheet metal", "Drawings"],
+    modules: [
+      "Sketching and parts",
+      "Assemblies and constraints",
+      "Sheet metal",
+      "Presentations",
+      "Drawings and BOM",
+    ],
+  },
+  {
+    slug: "ilogic-programming",
+    name: "Programming with iLogic",
+    category: "Mechanical and Product Design",
+    description: "Automate Inventor designs with rule-based programming.",
+    topics: ["Rules", "Parameters", "Automation", "Forms"],
+    modules: [
+      "iLogic basics and parameters",
+      "Rules and logic",
+      "Conditional design",
+      "Forms and automation",
+      "Configurable assemblies",
+    ],
+  },
+  {
+    slug: "fusion-360",
+    name: "Autodesk Fusion 360",
+    category: "Mechanical and Product Design",
+    description: "Cloud CAD for modelling, assemblies and product design.",
+    topics: ["Modelling", "Assemblies", "Rendering", "Collaboration"],
+    modules: [
+      "Interface and sketches",
+      "Solid and form modelling",
+      "Assemblies and joints",
+      "Rendering",
+      "Drawings and sharing",
+    ],
+  },
+];
+
+function createSeedData() {
+  const adminEmail = (process.env.ADMIN_EMAIL || "admin@roshani.net").trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD || "Roshani@Admin2026";
+  const { salt, hash } = hashPassword(adminPassword);
+  const now = new Date().toISOString();
+
+  const adminId = "usr-admin-1";
+  const facultyId = "usr-faculty-1";
+
+  return {
+    users: [
+      {
+        id: adminId,
+        name: "Roshani Editorial Admin",
+        email: adminEmail,
+        role: "admin",
+        verified: true,
+        salt,
+        passwordHash: hash,
+        bio: "Platform administrator and editorial reviewer at Roshani Technologies.",
+        organization: "Roshani Technologies Pvt. Ltd.",
+        status: "active",
+        createdAt: now,
+      },
+      {
+        id: facultyId,
+        name: "Roshani Technical Faculty",
+        email: "faculty@roshani.net",
+        role: "faculty",
+        verified: true,
+        ...(() => {
+          const p = hashPassword("Faculty@2026");
+          return { salt: p.salt, passwordHash: p.hash };
+        })(),
+        bio: "CAD, BIM and mechanical design instructor.",
+        organization: "Technology Park Roshani, Vadodara",
+        status: "active",
+        createdAt: now,
+      },
+    ],
+    categories: DEFAULT_CATEGORIES,
+    services: DEFAULT_SERVICES,
+    courses: DEFAULT_COURSES,
+    blogs: [
+      {
+        id: "blog-1",
+        slug: "coordinated-bim-workflows-digital-construction",
+        title: "Coordinated BIM Workflows in Modern Digital Construction",
+        excerpt: "How multi-discipline BIM modelling across architecture, structure and MEP reduces rework and improves construction documentation.",
+        content: `Building Information Modelling (BIM) has shifted project delivery from isolated 2D drawings to shared, data-rich 3D models. When architectural, structural and MEP teams collaborate in a coordinated environment, clashes are resolved before site execution begins.\n\nKey practices for reliable BIM coordination include:\n\n1. Consistent shared coordinates and naming standards across disciplines.\n2. Clean parametric family creation with lightweight geometry.\n3. Regular clash-review cycles and automated schedule extraction.\n\nFor students and practising engineers alike, mastering both modelling accuracy and documentation standards is what turns software knowledge into project-ready capability.`,
+        category: "BIM and Architecture",
+        tags: ["BIM", "Revit", "Digital Construction", "Coordination"],
+        featuredImage: "/assets/images/arch-bim.jpg",
+        authorId: facultyId,
+        authorName: "Roshani Technical Faculty",
+        authorRole: "Faculty",
+        sourceLinks: ["https://roshani.net/"],
+        status: "Published",
+        readingTime: "4 min read",
+        createdAt: now,
+        updatedAt: now,
+        publishedAt: now,
+      },
+      {
+        id: "blog-2",
+        slug: "fusion-360-and-rule-driven-product-design",
+        title: "From Concept to Manufacturable Assembly with Fusion 360 and iLogic",
+        excerpt: "Exploring cloud-enabled product modelling alongside rule-based automation for configurable mechanical components.",
+        content: `Modern product design teams need both rapid concept iteration and strict engineering repeatability. Cloud-connected CAD platforms like Autodesk Fusion 360 simplify early form exploration, joint validation and collaborative reviews.\n\nWhen product families share standard design rules—such as mounting hole patterns, bracket thicknesses or shaft clearances—rule-based automation with Inventor iLogic removes repetitive manual edits.\n\nCombining parametric CAD discipline with clean assembly constraints helps mechanical engineers move from initial concept to production drawings with fewer errors.`,
+        category: "CAD / CAM / CAE",
+        tags: ["Fusion 360", "iLogic", "Inventor", "Product Design"],
+        featuredImage: "/assets/images/mech-design.jpg",
+        authorId: facultyId,
+        authorName: "Roshani Technical Faculty",
+        authorRole: "Trainer",
+        sourceLinks: ["https://roshani.net/"],
+        status: "Published",
+        readingTime: "5 min read",
+        createdAt: now,
+        updatedAt: now,
+        publishedAt: now,
+      },
+      {
+        id: "blog-3",
+        slug: "industrial-automation-and-industry-4-skills",
+        title: "Industrial Automation and Industry 4.0: Essential Skills for Engineers",
+        excerpt: "Why practical CAD/CAM fluency, digital twins and cross-disciplinary thinking matter in modern manufacturing.",
+        content: `As manufacturing facilities adopt connected machinery and automated quality checks, the gap between design intent and shop-floor execution continues to narrow.\n\nEngineers entering industrial automation and mechanical design roles benefit from understanding:\n\n- Accurate GD&T and tolerance stack-ups in 3D assemblies.\n- How digital models feed directly into CAM toolpaths and simulation.\n- Clear documentation for maintenance, tooling and assembly teams.\n\nHands-on practice on real-world assembly problems builds the confidence needed for modern manufacturing environments.`,
+        category: "Manufacturing and Industrial Automation",
+        tags: ["Industry 4.0", "Automation", "CATIA", "Manufacturing"],
+        featuredImage: "/assets/images/banner-cad.jpg",
+        authorId: adminId,
+        authorName: "Roshani Editorial Team",
+        authorRole: "Professional",
+        sourceLinks: ["https://roshani.net/blog/"],
+        status: "Published",
+        readingTime: "4 min read",
+        createdAt: now,
+        updatedAt: now,
+        publishedAt: now,
+      },
+      {
+        id: "blog-4",
+        slug: "gate-preparation-and-practical-engineering-careers",
+        title: "Balancing GATE Preparation with Practical CAD and BIM Skills",
+        excerpt: "A balanced approach for engineering students preparing for competitive exams while building industry-ready portfolios.",
+        content: `Engineering students often wonder whether to focus exclusively on theoretical exam preparation or spend time learning industry software tools. In practice, the two reinforce each other.\n\nUnderstanding structural mechanics, machine elements or thermodynamics makes you a far better CAD/BIM modeller because you understand why geometry and tolerances matter. Conversely, building real 3D assemblies and structural models reinforces core engineering concepts visually.\n\nSetting aside structured weekly hours for guided software practice helps graduates stay ready for both higher studies and industry roles.`,
+        category: "Career Guidance and Skill Development",
+        tags: ["GATE", "Students", "Career Guidance", "Portfolio"],
+        featuredImage: "/assets/images/studio-training.jpg",
+        authorId: facultyId,
+        authorName: "Roshani Technical Faculty",
+        authorRole: "Faculty",
+        sourceLinks: ["https://roshani.net/"],
+        status: "Published",
+        readingTime: "3 min read",
+        createdAt: now,
+        updatedAt: now,
+        publishedAt: now,
+      },
+      {
+        id: "blog-5",
+        slug: "sustainable-design-parametric-facades",
+        title: "Sustainable Design Thinking in Parametric Architecture and Product Engineering",
+        excerpt: "Using algorithmic geometry and lightweight structural modelling to reduce material waste in buildings and products.",
+        content: `Sustainability in engineering begins at the concept and modelling stage. Whether designing a building envelope with Rhino and Grasshopper or optimising a mechanical bracket for minimal mass, digital tools let engineers test efficiency early.\n\nParametric workflows allow designers to evaluate solar orientation, shading geometry and structural spans rapidly before committing to physical materials.\n\nClean, intentional engineering reduces waste across both construction and manufacturing lifecycles.`,
+        category: "Sustainable Design and Innovation",
+        tags: ["Sustainable Design", "Grasshopper", "Rhino 3D", "Green Engineering"],
+        featuredImage: "/assets/images/arch-bim.jpg",
+        authorId: adminId,
+        authorName: "Roshani Editorial Team",
+        authorRole: "Professional",
+        sourceLinks: ["https://roshani.net/"],
+        status: "Published",
+        readingTime: "4 min read",
+        createdAt: now,
+        updatedAt: now,
+        publishedAt: now,
+      },
+    ],
+    notifications: [
+      {
+        id: "notif-1",
+        userId: adminId,
+        title: "Moderation queue ready",
+        message: "Welcome to the Roshani Technologies admin workspace. Submitted blogs will appear here for review.",
+        read: false,
+        createdAt: now,
+      },
+    ],
+    enquiries: [],
+    activity: [
+      {
+        id: "act-1",
+        userId: adminId,
+        userName: "Roshani Editorial Admin",
+        action: "System initialized",
+        detail: "Initial courses, services and editorial articles seeded.",
+        createdAt: now,
+      },
+    ],
+  };
+}
+
+async function kvFetch(command, ...args) {
+  const url = process.env.KV_REST_API_URL;
+  const token = process.env.KV_REST_API_TOKEN;
+  if (!url || !token) return null;
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify([command, ...args]),
+  });
+  if (!res.ok) throw new Error(`KV error: ${res.status}`);
+  const data = await res.json();
+  return data.result;
+}
+
+function getWritableFilePath() {
+  if (process.env.VERCEL) return TMP_DB_PATH;
+  return LOCAL_DB_PATH;
+}
+
+async function loadDb() {
+  if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+    try {
+      const raw = await kvFetch("GET", KV_KEY);
+      if (raw) return JSON.parse(raw);
+      const seeded = createSeedData();
+      await kvFetch("SET", KV_KEY, JSON.stringify(seeded));
+      return seeded;
+    } catch (err) {
+      console.error("KV load fallback:", err.message);
+    }
+  }
+
+  const filePath = getWritableFilePath();
+  if (fs.existsSync(filePath)) {
+    try {
+      return JSON.parse(fs.readFileSync(filePath, "utf8"));
+    } catch {
+      // Corrupted file fallback
+    }
+  }
+
+  const seeded = createSeedData();
+  saveDb(seeded);
+  return seeded;
+}
+
+async function saveDb(db) {
+  if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+    try {
+      await kvFetch("SET", KV_KEY, JSON.stringify(db));
+      return;
+    } catch (err) {
+      console.error("KV save fallback:", err.message);
+    }
+  }
+
+  const filePath = getWritableFilePath();
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, JSON.stringify(db, null, 2), "utf8");
+}
+
+function addNotification(db, userId, title, message) {
+  db.notifications = db.notifications || [];
+  db.notifications.unshift({
+    id: "n-" + crypto.randomBytes(6).toString("hex"),
+    userId,
+    title,
+    message,
+    read: false,
+    createdAt: new Date().toISOString(),
+  });
+  if (db.notifications.length > 200) db.notifications.length = 200;
+}
+
+function addActivity(db, user, action, detail) {
+  db.activity = db.activity || [];
+  db.activity.unshift({
+    id: "act-" + crypto.randomBytes(6).toString("hex"),
+    userId: user ? user.id : null,
+    userName: user ? user.name : "Visitor",
+    action,
+    detail,
+    createdAt: new Date().toISOString(),
+  });
+  if (db.activity.length > 200) db.activity.length = 200;
+}
+
+module.exports = {
+  loadDb,
+  saveDb,
+  addNotification,
+  addActivity,
+  DEFAULT_CATEGORIES,
+};

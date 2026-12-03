@@ -18,7 +18,7 @@ function copyRecursive(src, dest) {
   }
 }
 
-// 1. Validate all client-side JS files
+// 1. Validate all client-side & API JS files
 const jsDir = path.join(ROOT, "js");
 for (const file of fs.readdirSync(jsDir)) {
   if (file.endsWith(".js")) {
@@ -26,18 +26,39 @@ for (const file of fs.readdirSync(jsDir)) {
   }
 }
 
+const apiDir = path.join(ROOT, "api");
+if (fs.existsSync(apiDir)) {
+  for (const file of fs.readdirSync(apiDir)) {
+    if (file.endsWith(".js")) {
+      execFileSync(process.execPath, ["--check", path.join(apiDir, file)], { stdio: "inherit" });
+    }
+  }
+}
+
 // 2. Verify required assets exist with exact case-sensitive paths
 const requiredFiles = [
   "index.html",
   "css/styles.css",
+  "css/extra.css",
+  "css/auth.css",
+  "css/specular-button.css",
   "js/data.js",
+  "js/specular-button.js",
   "js/text-loop.js",
   "js/masked-heading.js",
   "js/effects.js",
+  "js/blogs.js",
   "js/portal.js",
   "js/main.js",
+  "js/modules.js",
+  "js/sections.js",
+  "js/gate.js",
   "assets/images/arch-bim.jpg",
+  "assets/images/auth-arch-cad.jpg",
   "assets/images/banner-cad.jpg",
+  "assets/images/draw-model-build.jpg",
+  "assets/images/hero-arch-cad.jpg",
+  "assets/images/hero-bim.jpg",
   "assets/images/mech-design.jpg",
   "assets/images/studio-training.jpg",
 ];

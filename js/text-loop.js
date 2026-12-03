@@ -152,6 +152,8 @@
         pauseOnHover: true,
         cross: false,
         crossColor: undefined,
+        crossText: undefined,
+        crossTextColor: undefined,
         crossAngle: 16,
         draggable: false,
         scrollBoost: 0,
@@ -190,12 +192,16 @@
     const mainTransform = mainAngle ? `rotate(${mainAngle} ${CX} ${CY})` : undefined;
     const crossTransform = crossAngleDeg ? `rotate(${crossAngleDeg} ${CX} ${CY})` : undefined;
     const crossTape = props.crossColor || tint(props.ribbonColor, 0.62);
-    const crossFill = props.ribbon ? inkOn(crossTape) : props.crossColor || "currentColor";
+    const crossFill = props.crossTextColor || (props.ribbon ? inkOn(crossTape) : props.crossColor || "currentColor");
     const crossDim = !props.ribbon && !props.crossColor ? 0.45 : 1;
 
-    const base = props.uppercase ? String(props.text).toUpperCase() : String(props.text);
-    const gap = props.separator ? `\u00A0${props.separator}\u00A0` : "\u00A0\u00A0\u00A0";
-    const unit = `${base}${gap}`;
+    const formatUnit = (raw) => {
+      const base = props.uppercase ? String(raw).toUpperCase() : String(raw);
+      const gap = props.separator ? `\u00A0${props.separator}\u00A0` : "\u00A0\u00A0\u00A0";
+      return `${base}${gap}`;
+    };
+    const unit = formatUnit(props.text);
+    const crossUnit = props.crossText ? formatUnit(props.crossText) : unit;
     const textCss = `font-size:${props.fontSize}px;font-weight:${props.fontWeight};letter-spacing:${props.letterSpacing}px;`;
 
     const paintAttrs = (ink, opacity) =>
@@ -211,6 +217,12 @@
 
     const root = document.createElement("div");
     root.className = `text-loop ${props.draggable ? "text-loop--draggable" : ""} ${props.className}`.trim();
+    if (props.edgeFade > 0) {
+      const fadePct = Math.min(18, Math.max(2, Math.round(props.edgeFade * 50)));
+      const maskCss = `linear-gradient(90deg, transparent 0%, #000 ${fadePct}%, #000 ${100 - fadePct}%, transparent 100%)`;
+      root.style.webkitMaskImage = maskCss;
+      root.style.maskImage = maskCss;
+    }
 
     const vbY = !custom && props.shape === "wave" ? 120 : !custom && props.shape === "line" ? 180 : 0;
     const vbH = !custom && props.shape === "wave" ? 280 : !custom && props.shape === "line" ? 160 : VIEW_H;
@@ -224,59 +236,17 @@
     });
 
     const defs = svgEl("defs");
-    if (fade.length > 0) {
-      const grad = svgEl("linearGradient", { id: fadeId, x1: "0", y1: "0", x2: "1", y2: "0" });
-      fade.forEach((s) =>
-        grad.appendChild(svgEl("stop", { offset: s.offset, "stop-color": "#ffffff", "stop-opacity": s.opacity }))
-      );
-      defs.appendChild(grad);
-
-      const mask = svgEl("mask", { id: maskId, maskUnits: "userSpaceOnUse", x: "0", y: "0", width: VIEW_W, height: VIEW_H });
-      mask.appendChild(svgEl("rect", { width: VIEW_W, height: VIEW_H, fill: `url(#${fadeId})` }));
-      defs.appendChild(mask);
-    }
-
-    if (props.cross && props.ribbon) {
-      const filter = svgEl("filter", {
-        id: shadowId,
-        filterUnits: "userSpaceOnUse",
-        x: -VIEW_W,
-        y: -VIEW_H,
-        width: VIEW_W * 3,
-        height: VIEW_H * 3,
-      });
-      filter.appendChild(svgEl("feGaussianBlur", { stdDeviation: Math.max(4, props.ribbonWidth * 0.11) }));
-      defs.appendChild(filter);
-
-      const underMask = svgEl("mask", {
-        id: underId,
-        maskUnits: "userSpaceOnUse",
-        x: -VIEW_W,
-        y: -VIEW_H,
-        width: VIEW_W * 3,
-        height: VIEW_H * 3,
-      });
-      const underG = svgEl("g", { transform: crossTransform });
-      underG.appendChild(
-        svgEl("path", {
-          d: crossD,
-          fill: "none",
-          stroke: "#ffffff",
-          "stroke-width": props.ribbonWidth,
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-        })
-      );
-      underMask.appendChild(underG);
-      defs.appendChild(underMask);
-    }
-
     svg.appendChild(defs);
 
     const measureEl = svgEl("text", { class: "text-loop-measure", style: textCss, "aria-hidden": "true" }, unit);
     svg.appendChild(measureEl);
 
-    const maskedGroup = svgEl("g", { mask: fade.length > 0 ? `url(#${maskId})` : undefined });
+    const crossMeasureEl = props.cross
+      ? svgEl("text", { class: "text-loop-measure", style: textCss, "aria-hidden": "true" }, crossUnit)
+      : null;
+    if (crossMeasureEl) svg.appendChild(crossMeasureEl);
+
+    const maskedGroup = svgEl("g");
 
     let crossPathEl = null;
     let crossHead = null;
@@ -312,26 +282,18 @@
     }
 
     if (props.cross && props.ribbon) {
-      const shadowWrap = svgEl("g", { mask: `url(#${underId})` });
-      const shadowBlur = svgEl("g", {
-        filter: `url(#${shadowId})`,
-        transform: `translate(0 ${Math.max(4, props.ribbonWidth * 0.08)})`,
-      });
       const shadowRot = svgEl("g", { transform: mainTransform });
       shadowRot.appendChild(
         svgEl("path", {
           d,
           fill: "none",
-          stroke: "#000000",
-          "stroke-opacity": "0.35",
-          "stroke-width": props.ribbonWidth,
+          stroke: "rgba(0,0,0,0.18)",
+          "stroke-width": props.ribbonWidth + 8,
           "stroke-linecap": "round",
           "stroke-linejoin": "round",
         })
       );
-      shadowBlur.appendChild(shadowRot);
-      shadowWrap.appendChild(shadowBlur);
-      maskedGroup.appendChild(shadowWrap);
+      maskedGroup.appendChild(shadowRot);
     }
 
     const mainGroup = svgEl("g", { transform: mainTransform });
@@ -372,26 +334,28 @@
 
     function measure() {
       let unitWidth = 0;
+      let crossUnitWidth = 0;
       try {
         length = pathEl.getTotalLength();
         unitWidth = measureEl.getComputedTextLength();
         crossLength = crossPathEl ? crossPathEl.getTotalLength() : 0;
+        crossUnitWidth = crossMeasureEl ? crossMeasureEl.getComputedTextLength() : unitWidth;
       } catch {
         return;
       }
       if (!length || !unitWidth) return;
 
-      const repsFor = (total) => Math.max(1, Math.ceil(total / unitWidth));
-      const mainReps = repsFor(length);
+      const repsFor = (total, uw) => Math.max(1, Math.ceil(total / uw));
+      const mainReps = repsFor(length, unitWidth);
       stepLength = mainReps * unitWidth;
       const loopStr = unit.repeat(mainReps);
       head.textContent = loopStr;
       tail.textContent = loopStr;
 
-      if (crossHead && crossTail && crossLength > 0) {
-        const cReps = repsFor(crossLength);
-        crossStepLength = cReps * unitWidth;
-        const crossStr = unit.repeat(cReps);
+      if (crossHead && crossTail && crossLength > 0 && crossUnitWidth > 0) {
+        const cReps = repsFor(crossLength, crossUnitWidth);
+        crossStepLength = cReps * crossUnitWidth;
+        const crossStr = crossUnit.repeat(cReps);
         crossHead.textContent = crossStr;
         crossTail.textContent = crossStr;
       }

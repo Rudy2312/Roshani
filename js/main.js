@@ -10,52 +10,128 @@
     $$,
     CATEGORIES,
     COURSES,
-    SERVICES,
     PROJECTS,
     MARQUEE_LABELS,
     KEY_FEATURES,
     generateArtSvg,
-    getSavedEnquiries,
-    saveEnquiries,
   } = RT;
 
   const { ARCH, MECH } = CATEGORIES;
   let activeCategory = "All";
   let activeProjectCategory = "All";
 
+  const ORGANIZED_SERVICES = [
+    [
+      "Software Solutions",
+      "Licensed CAD, BIM and product design software tailored for engineering offices, studios and educational labs.",
+    ],
+    [
+      "Hardware Compatibility",
+      "Practical guidance on workstations, GPUs and hardware configurations suited to demanding CAD and BIM workloads.",
+    ],
+    [
+      "Skilled Manpower",
+      "Trained CAD, BIM and product design professionals ready to support project delivery and drafting schedules.",
+    ],
+    [
+      "Corporate Training",
+      "Customised team training programmes delivered on site or at Technology Park Roshani to standardise team output.",
+    ],
+    [
+      "Architecture, Interior & Structural Consultancy",
+      "Technical consultancy covering architectural planning, interior detailing, structural steel and concrete modelling and BIM coordination.",
+    ],
+    [
+      "Product Design Consultancy",
+      "Concept-to-model mechanical and industrial product design support, assemblies, surface modelling and manufacturing drawings.",
+    ],
+  ];
+
   /* --------------------------------------------------------------------------
-     TextLoop Wave Banner & Course Catalog
+     Client & Organisation Dual Wavy Ribbons
      -------------------------------------------------------------------------- */
   function initMarquee() {
     const tl = $("#tl");
     if (!tl || !RT.createTextLoop) return;
 
-    const courseNames = COURSES.map((c) =>
-      c[1].split(" / ")[0].replace(/Autodesk |Trimble /, "")
-    ).join(" ✦ ");
+    const privateCompanies = [
+      "Larsen & Toubro (L&T)",
+      "Worley",
+      "Bajaj",
+      "INOXCVA",
+      "Tata",
+      "Reliance Industries Limited",
+      "ABB",
+      "Adani",
+      "Linde",
+      "Apollo Tyres",
+      "CEAT",
+      "Aditya Birla Group",
+      "Schneider Electric",
+      "Siemens",
+      "MG",
+      "Alstom",
+      "Hitachi",
+      "CONMAT",
+      "Panasonic",
+      "Polycab",
+      "Elecon",
+      "NESCO",
+      "Adroit",
+      "Geo Designs & Research Pvt. Ltd. (GDR)",
+    ].join(" ✦ ");
+
+    const govtOrganisations = [
+      "Government of India",
+      "Government of Gujarat",
+      "ISRO",
+      "Indian Railways",
+      "Gujarat Urban Development Company Limited (GUDC)",
+      "Gujarat Infrastructure Development Board (GIDB)",
+      "Gujarat Energy Transmission Corporation Limited (GETCO)",
+      "Airports Authority of India (AAI)",
+      "Madhya Gujarat Vij Company Limited (MGVCL)",
+      "Ministry of Science and Technology",
+      "Gujarat Institute of Disaster Management (GIDM)",
+      "Sardar Sarovar Narmada Nigam Limited (SSNNL)",
+      "Oil and Natural Gas Corporation (ONGC)",
+      "Forest Department, Gujarat",
+      "Town Planning and Valuation Department, Gujarat",
+      "Gujarat State Petronet Limited (GSPL)",
+      "Directorate of Technical Education, Gujarat",
+      "Gujarat Maritime Board",
+      "Vadodara Urban Development Authority (VUDA)",
+      "Ahmedabad Urban Development Authority (AUDA)",
+      "Roads and Buildings Department, Gujarat",
+      "Gujarat State Police Housing Corporation Limited (GSPHCL)",
+      "Gujarat Industrial Development Corporation (GIDC)",
+      "Directorate of Employment and Training, Gujarat",
+    ].join(" ✦ ");
 
     RT.createTextLoop(tl, {
-      text: "AutoCAD ✦ Revit ✦ Tekla ✦ Rhino ✦ Grasshopper ✦ CATIA ✦ Inventor ✦ Fusion 360",
+      text: privateCompanies,
+      crossText: govtOrganisations,
       shape: "wave",
-      speed: 75,
+      speed: 62,
       direction: "forward",
       separator: "✦",
-      curviness: 44,
+      curviness: 40,
       tilt: 0,
-      fontSize: 28,
+      fontSize: 22,
       fontWeight: 700,
-      letterSpacing: 3,
-      uppercase: true,
-      color: "#E9DCCB",
+      letterSpacing: 1.5,
+      uppercase: false,
+      color: "#FFFDF7",
       ribbon: true,
-      ribbonColor: "#1E3224",
-      ribbonWidth: 68,
-      edgeFade: 0.14,
+      ribbonColor: "#244C3A",
+      ribbonWidth: 60,
+      edgeFade: 0.12,
       cross: true,
-      crossColor: "#C4552F",
+      crossColor: "#C96B50",
+      crossTextColor: "#18382B",
       crossAngle: 10,
       draggable: true,
-      scrollBoost: 0.5,
+      scrollBoost: 0.4,
       outline: false,
       pauseOnHover: true,
     });
@@ -93,10 +169,9 @@
               <h3>${c[1]}</h3>
               <p>${c[3]}</p>
               <div class="tp">${c[4].map((t) => `<span>${t}</span>`).join("")}</div>
-              <p>Fees &amp; batches: Contact us for details</p>
               <div class="ac">
-                <a class="btn p" href="#course-${c[0]}">Explore Course</a>
-                <a class="btn" href="#contact" data-e="${c[1]}">Enquire Now</a>
+                <a class="btn p" href="/courses/${c[0]}" data-route="/courses/${c[0]}">Explore Course</a>
+                <a class="btn" href="/contact" data-route="/contact" data-e="${c[1]}">Enquire Now</a>
               </div>
             </div>
           </article>`;
@@ -205,7 +280,7 @@
       [
         "Consultancy",
         "Architecture, interior, structural and product design consultancy sit alongside our training.",
-        4,
+        6,
         "services",
       ],
     ];
@@ -254,11 +329,10 @@
 
     const sv = $("#sv");
     if (sv) {
-      sv.innerHTML = SERVICES.map(
+      sv.innerHTML = ORGANIZED_SERVICES.map(
         (s, i) =>
-          `<div class="rv" style="--d:${(i % 4) * 0.08}s"><h3>${s[0]}</h3><p>${s[1]} Detailed scope: contact us.</p><a href="#contact">Enquire →</a></div>`
+          `<div class="rv in" style="--d:${(i % 3) * 0.08}s"><h3>${s[0]}</h3><p>${s[1]}</p><a href="/contact" data-route="/contact">Enquire →</a></div>`
       ).join("");
-      RT.animateContent("#sv", "div");
     }
 
     const pch = $("#pch");
@@ -272,7 +346,7 @@
       function renderProjects() {
         pj.innerHTML = PROJECTS.map((p, i) => [p, i])
           .filter((x) => activeProjectCategory === "All" || x[0][1] === activeProjectCategory)
-          .map(([p, i]) => {
+          .map(([p]) => {
             const isArch = p[1].includes("Architectural") || p[1].includes("BIM") || p[1].includes("Structural");
             const imgSrc = isArch ? "/assets/images/arch-bim.jpg" : "/assets/images/mech-design.jpg";
             return `<div class="pc" tabindex="0"><img src="${imgSrc}" alt="${p[0]}" loading="lazy"><div><small>${p[1]} · ${p[2]} · Sample</small><b>${p[0]}</b><p>${p[3]}</p></div></div>`;
@@ -289,16 +363,24 @@
       };
       renderProjects();
     }
-
-    $$(".mt .rv").forEach((x, i) => x.classList.add(i % 2 ? "r" : "l"));
-    RT.animateContent(".mt", "div");
   }
 
   /* --------------------------------------------------------------------------
-     Forms & Contact Modal
+     Forms & Contact Modal (Persisted via /api/enquiries)
      -------------------------------------------------------------------------- */
+  async function postEnquiry(type, data) {
+    const res = await fetch("/api/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type, data }),
+    });
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || "Could not submit enquiry.");
+    return out;
+  }
+
   function initForms() {
-    document.addEventListener("submit", (e) => {
+    document.addEventListener("submit", async (e) => {
       const form = e.target;
       if (!form.dataset.k) return;
       e.preventDefault();
@@ -330,35 +412,29 @@
 
       if (!/^\S+@\S+\.\S+$/.test(data.email || "")) setError("email", "Valid email required");
       if (!/^[+\d][\d\s-]{7,15}$/.test((data.phone || "").trim())) setError("phone", "Valid phone required");
-      if ("n" in data && !(Number(data.n) > 0)) setError("n", "Enter participants");
 
       const statusEl = form.querySelector(".st");
       const btn = form.querySelector("button[type='submit']") || form.querySelector("button");
       if (!valid) return;
 
-      const saved = getSavedEnquiries();
-      const key = JSON.stringify([form.dataset.k, data.email, data.course || data.req]);
-      if (saved.some((s) => s.key === key)) {
-        statusEl.innerHTML = '<div class="ok">You have already submitted this enquiry.</div>';
-        return;
-      }
-
       btn.disabled = true;
       btn.textContent = "Sending…";
-      setTimeout(() => {
-        saved.push({ key, type: form.dataset.k, data, at: new Date().toISOString() });
-        saveEnquiries(saved);
-        btn.disabled = false;
+      try {
+        const out = await postEnquiry(form.dataset.k, data);
         btn.textContent = "Sent ✓";
-        statusEl.innerHTML =
-          '<div class="ok">Thank you! Your enquiry is saved in this browser. A live backend is needed to deliver it to Roshani.</div>';
+        statusEl.innerHTML = `<div class="ok">${out.message}</div>`;
         form.reset();
-      }, 700);
+      } catch (err) {
+        btn.textContent = "Send enquiry";
+        statusEl.innerHTML = `<div class="er">${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     const setupMiniForm = (form, type, requireConsent) => {
       if (!form) return;
-      form.addEventListener("submit", (e) => {
+      form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const data = Object.fromEntries(new FormData(form));
         let valid = true;
@@ -380,28 +456,21 @@
         if (requireConsent && !data.ok) setError("ok", "Please accept to continue");
         if (!valid) return;
 
-        const saved = getSavedEnquiries();
-        const key = JSON.stringify([type, data.email, data.msg || ""]);
         const statusEl = form.querySelector(".st");
         const btn = form.querySelector('button[type="submit"]');
-
-        if (saved.some((s) => s.key === key)) {
-          statusEl.innerHTML = '<div class="ok">Already submitted.</div>';
-          return;
-        }
-
         btn.disabled = true;
         const origText = btn.textContent;
         btn.textContent = "Sending…";
-        setTimeout(() => {
-          saved.push({ key, type, data, at: new Date().toISOString() });
-          saveEnquiries(saved);
+        try {
+          const out = await postEnquiry(type, data);
+          statusEl.innerHTML = `<div class="ok">${out.message}</div>`;
+          form.reset();
+        } catch (err) {
+          statusEl.innerHTML = `<div class="er">${err.message}</div>`;
+        } finally {
           btn.disabled = false;
           btn.textContent = origText;
-          statusEl.innerHTML =
-            '<div class="ok">Thank you! Saved in this browser. A live backend is needed to deliver it to Roshani.</div>';
-          form.reset();
-        }, 700);
+        }
       });
     };
 
@@ -410,12 +479,15 @@
 
     const modal = $("#md");
     const closeModal = () => modal && modal.classList.remove("open");
-    if ($("#lt") && modal) {
-      $("#lt").onclick = () => {
-        modal.classList.add("open");
-        setTimeout(() => $("#ft").elements.name.focus(), 300);
-      };
-    }
+    RT.bindModalButton = () => {
+      if ($("#lt") && modal) {
+        $("#lt").onclick = () => {
+          modal.classList.add("open");
+          setTimeout(() => $("#ft").elements.name.focus(), 300);
+        };
+      }
+    };
+    RT.bindModalButton();
     if ($("#mx")) $("#mx").onclick = closeModal;
     if (modal) {
       modal.onclick = (e) => {
@@ -428,74 +500,175 @@
   }
 
   /* --------------------------------------------------------------------------
-     Hash Routing & Navigation
+     Multi-Page History Routing (/ , /services , /blogs , /blogs/:slug , /faq , /contact , /login , /signup , /dashboard)
      -------------------------------------------------------------------------- */
+  function hideAllPages() {
+    $("#main").style.display = "none";
+    $("#page-services").style.display = "none";
+    $("#page-blogs").style.display = "none";
+    $("#page-faq").style.display = "none";
+    $("#page-contact").style.display = "none";
+    $("#det").style.display = "none";
+    $("#blog-det").style.display = "none";
+    $("#pt").style.display = "none";
+  }
+
   function route() {
+    const rawPath = location.pathname.replace(/\/+$/, "") || "/";
     const hash = location.hash.slice(1);
-    const course = COURSES.find((c) => "course-" + c[0] === hash);
-    const isPortal = hash === "portal";
 
-    $("#main").style.display = course || isPortal ? "none" : "";
-    $("#det").style.display = course ? "block" : "none";
-    $("#pt").style.display = isPortal ? "block" : "none";
+    // Support legacy hash routes seamlessly
+    let path = rawPath;
+    if (hash === "services" || hash === "courses") path = "/services";
+    else if (hash === "blogs") path = "/blogs";
+    else if (hash === "faq") path = "/faq";
+    else if (hash === "contact") path = "/contact";
+    else if (hash === "login") path = "/login";
+    else if (hash === "signup") path = "/signup";
+    else if (hash === "dashboard" || hash === "portal") path = "/dashboard";
+    else if (hash.startsWith("course-")) path = "/courses/" + hash.slice(7);
+    else if (hash.startsWith("blog-")) path = "/blogs/" + hash.slice(5);
 
-    if (!course && !isPortal && RT.resizeHeroCanvas) {
-      RT.resizeHeroCanvas();
+    if (path === "/login" || path === "/signup") {
+      if (RT.currentUser) {
+        history.replaceState(null, "", "/dashboard");
+        path = "/dashboard";
+      } else {
+        if (RT.openAuthScreen) RT.openAuthScreen(path === "/signup" ? "signup" : "login");
+        return;
+      }
+    } else if (RT.closeAuthScreen) {
+      RT.closeAuthScreen();
     }
 
-    if (isPortal) {
+    hideAllPages();
+
+    if (RT.syncGooeyNavRoute) RT.syncGooeyNavRoute(path);
+
+    if (path === "/dashboard") {
+      if (!RT.currentUser) {
+        history.replaceState(null, "", "/login");
+        if (RT.openAuthScreen) RT.openAuthScreen("login", "Please sign in to access your dashboard.");
+        return;
+      }
+      $("#pt").style.display = "block";
       window.scrollTo({ top: 0, behavior: "instant" });
       RT.renderPortal();
+      document.title = "Dashboard – Roshani Technologies";
+      return;
     }
 
-    if (course) {
-      const related = COURSES.filter((x) => x[2] === course[2] && x !== course).slice(0, 3);
-      $("#dc").innerHTML = `<a href="#courses" class="btn">← All courses</a>
-        <div class="eyebrow" style="margin-top:40px">${course[2]}</div>
-        <h2 class="rv in">${course[1]}</h2>
-        <p style="color:var(--mu);max-width:60ch;font-size:1.15rem">${course[3]}</p>
-        <div class="two" style="margin-top:50px">
-          <div>
-            <h3 style="margin-bottom:10px">Curriculum, beginner to advanced</h3>
-            <p class="note">Proposed curriculum – pending company review before publishing.</p>
-            ${course[5].map((m, i) => `<div class="dm"><b>0${i + 1}</b>${m}</div>`).join("")}
-            <h3 style="margin:34px 0 12px">Skills developed</h3>
-            <div class="tp">${course[4].map((t) => `<span>${t}</span>`).join("")}</div>
-            <p style="color:var(--mu)">Fees, batch dates, duration and certification: Contact us for details.</p>
-          </div>
-          <div>
-            <h3 style="margin-bottom:14px">Enquire about ${course[1]}</h3>
-            <p class="note">Use the main enquiry form.</p>
-            <p><a class="btn p" href="#contact" data-e="${course[1]}">Enquire Now</a></p>
-            <h3 style="margin:34px 0 12px">Related courses</h3>
-            ${related.map((r) => `<p><a href="#course-${r[0]}" style="color:var(--te)">${r[1]} →</a></p>`).join("")}
-          </div>
-        </div>`;
-
-      document.title = `${course[1]} Course – Roshani Technologies`;
+    if (path === "/services") {
+      $("#page-services").style.display = "block";
       window.scrollTo({ top: 0, behavior: "instant" });
-    } else {
-      document.title = "Roshani Technologies – CAD, BIM & Product Design Training, Vadodara";
+      document.title = "Services & Training Courses – Roshani Technologies";
+      return;
     }
+
+    if (path === "/blogs") {
+      $("#page-blogs").style.display = "block";
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document.title = "Engineering Blogs – Roshani Technologies";
+      return;
+    }
+
+    if (path.startsWith("/blogs/")) {
+      const slug = path.slice(7);
+      $("#blog-det").style.display = "block";
+      window.scrollTo({ top: 0, behavior: "instant" });
+      if (RT.renderBlogDetail) RT.renderBlogDetail(slug);
+      return;
+    }
+
+    if (path === "/faq") {
+      $("#page-faq").style.display = "block";
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document.title = "FAQ – Roshani Technologies";
+      return;
+    }
+
+    if (path === "/contact") {
+      $("#page-contact").style.display = "block";
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document.title = "Let’s Talk – Roshani Technologies";
+      return;
+    }
+
+    if (path.startsWith("/courses/")) {
+      const slug = path.slice(9);
+      const course = COURSES.find((c) => c[0] === slug);
+      if (course) {
+        const related = COURSES.filter((x) => x[2] === course[2] && x !== course).slice(0, 3);
+        $("#det").style.display = "block";
+        $("#dc").innerHTML = `<a href="/services" data-route="/services" class="btn">← Back to Services &amp; Courses</a>
+          <div class="eyebrow" style="margin-top:36px">${course[2]}</div>
+          <h2 class="rv in">${course[1]}</h2>
+          <p style="color:var(--mu);max-width:60ch;font-size:1.15rem">${course[3]}</p>
+          <div class="two" style="margin-top:44px">
+            <div>
+              <h3 style="margin-bottom:10px">Curriculum outline</h3>
+              <p class="note">Course topics from foundational workflows to practical project application.</p>
+              ${course[5].map((m, i) => `<div class="dm"><b>0${i + 1}</b>${m}</div>`).join("")}
+              <h3 style="margin:34px 0 12px">Skills developed</h3>
+              <div class="tp">${course[4].map((t) => `<span>${t}</span>`).join("")}</div>
+              <p style="color:var(--mu)">Batch dates and fees: contact our team for current details.</p>
+            </div>
+            <div>
+              <h3 style="margin-bottom:14px">Enquire about ${course[1]}</h3>
+              <p class="note">Use our enquiry form and our team will respond with schedule options.</p>
+              <p><a class="btn p" href="/contact" data-route="/contact" data-e="${course[1]}">Enquire Now</a></p>
+              <h3 style="margin:34px 0 12px">Related courses</h3>
+              ${related.map((r) => `<p><a href="/courses/${r[0]}" data-route="/courses/${r[0]}" style="color:var(--or)">${r[1]} →</a></p>`).join("")}
+            </div>
+          </div>`;
+
+        document.title = `${course[1]} Course – Roshani Technologies`;
+        window.scrollTo({ top: 0, behavior: "instant" });
+        return;
+      }
+    }
+
+    // Default: Homepage /
+    $("#main").style.display = "";
+    window.scrollTo({ top: 0, behavior: "instant" });
+    document.title = "Roshani Technologies – CAD, BIM & Product Design Training, Vadodara";
   }
+
+  function navigate(targetPath) {
+    if (!targetPath) return;
+    if (location.pathname !== targetPath || location.hash) {
+      history.pushState(null, "", targetPath);
+    }
+    route();
+  }
+
+  RT.navigate = navigate;
+  RT.onRouteRefresh = route;
 
   function initNavigation() {
     if ($("#top")) {
       $("#top").onclick = () => window.scrollTo({ top: 0 });
     }
     if ($("#mb") && $("#lk")) {
-      $("#mb").onclick = () => $("#lk").classList.toggle("o");
-      $("#lk").onclick = () => $("#lk").classList.remove("o");
+      $("#mb").onclick = () => {
+        const open = $("#lk").classList.toggle("o");
+        $("#mb").setAttribute("aria-expanded", String(open));
+      };
     }
 
-    window.addEventListener("hashchange", () => {
-      route();
-      const hash = location.hash.slice(1);
-      const target = hash && document.getElementById(hash);
-      if (target && $("#main").style.display !== "none") {
-        setTimeout(() => target.scrollIntoView(), 30);
-      }
+    document.addEventListener("click", (e) => {
+      const link = e.target.closest("[data-route]");
+      if (!link) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const lk = $("#lk");
+      if (lk) lk.classList.remove("o");
+      if ($("#mb")) $("#mb").setAttribute("aria-expanded", "false");
+      navigate(link.dataset.route);
     });
+
+    window.addEventListener("popstate", route);
+    window.addEventListener("hashchange", route);
     route();
   }
 
@@ -506,7 +679,7 @@
   initCourses();
   initSections();
   initForms();
-  RT.initPortal();
+  if (RT.initBlogs) RT.initBlogs();
   RT.initEffects();
   initNavigation();
 })(window.RT);

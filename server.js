@@ -9,6 +9,7 @@ const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
@@ -18,12 +19,42 @@ const MIME_TYPES = {
   ".ico": "image/x-icon",
 };
 
-const server = http.createServer((req, res) => {
+const API_HANDLERS = {
+  auth: require("./api/auth"),
+  blogs: require("./api/blogs"),
+  profile: require("./api/profile"),
+  content: require("./api/content"),
+  admin: require("./api/admin"),
+  enquiries: require("./api/enquiries"),
+};
+
+const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
+
+  // Route /api/* to Vercel-compatible serverless handlers
+  if (urlPath.startsWith("/api/")) {
+    const endpoint = urlPath.slice(5).replace(/\/+$/, "");
+    const handler = API_HANDLERS[endpoint];
+    if (!handler) {
+      res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: "API endpoint not found" }));
+      return;
+    }
+    try {
+      await handler(req, res);
+    } catch (err) {
+      console.error("Local API error:", err);
+      if (!res.headersSent) {
+        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: "Internal server error" }));
+      }
+    }
+    return;
+  }
+
   const safePath = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, "");
   let filePath = path.join(ROOT, safePath === "/" || safePath === "\\" ? "index.html" : safePath);
 
-  // Prevent directory traversal outside ROOT
   if (!filePath.startsWith(ROOT)) {
     res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Forbidden");
@@ -37,6 +68,26 @@ const server = http.createServer((req, res) => {
 
     fs.readFile(filePath, (readErr, data) => {
       if (readErr) {
+        // SPA / Multi-page route fallback (matches vercel.json rewrites)
+        const isAssetPath =
+          urlPath.startsWith("/css/") ||
+          urlPath.startsWith("/js/") ||
+          urlPath.startsWith("/assets/");
+        if (!isAssetPath) {
+          fs.readFile(path.join(ROOT, "index.html"), (idxErr, idxData) => {
+            if (idxErr) {
+              res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+              res.end("404 Not Found");
+              return;
+            }
+            res.writeHead(200, {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "no-cache",
+            });
+            res.end(idxData);
+          });
+          return;
+        }
         res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
         res.end("404 Not Found");
         return;
