@@ -2,6 +2,19 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
+// Load local .env if present (Vercel injects env vars automatically)
+const envPath = path.join(__dirname, ".env");
+if (fs.existsSync(envPath)) {
+  fs.readFileSync(envPath, "utf8")
+    .split(/\r?\n/)
+    .forEach((line) => {
+      const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+      if (m && !process.env[m[1]]) {
+        process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
+      }
+    });
+}
+
 const PORT = Number(process.env.PORT) || 4000;
 const ROOT = __dirname;
 
@@ -32,6 +45,9 @@ const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
 
   // Route /api/* to Vercel-compatible serverless handlers
+  if (urlPath === "/api/auth/google/callback") {
+    return require("./api/auth/google/callback")(req, res);
+  }
   if (urlPath.startsWith("/api/")) {
     const endpoint = urlPath.slice(5).replace(/\/+$/, "");
     const handler = API_HANDLERS[endpoint];

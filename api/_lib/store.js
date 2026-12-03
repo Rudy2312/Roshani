@@ -366,6 +366,119 @@ function createSeedData() {
   };
 }
 
+async function supabaseGet() {
+  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!baseUrl || !secret) return null;
+
+  const res = await fetch(`${baseUrl}/rest/v1/roshani_store?id=eq.${encodeURIComponent(KV_KEY)}&select=data`, {
+    headers: {
+      apikey: secret,
+      Authorization: `Bearer ${secret}`,
+    },
+  });
+  if (!res.ok) throw new Error(`Supabase GET error: ${res.status}`);
+  const rows = await res.json();
+  return rows && rows[0] ? rows[0].data : undefined;
+}
+
+async function supabaseUpsert(table, rows, conflictCol = "id") {
+  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!baseUrl || !secret || !rows || !rows.length) return;
+
+  const res = await fetch(`${baseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
+    method: "POST",
+    headers: {
+      apikey: secret,
+      Authorization: `Bearer ${secret}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal",
+    },
+    body: JSON.stringify(rows),
+  });
+  if (!res.ok) {
+    const msg = await res.text().catch(() => "");
+    console.error(`Supabase ${table} sync error:`, res.status, msg);
+  }
+}
+
+async function supabaseSet(db) {
+  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!baseUrl || !secret) return false;
+
+  const res = await fetch(`${baseUrl}/rest/v1/roshani_store?on_conflict=id`, {
+    method: "POST",
+    headers: {
+      apikey: secret,
+      Authorization: `Bearer ${secret}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal",
+    },
+    body: JSON.stringify({
+      id: KV_KEY,
+      data: db,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!res.ok) throw new Error(`Supabase SET error: ${res.status}`);
+
+  // Also sync structured tables so rows are visible in Supabase Table Editor
+  const userRows = (db.users || []).map((u) => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    verified: Boolean(u.verified),
+    status: u.status || "active",
+    organization: u.organization || "",
+    phone: u.phone || "",
+    bio: u.bio || "",
+    created_at: u.createdAt || new Date().toISOString(),
+  }));
+
+  const blogRows = (db.blogs || []).map((b) => ({
+    id: b.id,
+    slug: b.slug,
+    title: b.title,
+    excerpt: b.excerpt || "",
+    content: b.content || "",
+    category: b.category || "Engineering and Technology",
+    tags: b.tags || [],
+    featured_image: b.featuredImage || "",
+    author_id: b.authorId || null,
+    author_name: b.authorName || "",
+    author_role: b.authorRole || "",
+    status: b.status || "Draft",
+    moderation_note: b.moderationNote || "",
+    created_at: b.createdAt || new Date().toISOString(),
+    published_at: b.publishedAt || null,
+  }));
+
+  const enquiryRows = (db.enquiries || []).map((e) => ({
+    id: e.id,
+    type: e.type || "general",
+    name: (e.data && (e.data.name || e.data.company || e.data.person)) || "",
+    email: (e.data && e.data.email) || "",
+    phone: (e.data && e.data.phone) || "",
+    subject: (e.data && (e.data.course || e.data.req)) || "",
+    mode: (e.data && e.data.mode) || "",
+    message: (e.data && e.data.msg) || "",
+    status: e.status || "New",
+    data: e.data || {},
+    created_at: e.createdAt || new Date().toISOString(),
+  }));
+
+  await Promise.allSettled([
+    supabaseUpsert("roshani_users", userRows),
+    supabaseUpsert("roshani_blogs", blogRows),
+    supabaseUpsert("roshani_enquiries", enquiryRows),
+  ]);
+
+  return true;
+}
+
 async function kvFetch(command, ...args) {
   const url = process.env.KV_REST_API_URL;
   const token = process.env.KV_REST_API_TOKEN;
@@ -390,6 +503,18 @@ function getWritableFilePath() {
 }
 
 async function loadDb() {
+  if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+    try {
+      const existing = await supabaseGet();
+      if (existing) return existing;
+      const seeded = createSeedData();
+      await supabaseSet(seeded);
+      return seeded;
+    } catch (err) {
+      console.error("Supabase load fallback:", err.message);
+    }
+  }
+
   if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
     try {
       const raw = await kvFetch("GET", KV_KEY);
@@ -417,6 +542,15 @@ async function loadDb() {
 }
 
 async function saveDb(db) {
+  if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+    try {
+      await supabaseSet(db);
+      return;
+    } catch (err) {
+      console.error("Supabase save fallback:", err.message);
+    }
+  }
+
   if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
     try {
       await kvFetch("SET", KV_KEY, JSON.stringify(db));

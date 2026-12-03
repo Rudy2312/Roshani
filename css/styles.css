@@ -1411,6 +1411,16 @@ details p {
   color: #FFFFFF;
 }
 
+#ask .ok {
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+#ask .er {
+  color: #FFE4DE;
+}
+
 form {
   display: grid;
   gap: 14px;

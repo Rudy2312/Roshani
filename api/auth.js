@@ -35,7 +35,7 @@ module.exports = async function handler(req, res) {
         }
         const proto = (req.headers["x-forwarded-proto"] || "http").split(",")[0];
         const host = req.headers.host || "localhost:4000";
-        const redirectUri = `${proto}://${host}/api/auth?provider=google`;
+        const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${proto}://${host}/api/auth/google/callback`;
 
         if (!code) {
           const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
