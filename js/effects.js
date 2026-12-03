@@ -348,29 +348,9 @@
      -------------------------------------------------------------------------- */
   function initMaskedHeading() {
     const mh = $("#mh");
-    if (!mh || !RT.createMaskedHeading) return;
-
-    RT.createMaskedHeading(mh, {
-      text: "Draw. Model. Build.",
-      tag: "h2",
-      mediaType: "image",
-      src: "/assets/images/hero-arch-cad.jpg",
-      fillScale: 1.3,
-      parallax: 30,
-      drift: 16,
-      hoverZoom: 0.06,
-      brightness: 1.0,
-      saturation: 1.05,
-      spotlight: false,
-      outline: true,
-      outlineColor: "#18382B",
-      outlineWidth: 1.2,
-      reveal: "scale",
-      duration: 1.0,
-      stagger: 0.09,
-      trigger: "view",
-      textScale: 0.105,
-    });
+    if (!mh) return;
+    // Image fill replaced by cursor-gradient effect in extra.css + main.js
+    mh.classList.add("mh-gradient");
   }
 
   RT.animateContent = function (selector, childSelector) {

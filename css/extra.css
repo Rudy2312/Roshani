@@ -1152,3 +1152,84 @@ body.gate-on {
 #page-contact .iq-opt {
   color: rgba(30, 50, 36, 0.45);
 }
+
+/* ==========================================================================
+   Cursor-Following Gradient Text (Draw. Model. Build.)
+   ========================================================================== */
+
+.mh-gradient {
+  position: relative;
+  display: inline-block;
+  font-size: clamp(2.2rem, 10.5vw, 7rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+  color: #292722;
+  cursor: default;
+  user-select: none;
+  isolation: isolate;
+}
+
+.mh-gradient__layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    #5227FF 0%,
+    #FF9FFC 50%,
+    #B497CF 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: mh-gradient-flow 8s ease-in-out infinite;
+  opacity: 0;
+  pointer-events: none;
+  mask-image: radial-gradient(
+    circle 160px at var(--mh-cx, -200px) var(--mh-cy, -200px),
+    rgba(0,0,0,0.95) 0%,
+    rgba(0,0,0,0.6) 40%,
+    rgba(0,0,0,0.1) 70%,
+    transparent 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    circle 160px at var(--mh-cx, -200px) var(--mh-cy, -200px),
+    rgba(0,0,0,0.95) 0%,
+    rgba(0,0,0,0.6) 40%,
+    rgba(0,0,0,0.1) 70%,
+    transparent 100%
+  );
+  transition: opacity 0.4s ease-out;
+}
+
+.mh-gradient:hover .mh-gradient__layer,
+.mh-gradient.is-active .mh-gradient__layer {
+  opacity: 1;
+}
+
+@keyframes mh-gradient-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mh-gradient__layer {
+    animation: none;
+    background-position: 50% 50%;
+  }
+}
+
+h2.mh-gradient {
+  background: none;
+  -webkit-background-clip: unset;
+  background-clip: unset;
+  color: #292722;
+  -webkit-text-fill-color: #292722;
+  font-size: clamp(2.2rem, 10.5vw, 7rem);
+  width: 100%;
+}

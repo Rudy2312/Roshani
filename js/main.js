@@ -821,5 +821,67 @@
   initForms();
   if (RT.initBlogs) RT.initBlogs();
   RT.initEffects();
+
+  // ── Cursor-gradient heading ─────────────────────────────────────────────
+  (function initGradientHeading() {
+    const el = document.querySelector(".mh-gradient");
+    if (!el) return;
+
+    // Build the gradient overlay layer
+    const layer = document.createElement("span");
+    layer.className = "mh-gradient__layer";
+    layer.setAttribute("aria-hidden", "true");
+    layer.textContent = el.textContent;
+    el.style.position = "relative";
+    el.appendChild(layer);
+
+    let cx = -200, cy = -200;
+    let targetX = -200, targetY = -200;
+    let raf = 0;
+    let inside = false;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function updateMask() {
+      el.style.setProperty("--mh-cx", cx.toFixed(1) + "px");
+      el.style.setProperty("--mh-cy", cy.toFixed(1) + "px");
+      layer.style.maskImage = `radial-gradient(circle 160px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 40%, rgba(0,0,0,0.1) 70%, transparent 100%)`;
+      layer.style.webkitMaskImage = layer.style.maskImage;
+    }
+
+    function animate() {
+      raf = 0;
+      if (reduced) { updateMask(); return; }
+      const ease = inside ? 0.18 : 0.08;
+      cx += (targetX - cx) * ease;
+      cy += (targetY - cy) * ease;
+      updateMask();
+      if (Math.abs(targetX - cx) > 0.3 || Math.abs(targetY - cy) > 0.3) {
+        raf = requestAnimationFrame(animate);
+      }
+    }
+
+    function wake() { if (!raf) raf = requestAnimationFrame(animate); }
+
+    el.addEventListener("pointermove", function(e) {
+      const r = el.getBoundingClientRect();
+      targetX = e.clientX - r.left;
+      targetY = e.clientY - r.top;
+      wake();
+    });
+
+    el.addEventListener("pointerenter", function() {
+      inside = true;
+      el.classList.add("is-active");
+    });
+
+    el.addEventListener("pointerleave", function() {
+      inside = false;
+      // Fade out: move target off-screen
+      targetX = -200;
+      targetY = -200;
+      el.classList.remove("is-active");
+      wake();
+    });
+  })();
   initNavigation();
 })(window.RT);
