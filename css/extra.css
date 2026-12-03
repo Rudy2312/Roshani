@@ -1049,3 +1049,99 @@ body.gate-on {
   align-self: flex-start;
   margin-top: 4px;
 }
+
+/* ==========================================================================
+   Inquiry Section – Light-background overrides (inside #page-contact)
+   ========================================================================== */
+
+#page-contact .iq-info h2,
+#page-contact .iq-info .eyebrow {
+  color: #1E3224;
+  -webkit-text-fill-color: #1E3224;
+}
+
+#page-contact .iq-sub {
+  color: #4B5D4E;
+}
+
+#page-contact .iq-contact-list li {
+  color: #2E4A36;
+}
+
+#page-contact .iq-clink {
+  color: #2E4A36;
+}
+
+#page-contact .iq-clink:hover {
+  color: #C96B50;
+}
+
+#page-contact .iq-alt-cta {
+  background: rgba(30, 50, 36, 0.1);
+  color: #1E3224;
+  border-color: rgba(30, 50, 36, 0.3);
+}
+
+#page-contact .iq-alt-cta:hover {
+  background: rgba(30, 50, 36, 0.18);
+}
+
+#page-contact .iq-tabs {
+  background: rgba(30, 50, 36, 0.1);
+}
+
+#page-contact .iq-tab {
+  color: rgba(30, 50, 36, 0.55);
+}
+
+#page-contact .iq-tab:hover {
+  color: #1E3224;
+  background: rgba(30, 50, 36, 0.1);
+}
+
+#page-contact .iq-tab.on {
+  background: #1E3224;
+  color: #F8F1E7;
+}
+
+#page-contact .iq-form {
+  background: rgba(255, 253, 247, 0.6);
+  border-color: rgba(30, 50, 36, 0.18);
+}
+
+#page-contact .iq-form label {
+  color: #2E4A36;
+}
+
+#page-contact .iq-form input,
+#page-contact .iq-form select,
+#page-contact .iq-form textarea {
+  background: rgba(255, 253, 247, 0.85);
+  border-color: rgba(30, 50, 36, 0.22);
+  color: #1E3224;
+}
+
+#page-contact .iq-form input::placeholder,
+#page-contact .iq-form textarea::placeholder {
+  color: rgba(30, 50, 36, 0.4);
+}
+
+#page-contact .iq-form input:focus,
+#page-contact .iq-form select:focus,
+#page-contact .iq-form textarea:focus {
+  border-color: #C96B50;
+  background: #FFFDF7;
+}
+
+#page-contact .iq-form select option {
+  background: #FFFDF7;
+  color: #1E3224;
+}
+
+#page-contact .iq-form .er {
+  color: #B42318;
+}
+
+#page-contact .iq-opt {
+  color: rgba(30, 50, 36, 0.45);
+}
