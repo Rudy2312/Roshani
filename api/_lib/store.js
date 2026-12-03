@@ -63,7 +63,7 @@ const DEFAULT_COURSES = [
   {
     slug: "autocad",
     name: "Autodesk AutoCAD",
-    category: "Architecture, Civil and BIM",
+    category: "AEC",
     description: "2D drafting and 3D design for architectural and engineering drawings.",
     topics: ["2D drafting", "Layers", "Dimensioning", "Plotting"],
     modules: [
@@ -77,7 +77,7 @@ const DEFAULT_COURSES = [
   {
     slug: "revit-architecture-structure-mep",
     name: "Revit Architecture / Structure / MEP",
-    category: "Architecture, Civil and BIM",
+    category: "AEC",
     description: "BIM modelling across architecture, structure and MEP disciplines.",
     topics: ["BIM", "Families", "Documentation", "Coordination"],
     modules: [
@@ -91,7 +91,7 @@ const DEFAULT_COURSES = [
   {
     slug: "tekla-structures",
     name: "Trimble Tekla Structures",
-    category: "Architecture, Civil and BIM",
+    category: "AEC",
     description: "Detailed structural steel and concrete modelling.",
     topics: ["Steel detailing", "Concrete", "Drawings", "Reports"],
     modules: [
@@ -105,7 +105,7 @@ const DEFAULT_COURSES = [
   {
     slug: "sketchup-pro",
     name: "Trimble SketchUp Pro",
-    category: "Architecture, Civil and BIM",
+    category: "AEC",
     description: "Fast 3D modelling for architecture and interiors.",
     topics: ["3D modelling", "Components", "Scenes", "LayOut"],
     modules: [
@@ -119,7 +119,7 @@ const DEFAULT_COURSES = [
   {
     slug: "rhinoceros",
     name: "Rhinoceros (Rhino 3D)",
-    category: "Architecture, Civil and BIM",
+    category: "AEC",
     description: "Free-form NURBS modelling for design and architecture.",
     topics: ["NURBS", "Surfaces", "Curves", "Rendering"],
     modules: [
@@ -133,7 +133,7 @@ const DEFAULT_COURSES = [
   {
     slug: "grasshopper",
     name: "Grasshopper",
-    category: "Architecture, Civil and BIM",
+    category: "AEC",
     description: "Visual programming for parametric and generative design in Rhino.",
     topics: ["Parametric", "Algorithms", "Data trees", "Generative"],
     modules: [
@@ -147,7 +147,7 @@ const DEFAULT_COURSES = [
   {
     slug: "catia",
     name: "CATIA",
-    category: "Mechanical and Product Design",
+    category: "PDM",
     description: "Advanced 3D CAD for complex product and mechanical design.",
     topics: ["Part design", "Assembly", "Surfaces", "Drafting"],
     modules: [
@@ -161,7 +161,7 @@ const DEFAULT_COURSES = [
   {
     slug: "inventor-professional",
     name: "Autodesk Inventor Professional",
-    category: "Mechanical and Product Design",
+    category: "PDM",
     description: "Mechanical design, assemblies and engineering drawings.",
     topics: ["Parts", "Assemblies", "Sheet metal", "Drawings"],
     modules: [
@@ -175,7 +175,7 @@ const DEFAULT_COURSES = [
   {
     slug: "ilogic-programming",
     name: "Programming with iLogic",
-    category: "Mechanical and Product Design",
+    category: "PDM",
     description: "Automate Inventor designs with rule-based programming.",
     topics: ["Rules", "Parameters", "Automation", "Forms"],
     modules: [
@@ -189,7 +189,7 @@ const DEFAULT_COURSES = [
   {
     slug: "fusion-360",
     name: "Autodesk Fusion 360",
-    category: "Mechanical and Product Design",
+    category: "PDM",
     description: "Cloud CAD for modelling, assemblies and product design.",
     topics: ["Modelling", "Assemblies", "Rendering", "Collaboration"],
     modules: [
@@ -198,6 +198,62 @@ const DEFAULT_COURSES = [
       "Assemblies and joints",
       "Rendering",
       "Drawings and sharing",
+    ],
+  },
+  {
+    slug: "nav-nirman",
+    name: "Nav Nirman",
+    category: "Special Courses",
+    description: "Specialised engineering and construction course for practical project development.",
+    topics: ["Project planning", "Engineering concepts", "Construction", "Professional practice"],
+    modules: [
+      "Course orientation",
+      "Project fundamentals",
+      "Technical workflow",
+      "Practical application",
+      "Professional project review",
+    ],
+  },
+  {
+    slug: "rachnakar",
+    name: "Rachnakar",
+    category: "Special Courses",
+    description: "Specialised professional training for creative design and engineering project development.",
+    topics: ["Creative design", "Planning", "Modelling", "Project work"],
+    modules: [
+      "Course orientation",
+      "Design fundamentals",
+      "Technical modelling",
+      "Project development",
+      "Professional project review",
+    ],
+  },
+  {
+    slug: "lakshaya-nirman",
+    name: "Lakshaya Nirman",
+    category: "Special Courses",
+    description: "Specialised construction and engineering course focused on practical project execution.",
+    topics: ["Construction", "Planning", "Execution", "Project work"],
+    modules: [
+      "Course orientation",
+      "Planning fundamentals",
+      "Technical workflows",
+      "Project execution",
+      "Final project review",
+    ],
+  },
+  {
+    slug: "xyz",
+    name: "XYZ",
+    category: "Special Courses",
+    description: "A specialised programme covering practical engineering and design skills.",
+    topics: ["Specialised training", "Design", "Technology", "Project work"],
+    modules: [
+      "Course orientation",
+      "Core concepts",
+      "Technical skills",
+      "Practical application",
+      "Project review",
     ],
   },
 ];
