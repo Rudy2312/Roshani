@@ -2124,3 +2124,18 @@ body.ld .whatsapp-chat-button {
 body.website-loaded .whatsapp-chat-button {
   visibility: visible;
 }
+/* Footer Logo & Brand Alignment */
+.ft-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  margin-bottom: 12px;
+}
+
+.ft-logo {
+  height: 32px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
