@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { RoleKey } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import { BellIcon, GlobeIcon, HelpIcon, SearchIcon } from "./Icons";
-import GooeyNav, { GooeyNavItem } from "./GooeyNav";
+import RubberSegment, { RubberSegmentItem } from "./RubberSegment";
 
 export interface NavItem {
   id: string;
@@ -26,7 +26,7 @@ interface DashboardShellProps {
   userSubtitle: string;
   sections: NavSection[];
   activeTab: string;
-  onSelectTab: (id: string) => void;
+  onSelectTab: (id: string, fromLocation?: boolean) => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   notifications?: string[];
@@ -68,6 +68,8 @@ export default function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const onSelectTabRef = useRef(onSelectTab);
+  onSelectTabRef.current = onSelectTab;
   const controls = state.portalControls;
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export default function DashboardShell({
     };
   }, [role]);
 
-  const gooeyItems: GooeyNavItem[] = [
+  const navigationItems: RubberSegmentItem[] = [
     ...sections.flatMap((section) =>
       section.items.map((item, idx) => ({
         id: item.id,
@@ -111,10 +113,38 @@ export default function DashboardShell({
     },
   ];
 
-  const activeGooeyIndex = Math.max(
+  const activeItemIndex = Math.max(
     0,
-    gooeyItems.findIndex((item) => item.id === activeTab)
+    navigationItems.findIndex((item) => item.id === activeTab)
   );
+  const navigationIds = navigationItems.map((item) => item.id).join("\0");
+
+  useEffect(() => {
+    const validIds = new Set(navigationIds.split("\0"));
+    const syncTabFromLocation = () => {
+      const requestedTab = window.location.hash.slice(1);
+      const defaultTab = navigationIds.split("\0")[0];
+      onSelectTabRef.current(
+        validIds.has(requestedTab) ? requestedTab : defaultTab,
+        true
+      );
+    };
+
+    syncTabFromLocation();
+    window.addEventListener("popstate", syncTabFromLocation);
+    window.addEventListener("hashchange", syncTabFromLocation);
+    return () => {
+      window.removeEventListener("popstate", syncTabFromLocation);
+      window.removeEventListener("hashchange", syncTabFromLocation);
+    };
+  }, [navigationIds]);
+
+  const selectNavigationItem = (index: number) => {
+    const item = navigationItems[index];
+    if (!item?.id) return;
+    onSelectTab(item.id);
+    setMobileOpen(false);
+  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-[#003B3B] text-[#FFFFFF] select-none">
@@ -145,30 +175,23 @@ export default function DashboardShell({
           )}
         </Link>
 
-        {/* GooeyNav Left Sidebar Buttons */}
-        <GooeyNav
-          items={gooeyItems}
-          activeIndex={activeGooeyIndex}
-          onChange={(_idx, item) => {
-            if (item.id) onSelectTab(item.id);
-            setMobileOpen(false);
-          }}
-          theme="dark"
-          color="#C96B50"
-          hoverColor="rgba(36, 76, 58, 0.72)"
-          activeTextColor="#FFFFFF"
-          mutedColor="#C9C4BA"
-          inkColor="#FFFFFF"
-          colors={["#C96B50", "#244C3A", "#F6F0E4"]}
+        {/* Dashboard navigation */}
+        <RubberSegment
+          items={navigationItems}
+          activeIndex={activeItemIndex}
+          onChange={(_value, index) => selectNavigationItem(index)}
           vertical
           collapsed={collapsed}
           frame={false}
-          spread={28}
-          particleCount={14}
-          animationTime={550}
-          timeVariance={220}
-          gooeyness={0.55}
-          wobble={0.45}
+          thumbColor="#C96B50"
+          textColor="#C9C4BA"
+          activeTextColor="#FFFFFF"
+          radius={999}
+          inset={0}
+          stretch={10}
+          squash={7}
+          speed={560}
+          glide={0.72}
         />
       </div>
 
@@ -335,7 +358,15 @@ export default function DashboardShell({
                     <button
                       type="button"
                       onClick={() => {
-                        onSelectTab("profile");
+                        const profileIndex = navigationItems.findIndex(
+                          (item) => item.id === "profile"
+                        );
+                        const helpIndex = navigationItems.findIndex(
+                          (item) => item.id === "help"
+                        );
+                        selectNavigationItem(
+                          profileIndex >= 0 ? profileIndex : helpIndex
+                        );
                         setProfileOpen(false);
                       }}
                       className="block w-full rounded-lg px-2 py-1.5 text-left text-[#003B3B] hover:bg-[#F6F0E4]"

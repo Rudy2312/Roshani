@@ -19,6 +19,7 @@ import {
 } from "@/components/Icons";
 import { CertificateItem } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
+import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
 
 function getInitials(fullName: string) {
@@ -30,7 +31,7 @@ function getInitials(fullName: string) {
 
 export default function StudentDashboardPage() {
   const { state, hydrated, setState, logAudit, pushNotification } = useLmsStore();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useDashboardTab("dashboard");
   const [searchQuery, setSearchQuery] = useState("");
   const [joinedLectureId, setJoinedLectureId] = useState<string | null>(null);
   const [micMuted, setMicMuted] = useState(false);

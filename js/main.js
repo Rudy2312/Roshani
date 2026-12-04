@@ -670,7 +670,7 @@
 
     hideAllPages();
 
-    if (RT.syncGooeyNavRoute) RT.syncGooeyNavRoute(path);
+    if (RT.syncRubberSegmentRoute) RT.syncRubberSegmentRoute(path);
 
     if (path === "/dashboard") {
       if (!RT.currentUser) {
@@ -810,9 +810,42 @@
     const ticker = $(".home-service-ticker");
     if (!ticker) return;
 
+    const carousel = ticker.closest(".home-service-carousel");
+    const previousButton = carousel && carousel.querySelector(".home-service-arrow--prev");
+    const nextButton = carousel && carousel.querySelector(".home-service-arrow--next");
     let isDragging = false;
     let startX = 0;
     let startScroll = 0;
+
+    function updateArrowVisibility() {
+      const maxScroll = ticker.scrollWidth - ticker.clientWidth;
+      const canScroll = maxScroll > 1;
+
+      if (previousButton) previousButton.hidden = !canScroll || ticker.scrollLeft <= 1;
+      if (nextButton) nextButton.hidden = !canScroll || maxScroll - ticker.scrollLeft <= 1;
+    }
+
+    function scrollByCard(direction) {
+      const card = ticker.querySelector(".home-service-card");
+      const group = ticker.querySelector(".home-service-group");
+      const gap = group ? parseFloat(getComputedStyle(group).columnGap) || 0 : 0;
+      const distance = card ? card.getBoundingClientRect().width + gap : ticker.clientWidth * 0.8;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      ticker.scrollBy({ left: direction * distance, behavior: reducedMotion ? "auto" : "smooth" });
+    }
+
+    if (previousButton) previousButton.addEventListener("click", () => scrollByCard(-1));
+    if (nextButton) nextButton.addEventListener("click", () => scrollByCard(1));
+    ticker.addEventListener("scroll", updateArrowVisibility, { passive: true });
+    window.addEventListener("resize", updateArrowVisibility);
+
+    if (window.ResizeObserver) {
+      const resizeObserver = new ResizeObserver(updateArrowVisibility);
+      resizeObserver.observe(ticker);
+      const track = ticker.querySelector(".home-service-track");
+      if (track) resizeObserver.observe(track);
+    }
 
     ticker.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -828,6 +861,7 @@
     ticker.addEventListener("pointermove", (e) => {
       if (!isDragging) return;
       ticker.scrollLeft = startScroll - (e.clientX - startX);
+      updateArrowVisibility();
     });
 
     const endDrag = (e) => {
@@ -841,6 +875,7 @@
 
     ticker.addEventListener("pointerup", endDrag);
     ticker.addEventListener("pointercancel", endDrag);
+    updateArrowVisibility();
   }
 
   /* --------------------------------------------------------------------------

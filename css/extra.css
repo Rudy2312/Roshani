@@ -590,18 +590,24 @@ body.gate-on {
   font-weight: 600;
 }
 
+.home-service-carousel {
+  position: relative;
+}
+
 .home-service-ticker {
   position: relative;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
   cursor: grab;
+  scroll-behavior: smooth;
   user-select: none;
   -webkit-user-select: none;
 }
 
 .home-service-ticker.is-dragging {
   cursor: grabbing;
+  scroll-behavior: auto;
 }
 
 .home-service-ticker::-webkit-scrollbar {
@@ -611,6 +617,64 @@ body.gate-on {
 .home-service-track {
   display: flex;
   width: max-content;
+}
+
+.home-service-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  width: clamp(56px, 6vw, 96px);
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #424744;
+  box-shadow: 0 8px 24px rgba(40, 33, 42, 0.2);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.home-service-arrow--prev {
+  left: clamp(10px, 1.5vw, 20px);
+}
+
+.home-service-arrow--next {
+  right: clamp(10px, 1.5vw, 20px);
+}
+
+.home-service-arrow svg {
+  width: 32px;
+  height: 32px;
+}
+
+.home-service-arrow path {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-service-arrow:hover {
+  transform: translateY(-50%) scale(1.06);
+  box-shadow: 0 12px 28px rgba(40, 33, 42, 0.25);
+}
+
+.home-service-arrow:focus-visible {
+  outline: 2px solid var(--or);
+  outline-offset: 3px;
+}
+
+.home-service-arrow[hidden] {
+  display: none;
+}
+
+.home-service-ticker:focus-visible {
+  outline: 2px solid var(--or);
+  outline-offset: 4px;
 }
 
 .home-service-group {
@@ -723,6 +787,15 @@ body.gate-on {
 }
 
 @media (max-width: 560px) {
+  .home-service-arrow {
+    width: 54px;
+  }
+
+  .home-service-arrow svg {
+    width: 26px;
+    height: 26px;
+  }
+
   .home-service-group {
     gap: 14px;
     padding-right: 14px;
@@ -736,6 +809,10 @@ body.gate-on {
 @media (prefers-reduced-motion: reduce) {
   .home-service-track.is-loop-ready {
     animation: none;
+  }
+
+  .home-service-ticker {
+    scroll-behavior: auto;
   }
 }
 
