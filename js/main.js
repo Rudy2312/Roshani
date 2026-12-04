@@ -464,7 +464,7 @@
   function initInquirySection() {
     const form = $('#qa');
     if (!form) return;
-    const tabs = $$('.iq-tab');
+    const tabs = $$('.iq-tab2');
     const courseRow = form.querySelectorAll('.iq-course-row');
     const interestRow = form.querySelectorAll('.iq-interest-row');
     const courseSelect = form.elements.course;
@@ -643,6 +643,7 @@
      Multi-Page History Routing (/ , /services , /blogs , /blogs/:slug , /faq , /contact , /login , /signup , /dashboard)
      -------------------------------------------------------------------------- */
   function hideAllPages() {
+    var hd = $("#hd"); if (hd) hd.style.display = "";
     $("#main").style.display = "none";
     $("#page-services").style.display = "none";
     $("#page-blogs").style.display = "none";
@@ -728,8 +729,12 @@
     }
 
     if (path === "/contact") {
+      var hd = $("#hd"); if (hd) hd.style.display = "none";
       $("#page-contact").style.display = "block";
       window.scrollTo({ top: 0, behavior: "instant" });
+      document.title = "Send Inquiry \u2013 Roshani Technologies";
+      return;
+    });
       document.title = "Let’s Talk – Roshani Technologies";
       return;
     }
