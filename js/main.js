@@ -848,6 +848,8 @@
     let manualPaused = false;
     let hoverPaused = false;
     let lastTime = performance.now();
+    let rafId = 0;
+    let visible = false;
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) manualPaused = true;
 
@@ -884,6 +886,25 @@
       });
     }
 
+    function stop() {
+      if (!rafId) return;
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+
+    function start() {
+      if (
+        rafId ||
+        !visible ||
+        document.hidden ||
+        (!isSnapping && (manualPaused || hoverPaused))
+      ) {
+        return;
+      }
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+
     function bringToFront(index) {
       const desired = Math.PI / 2 - index * step;
       const twoPi = Math.PI * 2;
@@ -891,6 +912,7 @@
       if (delta > Math.PI) delta -= twoPi;
       targetAngle = angle + delta;
       isSnapping = true;
+      start();
     }
 
     cards.forEach((card, i) => {
@@ -904,25 +926,38 @@
       });
     });
 
-    ticker.addEventListener("mouseenter", () => { hoverPaused = true; });
-    ticker.addEventListener("mouseleave", () => { hoverPaused = false; });
+    ticker.addEventListener("mouseenter", () => {
+      hoverPaused = true;
+      if (!isSnapping) stop();
+    });
+    ticker.addEventListener("mouseleave", () => {
+      hoverPaused = false;
+      start();
+    });
 
     controls.querySelector('[data-orbit="prev"]').addEventListener("click", () => {
       targetAngle = angle + step;
       isSnapping = true;
+      start();
     });
     controls.querySelector('[data-orbit="next"]').addEventListener("click", () => {
       targetAngle = angle - step;
       isSnapping = true;
+      start();
     });
     if (toggleBtn) {
       toggleBtn.addEventListener("click", () => {
         manualPaused = !manualPaused;
         toggleBtn.textContent = manualPaused ? "Resume Orbit" : "Pause Orbit";
+        if (manualPaused && !isSnapping) stop();
+        else start();
       });
     }
 
     function tick(now) {
+      rafId = 0;
+      if (!visible || document.hidden) return;
+
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
@@ -939,12 +974,31 @@
       }
 
       layout();
-      requestAnimationFrame(tick);
+      if (isSnapping || (!manualPaused && !hoverPaused)) {
+        rafId = requestAnimationFrame(tick);
+      }
     }
 
     layout();
-    window.addEventListener("resize", layout);
-    requestAnimationFrame(tick);
+    window.addEventListener("resize", () => {
+      layout();
+      start();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stop();
+      else start();
+    });
+
+    if (typeof IntersectionObserver !== "undefined") {
+      new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) start();
+        else stop();
+      }).observe(ticker);
+    } else {
+      visible = true;
+      start();
+    }
   }
 
   /* --------------------------------------------------------------------------
