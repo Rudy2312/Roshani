@@ -815,17 +815,136 @@
   }
 
   function initHomeServiceTicker() {
-    const track = $(".home-service-track");
-    const originalGroup = track && track.querySelector(".home-service-group");
-    if (!track || !originalGroup) return;
+    const ticker = $(".home-service-ticker");
+    const group = ticker && ticker.querySelector(".home-service-group");
+    if (!ticker || !group) return;
 
-    const duplicateGroup = originalGroup.cloneNode(true);
-    duplicateGroup.setAttribute("aria-hidden", "true");
-    duplicateGroup.querySelectorAll("[tabindex]").forEach((item) => {
-      item.setAttribute("tabindex", "-1");
+    const cards = Array.from(group.querySelectorAll(".home-service-card"));
+    if (!cards.length) return;
+
+    // Add decorative orbital ring
+    if (!ticker.querySelector(".home-service-orbit-ring")) {
+      const ring = document.createElement("div");
+      ring.className = "home-service-orbit-ring";
+      ring.setAttribute("aria-hidden", "true");
+      ticker.prepend(ring);
+    }
+
+    // Add Prev / Pause / Next controls
+    const controls = document.createElement("div");
+    controls.className = "home-service-orbit-controls";
+    controls.innerHTML = `
+      <button type="button" class="home-service-orbit-btn" data-orbit="prev" aria-label="Previous service">← Prev</button>
+      <button type="button" class="home-service-orbit-btn" data-orbit="toggle">Pause Orbit</button>
+      <button type="button" class="home-service-orbit-btn" data-orbit="next" aria-label="Next service">Next →</button>
+    `;
+    ticker.appendChild(controls);
+
+    const n = cards.length;
+    const step = (Math.PI * 2) / n;
+    let angle = Math.PI / 2; // Start card 01 at the front-bottom
+    let targetAngle = angle;
+    let isSnapping = false;
+    let manualPaused = false;
+    let hoverPaused = false;
+    let lastTime = performance.now();
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) manualPaused = true;
+
+    const toggleBtn = controls.querySelector('[data-orbit="toggle"]');
+    if (toggleBtn && manualPaused) toggleBtn.textContent = "Resume Orbit";
+
+    function layout() {
+      const w = ticker.clientWidth || 1100;
+      const mobile = w < 720;
+      const rx = mobile ? Math.min(w * 0.27, 130) : Math.min(w * 0.34, 390);
+      const ry = mobile ? 72 : 108;
+
+      let bestIdx = 0;
+      let bestDepth = -1;
+
+      cards.forEach((card, i) => {
+        const theta = angle + i * step;
+        const x = Math.cos(theta) * rx;
+        const y = Math.sin(theta) * ry;
+        const depth = (Math.sin(theta) + 1) / 2; // 0 (back) -> 1 (front)
+        const scale = (mobile ? 0.78 : 0.72) + depth * (mobile ? 0.22 : 0.3);
+        const opacity = 0.56 + depth * 0.44;
+        card.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+        card.style.opacity = opacity.toFixed(3);
+        card.style.zIndex = String(Math.round(10 + depth * 50));
+        if (depth > bestDepth) {
+          bestDepth = depth;
+          bestIdx = i;
+        }
+      });
+
+      cards.forEach((card, i) => {
+        card.classList.toggle("is-front", i === bestIdx);
+      });
+    }
+
+    function bringToFront(index) {
+      const desired = Math.PI / 2 - index * step;
+      const twoPi = Math.PI * 2;
+      let delta = ((desired - angle) % twoPi + twoPi) % twoPi;
+      if (delta > Math.PI) delta -= twoPi;
+      targetAngle = angle + delta;
+      isSnapping = true;
+    }
+
+    cards.forEach((card, i) => {
+      card.addEventListener("click", () => bringToFront(i));
+      card.addEventListener("focus", () => {
+        hoverPaused = true;
+        bringToFront(i);
+      });
+      card.addEventListener("blur", () => {
+        hoverPaused = false;
+      });
     });
-    track.appendChild(duplicateGroup);
-    track.classList.add("is-loop-ready");
+
+    ticker.addEventListener("mouseenter", () => { hoverPaused = true; });
+    ticker.addEventListener("mouseleave", () => { hoverPaused = false; });
+
+    controls.querySelector('[data-orbit="prev"]').addEventListener("click", () => {
+      targetAngle = angle + step;
+      isSnapping = true;
+    });
+    controls.querySelector('[data-orbit="next"]').addEventListener("click", () => {
+      targetAngle = angle - step;
+      isSnapping = true;
+    });
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        manualPaused = !manualPaused;
+        toggleBtn.textContent = manualPaused ? "Resume Orbit" : "Pause Orbit";
+      });
+    }
+
+    function tick(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (isSnapping) {
+        const diff = targetAngle - angle;
+        if (Math.abs(diff) < 0.004) {
+          angle = targetAngle;
+          isSnapping = false;
+        } else {
+          angle += diff * Math.min(1, dt * 8);
+        }
+      } else if (!manualPaused && !hoverPaused) {
+        angle -= dt * 0.24; // Smooth circular orbital rotation
+      }
+
+      layout();
+      requestAnimationFrame(tick);
+    }
+
+    layout();
+    window.addEventListener("resize", layout);
+    requestAnimationFrame(tick);
   }
 
   /* --------------------------------------------------------------------------
