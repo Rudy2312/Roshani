@@ -268,7 +268,8 @@
     let words = [];
     if (big) {
       big.innerHTML = big.textContent
-        .split(" ")
+        .trim()
+        .split(/\s+/)
         .map((w) => `<span>${w}</span>`)
         .join(" ");
       words = $$("#big span");
@@ -302,7 +303,7 @@
       if (big && words.length && !reducedMotion) {
         const r = big.getBoundingClientRect();
         if (r.top < window.innerHeight && r.bottom > 0) {
-          const p = Math.min(1, Math.max(0, (window.innerHeight * 0.85 - r.top) / (window.innerHeight * 0.6 + r.height * 0.4)));
+          const p = Math.min(1, Math.max(0, (window.innerHeight * 0.88 - r.top) / (window.innerHeight * 0.5)));
           words.forEach((w, i) => {
             const q = Math.min(1, Math.max(0, (p - (i / words.length) * 0.8) / 0.2));
             w.style.opacity = 0.14 + 0.86 * q;
