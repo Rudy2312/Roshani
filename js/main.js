@@ -815,7 +815,40 @@
   }
 
   function initHomeServiceTicker() {
-    // Services are displayed in a clean static grid without auto-slide or drag
+    const ticker = $(".home-service-ticker");
+    if (!ticker) return;
+
+    let isDragging = false;
+    let startX = 0;
+    let startScroll = 0;
+
+    ticker.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      isDragging = true;
+      startX = e.clientX;
+      startScroll = ticker.scrollLeft;
+      ticker.classList.add("is-dragging");
+      if (ticker.setPointerCapture) {
+        try { ticker.setPointerCapture(e.pointerId); } catch {}
+      }
+    });
+
+    ticker.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      ticker.scrollLeft = startScroll - (e.clientX - startX);
+    });
+
+    const endDrag = (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      ticker.classList.remove("is-dragging");
+      if (e && ticker.releasePointerCapture) {
+        try { ticker.releasePointerCapture(e.pointerId); } catch {}
+      }
+    };
+
+    ticker.addEventListener("pointerup", endDrag);
+    ticker.addEventListener("pointercancel", endDrag);
   }
 
   /* --------------------------------------------------------------------------
