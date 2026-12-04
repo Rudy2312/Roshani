@@ -52,65 +52,15 @@
      -------------------------------------------------------------------------- */
   function initMarquee() {
     const tl = $("#tl");
-    if (!tl || !RT.createTextLoop) return;
-
-    const privateCompanies = [
-      "Larsen & Toubro (L&T)",
-      "Worley",
-      "Bajaj",
-      "INOXCVA",
-      "Tata",
-      "Reliance Industries Limited",
-      "ABB",
-      "Adani",
-      "Linde",
-      "Apollo Tyres",
-      "CEAT",
-      "Aditya Birla Group",
-      "Schneider Electric",
-      "Siemens",
-      "MG",
-      "Alstom",
-      "Hitachi",
-      "CONMAT",
-      "Panasonic",
-      "Polycab",
-      "Elecon",
-      "NESCO",
-      "Adroit",
-      "Geo Designs & Research Pvt. Ltd. (GDR)",
-    ].join(" ✦ ");
-
-    const govtOrganisations = [
-      "Government of India",
-      "Government of Gujarat",
-      "ISRO",
-      "Indian Railways",
-      "Gujarat Urban Development Company Limited (GUDC)",
-      "Gujarat Infrastructure Development Board (GIDB)",
-      "Gujarat Energy Transmission Corporation Limited (GETCO)",
-      "Airports Authority of India (AAI)",
-      "Madhya Gujarat Vij Company Limited (MGVCL)",
-      "Ministry of Science and Technology",
-      "Gujarat Institute of Disaster Management (GIDM)",
-      "Sardar Sarovar Narmada Nigam Limited (SSNNL)",
-      "Oil and Natural Gas Corporation (ONGC)",
-      "Forest Department, Gujarat",
-      "Town Planning and Valuation Department, Gujarat",
-      "Gujarat State Petronet Limited (GSPL)",
-      "Directorate of Technical Education, Gujarat",
-      "Gujarat Maritime Board",
-      "Vadodara Urban Development Authority (VUDA)",
-      "Ahmedabad Urban Development Authority (AUDA)",
-      "Roads and Buildings Department, Gujarat",
-      "Gujarat State Police Housing Corporation Limited (GSPHCL)",
-      "Gujarat Industrial Development Corporation (GIDC)",
-      "Directorate of Employment and Training, Gujarat",
-    ].join(" ✦ ");
+    if (!tl || !RT.createTextLoop || !RT.CLIENT_RIBBONS) return;
 
     RT.createTextLoop(tl, {
-      text: privateCompanies,
-      crossText: govtOrganisations,
+      items: RT.CLIENT_RIBBONS.companies,
+      crossItems: RT.CLIENT_RIBBONS.government,
+      logoTone: "light",
+      crossLogoTone: "dark",
+      ribbonGap: 92,
+      crossMirror: false,
       shape: "wave",
       speed: 62,
       direction: "forward",
@@ -129,13 +79,25 @@
       cross: true,
       crossColor: "#C96B50",
       crossTextColor: "#18382B",
-      crossAngle: 10,
+      crossAngle: 0,
       draggable: true,
       scrollBoost: 0.4,
       outline: false,
       pauseOnHover: true,
     });
   }
+
+  // Tries the next image type for a course card when the current file does not exist
+  RT.courseImgFallback = (img) => {
+    const exts = ["png", "jpeg", "webp", "svg"];
+    const n = +img.dataset.n;
+    if (n < exts.length) {
+      img.dataset.n = n + 1;
+      img.src = `/assets/images/courses/${img.dataset.b}.${exts[n]}`;
+    } else {
+      img.onerror = null;
+    }
+  };
 
   function renderCourses() {
     const queryEl = $("#q");
@@ -160,15 +122,13 @@
     gridEl.innerHTML =
       list
         .map((c) => {
-          const badge = (c[1].match(/[A-Z]/g) || ["R", "T"]).slice(0, 2).join("");
-          const thumbSrc =
-            c[2] === PDM
-              ? "/assets/images/mech-design.jpg"
-              : c[2] === SPECIAL
-                ? "/assets/images/studio-training.jpg"
-                : "/assets/images/arch-bim.jpg";
+          const imgBase = (RT.COURSE_IMAGES && RT.COURSE_IMAGES[c[0]]
+            ? RT.COURSE_IMAGES[c[0]]
+            : c[0]
+          ).replace(/\.[^.]+$/, "");
+          const thumbSrc = `/assets/images/courses/${imgBase}.jpg`;
           return `<article class="cc rv in">
-            <div class="th"><img src="${thumbSrc}" alt="${c[1]}" loading="lazy"><b>${badge}</b></div>
+            <div class="th"><img src="${thumbSrc}" data-b="${imgBase}" data-n="0" onerror="RT.courseImgFallback(this)" alt="${c[1]}" loading="lazy"></div>
             <div class="cb">
               <small>${c[2]}</small>
               <h3>${c[1]}</h3>
@@ -195,9 +155,9 @@
     const chips = $("#chips");
     if (chips) {
       const categoryCards = [
-        [PDM, "Product Desiging and Manufacturing", "Mechanical CAD, assemblies, product design and automation."],
-        [AEC, "Architecture, Engineering, and Construction", "Architecture, civil engineering, BIM and 3D modelling."],
-        [SPECIAL, "Professional Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
+        [PDM, "PDM", "Mechanical CAD, assemblies, product design and automation."],
+        [AEC, "AEC", "Architecture, civil engineering, BIM and 3D modelling."],
+        [SPECIAL, "Special Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
       ];
 
       activeCategory = PDM;
@@ -279,19 +239,19 @@
     const specialCount = COURSES.filter((c) => c[2] === SPECIAL).length;
     const expertiseTabs = [
       [
-        "Product Desiging and Manufacturing",
+        "PDM",
         "CATIA, Inventor Professional, iLogic programming and Fusion 360 cover parts, assemblies and product design.",
         pdmCount,
         "courses",
       ],
       [
-        "Architecture, Engineering, and Construction",
+        "AEC",
         "AutoCAD, Revit, Tekla Structures, SketchUp Pro, Rhinoceros and Grasshopper take you from drafting to BIM and parametric design.",
         aecCount,
         "courses",
       ],
       [
-        "Professional Courses",
+        "Special Courses",
         "Explore focused professional training programmes, including Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman.",
         specialCount,
         "courses",

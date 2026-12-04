@@ -17,7 +17,7 @@
 .lead {
   --lead-interval: 4000ms;
   --lead-ease: cubic-bezier(0.22, 0.7, 0.2, 1);
-  --lead-bg: var(--bg);
+  --lead-dark: #11110f;
   position: relative;
   width: 100%;
   max-width: 420px;
@@ -29,18 +29,11 @@
 .lead-frame {
   position: relative;
   aspect-ratio: 3 / 4;
-  background: var(--lead-bg);
-  border-radius: 6px;
+  background: var(--lead-dark);
+  border-radius: 8px;
   overflow: hidden;
-  cursor: default;
+  box-shadow: 0 34px 60px -34px rgba(41, 39, 34, 0.55);
   isolation: isolate;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: pan-y;
-}
-
-.lead-frame:focus-visible {
-  outline: 2px solid var(--or);
-  outline-offset: 3px;
 }
 
 .lead-slide {
@@ -49,18 +42,14 @@
   margin: 0;
   opacity: 0;
   visibility: hidden;
-  transform: scale(1.025);
-  transition: opacity 1s var(--lead-ease), transform 1.4s var(--lead-ease),
-    visibility 0s linear 1s;
+  transition: opacity 0.9s ease, visibility 0s linear 0.9s;
 }
 
 .lead-slide.is-active {
   opacity: 1;
   visibility: visible;
-  transform: none;
   z-index: 1;
-  transition: opacity 1s var(--lead-ease), transform 1.4s var(--lead-ease),
-    visibility 0s;
+  transition: opacity 0.9s ease, visibility 0s;
 }
 
 .lead-slide img {
@@ -73,56 +62,53 @@
   -webkit-user-drag: none;
 }
 
-/* ---- Hover / tap information overlay ---------------------------------- */
+/* ---- Permanent profile overlay (always visible) ------------------------ */
 .lead-info {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 0 clamp(16px, 5.5%, 24px) clamp(16px, 5%, 22px);
+  inset: 0;
+  justify-content: flex-end;
+  padding: 0 clamp(18px, 6%, 26px) clamp(20px, 6%, 28px);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  color: var(--bg);
-  pointer-events: none;
+  align-items: flex-start;
+  gap: 8px;
+  color: #fff;
+  text-align: left;
   z-index: 1;
   isolation: isolate;
 }
 
-/* dark translucent gradient — bottom-anchored so faces stay visible */
+/* black-to-transparent gradient over the lower part of the portrait */
 .lead-info::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 150%;
-  max-height: 460px;
+  height: 60%;
   background: linear-gradient(
     to top,
-    rgba(10, 10, 9, 0.94) 0%,
-    rgba(10, 10, 9, 0.82) 38%,
-    rgba(10, 10, 9, 0.38) 72%,
+    rgba(10, 10, 9, 0.96) 0%,
+    rgba(10, 10, 9, 0.86) 40%,
+    rgba(10, 10, 9, 0.45) 72%,
     rgba(10, 10, 9, 0) 100%
   );
-  opacity: 0;
-  transition: opacity 0.6s var(--lead-ease);
   z-index: -1;
+  pointer-events: none;
 }
 
 .lead-info > span {
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  display: block;
 }
 
 .lead-name {
-  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
-  font-weight: 500;
+  position: relative;
+  padding-top: 16px;
+  font-size: clamp(1.7rem, 2.6vw, 2.15rem);
+  font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.1;
-  padding-top: 14px;
-  position: relative;
+  color: #fff;
 }
 
 .lead-name::before {
@@ -136,47 +122,25 @@
 }
 
 .lead-role {
-  font-size: 0.72rem;
-  letter-spacing: 0.2em;
+  font-size: 0.9rem;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: #df9278;
 }
 
 .lead-desc {
-  margin-top: 4px;
-  font-size: clamp(0.78rem, 1.3vw, 0.88rem);
-  line-height: 1.5;
-  color: rgba(246, 240, 228, 0.84);
-  max-width: 38ch;
-}
-
-.lead.is-revealed .lead-slide.is-active .lead-info::before {
-  opacity: 1;
-}
-
-.lead.is-revealed .lead-slide.is-active .lead-info > span {
-  opacity: 1;
-  transform: none;
-  transition: opacity 0.7s var(--lead-ease), transform 0.7s var(--lead-ease);
-}
-
-.lead.is-revealed .lead-slide.is-active .lead-name {
-  transition-delay: 0.12s;
-}
-
-.lead.is-revealed .lead-slide.is-active .lead-role {
-  transition-delay: 0.26s;
-}
-
-.lead.is-revealed .lead-slide.is-active .lead-desc {
-  transition-delay: 0.42s;
+  margin-top: 6px;
+  font-size: clamp(0.88rem, 1.35vw, 1rem);
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.92);
+  max-width: 40ch;
 }
 
 /* ---- Indicators & controls -------------------------------------------- */
 .lead-segs {
   display: flex;
   gap: 6px;
-  margin-top: 14px;
+  margin-top: 22px;
 }
 
 .lead-segs[hidden],
@@ -247,8 +211,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 8px;
-  padding: 0 2px;
+  margin-top: 4px;
 }
 
 .lead-count {
@@ -298,22 +261,7 @@
   stroke-linejoin: round;
 }
 
-.lead-btn .i-play {
-  display: none;
-  fill: currentColor;
-  stroke-width: 1;
-}
-
-.lead-toggle[aria-pressed="true"] .i-play {
-  display: block;
-}
-
-.lead-toggle[aria-pressed="true"] .i-pause {
-  display: none;
-}
-
 /* screen-reader-only helpers */
-.lead-hint,
 .lead-live {
   position: absolute;
   width: 1px;
@@ -338,12 +286,17 @@
     justify-self: center;
     max-width: min(380px, 100%);
   }
+
 }
 
 @media (max-width: 380px) {
   .lead-desc {
-    font-size: 0.74rem;
-    line-height: 1.42;
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .lead-name {
+    font-size: 1.45rem;
   }
 
   .lead-info {
@@ -351,26 +304,10 @@
   }
 }
 
-/* ---- Reduced motion: no autoplay, no movement, gentle opacity only ----- */
+/* ---- Reduced motion: no autoplay, instant swap ------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .lead-slide,
   .lead-slide.is-active {
-    transform: none;
-    transition: opacity 0.2s linear, visibility 0s;
-  }
-
-  .lead-info > span,
-  .lead.is-revealed .lead-slide.is-active .lead-info > span {
-    transform: none;
-    transition: opacity 0.2s linear;
-    transition-delay: 0s !important;
-  }
-
-  .lead-info::before {
-    transition: opacity 0.2s linear;
-  }
-
-  .lead-toggle {
-    display: none;
+    transition: none;
   }
 }

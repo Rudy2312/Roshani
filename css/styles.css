@@ -656,6 +656,19 @@ nav {
   text-rendering: optimizeSpeed;
 }
 
+.text-loop-logo {
+  pointer-events: none;
+}
+
+/* mono recolour so any supplied logo stays readable on its ribbon */
+.text-loop-logo--light {
+  filter: brightness(0) invert(1);
+}
+
+.text-loop-logo--dark {
+  filter: brightness(0) saturate(100%);
+}
+
 .text-loop-measure {
   visibility: hidden;
   pointer-events: none;

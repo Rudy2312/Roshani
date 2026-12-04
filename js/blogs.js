@@ -161,7 +161,6 @@
           <h2 class="rv in">Engineering Blogs.</h2>
           <p style="color:var(--mu);max-width:56ch;margin:10px 0 0">Articles on CAD, BIM, product design, industrial automation and engineering careers contributed by faculty, trainers, students and industry professionals.</p>
         </div>
-        <button class="btn p" type="button" id="writeBlogBtn">Submit an Article →</button>
       </div>
 
       <div class="chips" id="blogCats" style="margin:24px 0 14px">
@@ -205,17 +204,6 @@
       };
     }
 
-    const writeBtn = $("#writeBlogBtn");
-    if (writeBtn) {
-      writeBtn.onclick = () => {
-        if (RT.currentUser) {
-          if (RT.setDashboardTab) RT.setDashboardTab("write");
-          if (RT.navigate) RT.navigate("/dashboard");
-        } else if (RT.navigate) {
-          RT.navigate("/login");
-        }
-      };
-    }
   }
 
   RT.renderBlogDetail = async function (slug) {
