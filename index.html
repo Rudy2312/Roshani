@@ -292,8 +292,21 @@
               </div>
             </div>
 
-            <div class="iq-field iq-course-row">
-              <label for="iq-course"><span class="iq-label-icon">📚</span> Course</label>
+            <div class="iq-field iq-course-type-row">
+              <label for="iq-course-type"><span class="iq-label-icon">🗂️</span> Course Category</label>
+              <div class="iq-select-wrap">
+                <select id="iq-course-type" name="courseType">
+                  <option value="">Choose a category…</option>
+                  <option value="PDM">PDM (Product Design &amp; Manufacturing)</option>
+                  <option value="AEC">AEC (Architecture, Engineering &amp; Construction)</option>
+                  <option value="Special Courses">Professional Courses</option>
+                </select>
+              </div>
+              <span class="er" aria-live="polite"></span>
+            </div>
+
+            <div class="iq-field iq-course-row" id="iq-course-wrap" style="display:none">
+              <label for="iq-course"><span class="iq-label-icon">📚</span> Select Course</label>
               <div class="iq-select-wrap">
                 <select id="iq-course" name="course">
                   <option value="">Choose a course…</option>
@@ -302,36 +315,20 @@
               <span class="er" aria-live="polite"></span>
             </div>
 
-          <div class="iq-field iq-course-type-row">
-            <label for="iq-course-type"><span class="iq-label-icon">🗂️</span> Course Category</label>
-            <div class="iq-select-wrap">
-              <select id="iq-course-type" name="courseType">
-                <option value="">Choose a category…</option>
-                <option value="PDM">PDM (Product Design &amp; Manufacturing)</option>
-                <option value="AEC">AEC (Architecture, Engineering &amp; Construction)</option>
-                <option value="Special Courses">Professional Courses</option>
-              </select>
-            </div>
-            <span class="er" aria-live="polite"></span>
-          </div>
-
-          <div class="iq-field iq-course-row" id="iq-course-wrap" style="display:none">
-            <label for="iq-course"><span class="iq-label-icon">📚</span> Select Course</label>
-            <div class="iq-select-wrap">
-              <select id="iq-course" name="course">
-                <option value="">Choose a course…</option>
-              </select>
+            <div class="iq-field">
+              <label for="iq-msg"><span class="iq-label-icon">💬</span> Message <span class="iq-opt">(optional)</span></label>
+              <textarea id="iq-msg" name="msg" rows="2" placeholder="Anything else you'd like us to know…"></textarea>
             </div>
 
-            <div class="iq-status" aria-live="polite"></div>
+              <div class="iq-status" aria-live="polite"></div>
 
-            <button class="btn p iq-submit" type="submit">
-              Send Enquiry
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </button>
+              <button class="btn p iq-submit" type="submit">
+                Send Enquiry
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+              </button>
           </form>
         </div>
 
