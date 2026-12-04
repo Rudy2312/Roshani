@@ -197,11 +197,7 @@
       const categoryCards = [
         [PDM, "Product Desiging and Manufacturing", "Mechanical CAD, assemblies, product design and automation."],
         [AEC, "Architecture, Engineering, and Construction", "Architecture, civil engineering, BIM and 3D modelling."],
-<<<<<<< HEAD
-        [SPECIAL, "Special Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
-=======
         [SPECIAL, "Professional Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
->>>>>>> b7dac2e17d75b5d015b4fa83f0aa9f9c096e4c37
       ];
 
       activeCategory = PDM;
