@@ -161,6 +161,7 @@
         crossItems: undefined,
         itemHeight: 34,
         logoMaxWidth: 132,
+        logoTextGap: 10,
         itemPad: 22,
         logoTone: "light", // "light" | "dark" | "none" (recolour mono logos for the ribbon)
         crossLogoTone: "dark",
@@ -378,13 +379,22 @@
 
       function dims(it) {
         if (it.logo && it.aspect) {
-          let w = props.itemHeight * it.aspect;
-          let h = props.itemHeight;
-          if (w > props.logoMaxWidth) {
-            w = props.logoMaxWidth;
-            h = w / it.aspect;
+          let logoW = props.itemHeight * it.aspect;
+          let logoH = props.itemHeight;
+          if (logoW > props.logoMaxWidth) {
+            logoW = props.logoMaxWidth;
+            logoH = logoW / it.aspect;
           }
-          return { w, h };
+          const labelW = it.label ? textWidth(it.label) : 0;
+          const textGap = labelW ? props.logoTextGap : 0;
+          return {
+            w: logoW + textGap + labelW,
+            h: Math.max(logoH, labelW ? props.fontSize : 0),
+            logoW,
+            logoH,
+            labelW,
+            textGap,
+          };
         }
         return { w: textWidth(it.label), h: props.fontSize };
       }
@@ -437,12 +447,26 @@
                 class: cls,
                 href: e.it.logo,
                 x: -e.w / 2,
-                y: -e.h / 2,
-                width: e.w,
-                height: e.h,
+                y: -e.logoH / 2,
+                width: e.logoW,
+                height: e.logoH,
                 preserveAspectRatio: "xMidYMid meet",
               });
               el.appendChild(svgEl("title", null, e.it.name || e.it.label));
+              g.appendChild(el);
+              if (e.it.label) {
+                g.appendChild(
+                  svgEl("text", {
+                    class: "text-loop-text",
+                    style: textCss,
+                    "text-anchor": "middle",
+                    "dominant-baseline": "central",
+                    dy: "0.04em",
+                    x: -e.w / 2 + e.logoW + e.textGap + e.labelW / 2,
+                    fill: ink,
+                  }, e.it.label)
+                );
+              }
             } else {
               el = svgEl("text", {
                 class: "text-loop-text",
@@ -453,8 +477,8 @@
                 fill: ink,
               }, e.it.label);
               if (e.it.name && e.it.name !== e.it.label) el.appendChild(svgEl("title", null, e.it.name));
+              g.appendChild(el);
             }
-            g.appendChild(el);
             layer.appendChild(g);
             nodes.push({ g, start: cum, len: e.w });
 
