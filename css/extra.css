@@ -592,8 +592,16 @@ body.gate-on {
 
 .home-service-ticker {
   position: relative;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.home-service-ticker.is-dragging {
+  cursor: grabbing;
 }
 
 .home-service-ticker::-webkit-scrollbar {
@@ -603,15 +611,6 @@ body.gate-on {
 .home-service-track {
   display: flex;
   width: max-content;
-  will-change: transform;
-}
-
-.home-service-track.is-loop-ready {
-  animation: home-service-scroll 36s linear infinite;
-}
-
-.home-service-track.is-paused {
-  animation-play-state: paused !important;
 }
 
 .home-service-group {
@@ -622,24 +621,9 @@ body.gate-on {
   padding-right: 20px;
 }
 
-.home-service-ticker:hover .home-service-track,
-.home-service-ticker:focus-within .home-service-track,
-.home-service-ticker:active .home-service-track {
-  animation-play-state: paused;
-}
-
 .home-service-card:focus-visible {
   outline: 2px solid var(--or);
   outline-offset: -4px;
-}
-
-@keyframes home-service-scroll {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
 }
 
 .home-service-card {
@@ -656,36 +640,6 @@ body.gate-on {
   transform: translateY(-4px);
   border-color: rgba(201, 107, 80, 0.45);
   box-shadow: 0 20px 36px -24px rgba(24, 56, 43, 0.35);
-}
-
-.home-service-orbit-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 18px;
-}
-
-.home-service-orbit-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--ln);
-  background: var(--card);
-  color: var(--te);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-}
-
-.home-service-orbit-btn:hover {
-  background: #FFFFFF;
-  border-color: var(--or);
-  transform: translateY(-1px);
 }
 
 .home-service-top {
