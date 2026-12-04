@@ -61,8 +61,10 @@
       root.classList.toggle("is-paused", paused);
       root.classList.toggle("is-playing", !motionQuery.matches);
       var user = holds.has("user");
-      btnToggle.setAttribute("aria-pressed", String(user));
-      btnToggle.setAttribute("aria-label", user ? "Play automatic slideshow" : "Pause automatic slideshow");
+      if (btnToggle) {
+        btnToggle.setAttribute("aria-pressed", String(user));
+        btnToggle.setAttribute("aria-label", user ? "Play automatic slideshow" : "Pause automatic slideshow");
+      }
     }
 
     function hold(reason) {
@@ -114,10 +116,12 @@
         show(Number(seg.dataset.index), true);
       });
     });
-    btnToggle.addEventListener("click", function () {
-      if (holds.has("user")) release("user");
-      else hold("user");
-    });
+    if (btnToggle) {
+      btnToggle.addEventListener("click", function () {
+        if (holds.has("user")) release("user");
+        else hold("user");
+      });
+    }
 
     root.addEventListener("keydown", function (e) {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
