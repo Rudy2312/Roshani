@@ -17,7 +17,7 @@
 .lead {
   --lead-interval: 4000ms;
   --lead-ease: cubic-bezier(0.22, 0.7, 0.2, 1);
-  --lead-dark: #11110f;
+  --lead-bg: var(--bg);
   position: relative;
   width: 100%;
   max-width: 420px;
@@ -29,27 +29,13 @@
 .lead-frame {
   position: relative;
   aspect-ratio: 3 / 4;
-  background: var(--lead-dark);
-  border: 1px solid rgba(41, 39, 34, 0.35);
-  border-radius: 3px;
+  background: var(--lead-bg);
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 34px 60px -34px rgba(41, 39, 34, 0.55);
   cursor: default;
   isolation: isolate;
   -webkit-tap-highlight-color: transparent;
   touch-action: pan-y;
-}
-
-/* restrained orange corner accent, kept inside the container's gutter */
-.lead::before {
-  content: "";
-  position: absolute;
-  inset: 12px -10px -10px 12px;
-  border: 1px solid var(--or);
-  border-radius: 3px;
-  opacity: 0.55;
-  z-index: -1;
-  pointer-events: none;
 }
 
 .lead-frame:focus-visible {
@@ -190,7 +176,7 @@
 .lead-segs {
   display: flex;
   gap: 6px;
-  margin-top: 22px;
+  margin-top: 14px;
 }
 
 .lead-segs[hidden],
@@ -261,7 +247,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 4px;
+  margin-top: 8px;
+  padding: 0 2px;
 }
 
 .lead-count {
@@ -350,10 +337,6 @@
   .lead {
     justify-self: center;
     max-width: min(380px, 100%);
-  }
-
-  .lead::before {
-    inset: 10px -8px -8px 10px;
   }
 }
 
