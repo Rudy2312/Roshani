@@ -592,33 +592,28 @@ body.gate-on {
 
 .home-service-ticker {
   position: relative;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  cursor: grab;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.home-service-ticker.is-dragging {
-  cursor: grabbing;
-}
-
-.home-service-ticker::-webkit-scrollbar {
-  display: none;
 }
 
 .home-service-track {
-  display: flex;
-  width: max-content;
+  width: 100%;
 }
 
 .home-service-group {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
-  padding-right: 20px;
+}
+
+@media (max-width: 1024px) {
+  .home-service-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .home-service-group {
+    grid-template-columns: 1fr;
+  }
 }
 
 .home-service-card:focus-visible {
@@ -627,19 +622,11 @@ body.gate-on {
 }
 
 .home-service-card {
-  flex: 0 0 clamp(300px, 32vw, 370px);
   min-width: 0;
-  min-height: 450px;
+  height: 100%;
   padding: 26px;
   border-radius: 22px;
   box-shadow: 0 12px 30px -28px rgba(40, 33, 42, 0.5);
-  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-}
-
-.home-service-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(201, 107, 80, 0.45);
-  box-shadow: 0 20px 36px -24px rgba(24, 56, 43, 0.35);
 }
 
 .home-service-top {
