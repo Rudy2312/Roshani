@@ -232,18 +232,6 @@
       .filter((b) => b.slug !== article.slug && (b.category === article.category || (b.tags || []).some((t) => (article.tags || []).includes(t))))
       .slice(0, 3);
 
-    const sourcesHtml =
-      article.sourceLinks && article.sourceLinks.length
-        ? `<div style="margin-top:28px;padding-top:18px;border-top:1px solid var(--ln)">
-            <strong>References:</strong>
-            <ul style="margin:8px 0 0;padding-left:20px;color:var(--mu)">
-              ${article.sourceLinks
-                .map((l) => `<li><a href="${escapeHtml(l)}" target="_blank" rel="noopener" style="color:var(--or);text-decoration:underline">${escapeHtml(l)}</a></li>`)
-                .join("")}
-            </ul>
-          </div>`
-        : "";
-
     const relatedHtml = related.length
       ? `<div style="margin-top:48px;padding-top:28px;border-top:1px solid var(--ln)">
           <h3 style="margin-bottom:18px">Related Articles</h3>
@@ -281,7 +269,6 @@
         <p style="font-size:1.18rem;color:var(--mu);margin-bottom:24px">${escapeHtml(article.excerpt)}</p>
         <div class="blog-prose">${escapeHtml(article.content)}</div>
         <div class="tp" style="margin-top:24px">${(article.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</div>
-        ${sourcesHtml}
         ${relatedHtml}
       </article>
     `;
