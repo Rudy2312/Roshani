@@ -1385,17 +1385,32 @@ body.gate-on {
 
 h2.mh-gradient {
   display: block;
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
   background: none;
   -webkit-background-clip: unset;
   background-clip: unset;
   color: #292722;
   -webkit-text-fill-color: #292722;
-  width: 100%;
-  max-width: 100%;
-  margin-inline: auto;
+  font-family: "Bodoni Moda", "Times New Roman", serif;
+  font-optical-sizing: auto;
+  width: min(calc(100vw - 48px), 1320px);
+  max-width: calc(100vw - 32px);
+  margin-inline: 0;
   text-align: center;
-  font-size: clamp(2rem, 6.2vw, 5rem);
-  line-height: 1.1;
+  font-size: clamp(2.5rem, 9.2vw, 9rem);
+  letter-spacing: -0.035em;
+  line-height: 1;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+
+@media (max-width: 640px) {
+  h2.mh-gradient {
+    font-size: clamp(2.25rem, 10.2vw, 3.8rem);
+    line-height: 1.04;
+  }
 }
 
 /* ==========================================================================
