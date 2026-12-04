@@ -873,6 +873,7 @@ function createSeedData() {
 
   const adminId = "usr-admin-1";
   const facultyId = "usr-faculty-1";
+  const studentId = "usr-student-1";
 
   return {
     users: [
@@ -901,6 +902,21 @@ function createSeedData() {
         })(),
         bio: "CAD, BIM and mechanical design instructor.",
         organization: "Technology Park Roshani, Vadodara",
+        status: "active",
+        createdAt: now,
+      },
+      {
+        id: studentId,
+        name: "Roshani Demo Student",
+        email: "student@roshani.net",
+        role: "student",
+        verified: true,
+        ...(() => {
+          const p = hashPassword("Student@2026");
+          return { salt: p.salt, passwordHash: p.hash };
+        })(),
+        bio: "Engineering trainee enrolled in CAD & BIM programs.",
+        organization: "Roshani Technologies Pvt. Ltd.",
         status: "active",
         createdAt: now,
       },

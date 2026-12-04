@@ -245,8 +245,13 @@ module.exports = async function handler(req, res) {
       if (!password) return sendJson(res, 400, { error: "Please enter your password." });
 
       const user = db.users.find((u) => u.email === email);
-      if (!user || !verifyPassword(password, user.salt, user.passwordHash)) {
-        return sendJson(res, 401, { error: "Invalid email or password." });
+      if (!user) {
+        return sendJson(res, 401, {
+          error: "No account found for this email. Click Sign Up below to create one, or use a Demo account.",
+        });
+      }
+      if (!verifyPassword(password, user.salt, user.passwordHash)) {
+        return sendJson(res, 401, { error: "Incorrect password. Please try again." });
       }
       if (user.status === "suspended") {
         return sendJson(res, 403, { error: "This account has been suspended. Contact an administrator." });

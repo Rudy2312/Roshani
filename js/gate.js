@@ -205,6 +205,15 @@
           <button class="auth-submit" type="submit">Sign In</button>
         </form>
 
+        <div style="margin:10px 0 4px;padding:10px 12px;border-radius:10px;background:rgba(36,76,58,0.06);border:1px solid rgba(36,76,58,0.14);">
+          <div style="font-size:0.75rem;font-weight:700;color:#18382B;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em;">Quick Demo Sign In</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+            <button type="button" class="auth-social-btn" style="height:34px;font-size:0.78rem;" data-demo-email="student@roshani.net" data-demo-pw="Student@2026">Student</button>
+            <button type="button" class="auth-social-btn" style="height:34px;font-size:0.78rem;" data-demo-email="faculty@roshani.net" data-demo-pw="Faculty@2026">Faculty</button>
+            <button type="button" class="auth-social-btn" style="height:34px;font-size:0.78rem;" data-demo-email="admin@roshani.net" data-demo-pw="Roshani@Admin2026">Admin</button>
+          </div>
+        </div>
+
         <p class="auth-p">Don’t have an account? <button type="button" class="auth-link" data-gview="signup">Sign Up</button></p>
         <div class="auth-divider">Or With</div>
         <div class="auth-social-row">
@@ -520,6 +529,20 @@
 
     const form = $("#gf");
     if (!form) return;
+
+    box.querySelectorAll("[data-demo-email]").forEach((btn) => {
+      btn.onclick = () => {
+        const emailInput = $("#gLoginEmail");
+        const pwInput = $("#gLoginPw");
+        if (emailInput) emailInput.value = btn.dataset.demoEmail || "";
+        if (pwInput) pwInput.value = btn.dataset.demoPw || "";
+        if (typeof form.requestSubmit === "function") {
+          form.requestSubmit();
+        } else {
+          form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        }
+      };
+    });
 
     const submitBtnEl = form.querySelector('button[type="submit"]');
     if (submitBtnEl && RT.enhanceSpecularButton) {
