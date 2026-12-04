@@ -12,6 +12,7 @@
   },
   "private": true,
   "dependencies": {
+    "nodemailer": "^10.6.3",
     "three": "^0.187.0"
   }
 }

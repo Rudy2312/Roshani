@@ -8,8 +8,11 @@
   const { $, escapeHtml } = RT;
 
   let gateEl = null;
-  let currentView = "login"; // login | signup | forgot | reset | verify
+  let currentView = "login"; // login | signup | forgot | reset | verify | otp
   let pendingVerifyEmail = "";
+  let pendingToken = "";      // short-lived token for OTP step
+  let maskedEmail = "";       // e.g. "j***n@gmail.com"
+  let otpTtlSeconds = 300;    // countdown seed from server
   let infoBanner = "";
   let oauthConfig = { google: false, apple: false };
 
@@ -330,6 +333,40 @@
         </form>
         <p class="auth-p"><button type="button" class="auth-link" id="gSkipVerify">Continue to Dashboard (verify later)</button></p>
       `;
+    } else if (currentView === "otp") {
+      bodyHtml = `
+        ${topNav}
+        <h2 class="auth-card-title">Verify Your Login</h2>
+        <p class="auth-card-sub">A 6-digit verification code was sent to <strong>${escapeHtml(maskedEmail)}</strong>.</p>
+        ${bannerHtml}
+        <form id="gf" class="auth-form" novalidate autocomplete="off">
+          <div class="auth-field">
+            <label class="auth-field-label" for="gOtpInput">Verification Code</label>
+            <div class="auth-input-group auth-otp-wrap">
+              <input
+                id="gOtpInput"
+                name="otp"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                maxlength="6"
+                placeholder="——  ——  ——"
+                autocomplete="one-time-code"
+                style="letter-spacing:0.3em;font-size:1.3rem;font-weight:700;text-align:center;"
+              >
+            </div>
+          </div>
+          <div class="auth-otp-timer" id="gOtpTimer">
+            Code expires in <span id="gOtpCountdown">05:00</span>
+          </div>
+          <div class="auth-error" id="gErr" role="alert"></div>
+          <button class="auth-submit" type="submit" id="gOtpVerifyBtn">Verify Code</button>
+        </form>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:4px;">
+          <button type="button" class="auth-link" id="gResendOtp">Resend Code</button>
+          <button type="button" class="auth-link" data-gview="login">← Change Account</button>
+        </div>
+      `;
     }
 
     box.innerHTML = bodyHtml;
@@ -394,6 +431,81 @@
       };
     }
 
+    // OTP screen: countdown timer
+    if (currentView === "otp") {
+      let _countdownTimer = null;
+      const startCountdown = (seconds) => {
+        clearInterval(_countdownTimer);
+        const countEl = $("#gOtpCountdown");
+        const timerEl = $("#gOtpTimer");
+        const verifyBtn = $("#gOtpVerifyBtn");
+        let remaining = seconds;
+        const tick = () => {
+          if (!countEl) { clearInterval(_countdownTimer); return; }
+          const m = String(Math.floor(remaining / 60)).padStart(2, "0");
+          const s = String(remaining % 60).padStart(2, "0");
+          countEl.textContent = `${m}:${s}`;
+          if (remaining <= 0) {
+            clearInterval(_countdownTimer);
+            if (timerEl) timerEl.textContent = "This code has expired. Please request a new one.";
+            if (verifyBtn) {
+              verifyBtn.disabled = true;
+              verifyBtn.textContent = "Code Expired";
+            }
+          }
+          remaining--;
+        };
+        tick();
+        _countdownTimer = setInterval(tick, 1000);
+      };
+      startCountdown(otpTtlSeconds);
+
+      // Auto-filter: digits only, auto-submit at 6 digits
+      const otpInput = $("#gOtpInput");
+      if (otpInput) {
+        otpInput.focus();
+        otpInput.addEventListener("input", () => {
+          otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 6);
+        });
+        otpInput.addEventListener("paste", (e) => {
+          e.preventDefault();
+          const pasted = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "").slice(0, 6);
+          otpInput.value = pasted;
+        });
+      }
+
+      // Resend OTP
+      const resendBtn = $("#gResendOtp");
+      if (resendBtn) {
+        resendBtn.onclick = async () => {
+          const errEl = $("#gErr");
+          resendBtn.disabled = true;
+          resendBtn.textContent = "Sending…";
+          try {
+            const res = await fetch("/api/auth", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "resend-otp", pendingToken }),
+            });
+            const out = await res.json();
+            if (!res.ok) {
+              if (errEl) errEl.textContent = out.error || "Could not resend code.";
+            } else {
+              if (errEl) errEl.textContent = "";
+              infoBanner = out.message || "New code sent.";
+              otpTtlSeconds = out.ttlSeconds || 300;
+              renderAuthBox(); // re-render resets countdown
+            }
+          } catch {
+            if (errEl) errEl.textContent = "Network error. Please try again.";
+          } finally {
+            resendBtn.disabled = false;
+            resendBtn.textContent = "Resend Code";
+          }
+        };
+      }
+    }
+
     const form = $("#gf");
     if (!form) return;
 
@@ -440,6 +552,34 @@
           });
           const out = await res.json();
           if (!res.ok) throw new Error(out.error || "Sign in failed.");
+
+          if (out.otpPending) {
+            // First factor passed — move to OTP screen
+            pendingToken = out.pendingToken || "";
+            maskedEmail = out.maskedEmail || data.email;
+            otpTtlSeconds = out.ttlSeconds || 300;
+            infoBanner = "";
+            currentView = "otp";
+            renderAuthBox();
+          } else {
+            // Legacy path (should not normally be reached with 2FA enabled)
+            RT.currentUser = out.user;
+            updateNavAuthUI();
+            closeGate(false);
+            if (RT.navigate) RT.navigate("/dashboard");
+          }
+        } else if (currentView === "otp") {
+          const res = await fetch("/api/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "verify-otp",
+              pendingToken,
+              otp: data.otp,
+            }),
+          });
+          const out = await res.json();
+          if (!res.ok) throw new Error(out.error || "Verification failed.");
           RT.currentUser = out.user;
           updateNavAuthUI();
           closeGate(false);
@@ -538,6 +678,24 @@
 
   async function initAuthState() {
     updateNavAuthUI();
+
+    // Handle Google OAuth → OTP redirect
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("otp_pending") === "1") {
+      pendingToken = params.get("pt") || "";
+      maskedEmail = params.get("em") || "";
+      otpTtlSeconds = 300;
+      infoBanner = `A verification code has been sent to ${escapeHtml(maskedEmail)}.`;
+      // Clean query params from URL without page reload
+      history.replaceState({}, "", window.location.pathname);
+      openAuthScreen("otp", "");
+    }
+
+    if (params.get("otp_error")) {
+      openAuthScreen("login", "Verification failed. Please try signing in again.");
+      history.replaceState({}, "", window.location.pathname);
+    }
+
     try {
       const res = await fetch("/api/auth");
       const data = await res.json();
