@@ -45,6 +45,10 @@
   transition: opacity 0.9s ease, visibility 0s linear 0.9s;
 }
 
+.lead-slide--cream {
+  background: var(--bg);
+}
+
 .lead-slide.is-active {
   opacity: 1;
   visibility: visible;
