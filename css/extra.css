@@ -591,36 +591,74 @@ body.gate-on {
 }
 
 .home-service-ticker {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+  position: relative;
+  min-height: 640px;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
-.home-service-ticker::-webkit-scrollbar {
-  display: none;
+.home-service-orbit-ring {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(820px, 86vw);
+  height: 250px;
+  transform: translate(-50%, -50%);
+  border: 1.5px dashed rgba(36, 76, 58, 0.2);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.home-service-orbit-ring::after {
+  content: "360° SERVICES ORBIT";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(36, 76, 58, 0.16);
+  background: rgba(246, 240, 228, 0.9);
+  color: var(--te);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
 }
 
 .home-service-track {
-  display: flex;
-  width: max-content;
-}
-
-.home-service-track.is-loop-ready {
-  animation: home-service-scroll 42s linear infinite;
+  position: relative;
+  width: 100%;
+  height: 590px;
 }
 
 .home-service-group {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: stretch;
-  gap: 20px;
-  padding-right: 20px;
+  position: relative;
+  width: 100%;
+  height: 100%;
 }
 
-.home-service-ticker:hover .home-service-track,
-.home-service-ticker:focus-within .home-service-track,
-.home-service-ticker:active .home-service-track {
-  animation-play-state: paused;
+.home-service-card {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: clamp(265px, 26vw, 330px);
+  min-height: 360px;
+  margin-left: calc(clamp(265px, 26vw, 330px) / -2);
+  margin-top: -195px;
+  padding: 20px 22px;
+  border-radius: 22px;
+  box-shadow: 0 18px 38px -26px rgba(40, 33, 42, 0.55);
+  cursor: pointer;
+  will-change: transform, opacity;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.home-service-card.is-front {
+  border-color: rgba(201, 107, 80, 0.55);
+  box-shadow: 0 26px 50px -24px rgba(24, 56, 43, 0.42);
 }
 
 .home-service-card:focus-visible {
@@ -628,19 +666,36 @@ body.gate-on {
   outline-offset: -4px;
 }
 
-@keyframes home-service-scroll {
-  to {
-    transform: translateX(-50%);
-  }
+.home-service-orbit-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+  position: relative;
+  z-index: 80;
 }
 
-.home-service-card {
-  flex: 0 0 clamp(300px, 32vw, 370px);
-  min-width: 0;
-  min-height: 470px;
-  padding: 26px;
-  border-radius: 22px;
-  box-shadow: 0 12px 30px -28px rgba(40, 33, 42, 0.5);
+.home-service-orbit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ln);
+  background: var(--card);
+  color: var(--te);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.home-service-orbit-btn:hover {
+  background: #FFFFFF;
+  border-color: var(--or);
+  transform: translateY(-1px);
 }
 
 .home-service-top {
@@ -652,32 +707,33 @@ body.gate-on {
 
 .home-service-icon {
   display: grid;
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   place-items: center;
-  border-radius: 16px;
+  border-radius: 14px;
   background: rgba(201, 107, 80, 0.1);
   color: var(--or);
 }
 
 .home-service-icon svg {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 .home-service-card h3 {
-  font-size: 1.2rem;
+  font-size: 1.08rem;
   line-height: 1.25;
 }
 
 .home-service-card p {
-  line-height: 1.6;
+  font-size: 0.84rem;
+  line-height: 1.5;
 }
 
 .home-service-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
   margin-top: 2px;
 }
 
@@ -685,14 +741,14 @@ body.gate-on {
 .software-name-list span {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  padding: 5px 9px;
+  min-height: 26px;
+  padding: 4px 8px;
   border: 1px solid var(--ln);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.68);
   color: var(--mu);
-  font-size: 0.74rem;
-  line-height: 1.25;
+  font-size: 0.7rem;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
@@ -730,24 +786,26 @@ body.gate-on {
   font-size: 0.8rem;
 }
 
-@media (max-width: 560px) {
-  .home-service-group {
-    gap: 14px;
-    padding-right: 14px;
+@media (max-width: 720px) {
+  .home-service-ticker {
+    min-height: 540px;
+  }
+
+  .home-service-track {
+    height: 490px;
+  }
+
+  .home-service-orbit-ring {
+    width: 92vw;
+    height: 190px;
   }
 
   .home-service-card {
-    flex-basis: min(82vw, 320px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-service-track {
-    animation: none;
-  }
-
-  .home-service-group[aria-hidden="true"] {
-    display: none;
+    width: min(76vw, 290px);
+    min-height: 330px;
+    margin-left: calc(min(76vw, 290px) / -2);
+    margin-top: -175px;
+    padding: 18px;
   }
 }
 
