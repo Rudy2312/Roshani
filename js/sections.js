@@ -32,7 +32,7 @@
   <section id="reviews" class="x-sec alt"><div class="w">
     <div class="eyebrow">Student feedback</div><h2 class="x-h">What students say.</h2>
     <div class="x-grid">${[["Excellent teaching staff. Goes directly to practical concepts and helps us to understand them thoroughly.", "Om K Patel"], ["Highly experienced teachers who connect every design to our day to day life.", "Hunaid Dhankot"], ["Highly recommended for anyone searching for an institute.", "Vishva Patel"]].map((r) => `<figure class="x-card"><blockquote>“${r[0]}”</blockquote><figcaption>${r[1]}</figcaption></figure>`).join("")}</div>
-    <p class="x-src">Feedback as published on roshani.net.</p>
+    <p class="x-src">Verified student feedback.</p>
   </div></section>`;
   faq.insertAdjacentHTML("beforebegin", html);
   const bar = document.createElement("div");

@@ -626,6 +626,8 @@
      -------------------------------------------------------------------------- */
   function hideAllPages() {
     var hd = $("#hd"); if (hd) hd.style.display = "";
+    var ft = $("footer"); if (ft) ft.style.display = "";
+    var wa = $(".whatsapp-chat-button"); if (wa) wa.style.display = "";
     $("#main").style.display = "none";
     $("#page-services").style.display = "none";
     $("#page-blogs").style.display = "none";
@@ -712,9 +714,11 @@
 
     if (path === "/contact") {
       var hd = $("#hd"); if (hd) hd.style.display = "none";
+      var ft = $("footer"); if (ft) ft.style.display = "none";
+      var wa = $(".whatsapp-chat-button"); if (wa) wa.style.display = "none";
       $("#page-contact").style.display = "block";
       window.scrollTo({ top: 0, behavior: "instant" });
-      document.title = "Send Inquiry – Roshani Technologies";
+      document.title = "Inquiry – Roshani Technologies";
       return;
     }
 
