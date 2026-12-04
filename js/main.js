@@ -314,10 +314,17 @@
 
     const sv = $("#sv");
     if (sv) {
-      sv.innerHTML = ORGANIZED_SERVICES.map(
-        (s, i) =>
-          `<a class="service-card rv in" href="/contact" data-route="/contact" style="--d:${(i % 3) * 0.08}s"><h3>${s[0]}</h3><p>${s[1]}</p><span>Enquire →</span></a>`
-      ).join("");
+      const renderServiceCards = (duplicate) =>
+        ORGANIZED_SERVICES.map(
+          (s) =>
+            `<a class="service-card" href="/contact" data-route="/contact"${duplicate ? ' tabindex="-1"' : ""}><h3>${s[0]}</h3><p>${s[1]}</p><span>Enquire →</span></a>`
+        ).join("");
+
+      sv.innerHTML = `
+        <div class="sv-track">
+          <div class="sv-group">${renderServiceCards(false)}</div>
+          <div class="sv-group" aria-hidden="true">${renderServiceCards(true)}</div>
+        </div>`;
     }
 
     const pch = $("#pch");

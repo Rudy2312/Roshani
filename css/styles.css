@@ -1201,29 +1201,53 @@ nav {
 }
 
 .sv {
-  display: grid;
-  gap: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  border-top: 1px solid var(--ln);
+  overflow: hidden;
   margin-top: 50px;
 }
 
+.sv-track {
+  display: flex;
+  width: max-content;
+  animation: services-scroll 38s linear infinite;
+}
+
+.sv-group {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 18px;
+  padding-right: 18px;
+}
+
+.sv:hover .sv-track,
+.sv:focus-within .sv-track {
+  animation-play-state: paused;
+}
+
+@keyframes services-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 .sv .service-card {
-  position: relative;
-  padding: 30px 24px 30px 0;
-  border-bottom: 1px solid var(--ln);
-  background: linear-gradient(90deg, var(--card), transparent) no-repeat;
-  background-size: 0 100%;
-  transition: 0.5s;
+  display: flex;
+  flex: 0 0 clamp(280px, 28vw, 340px);
+  flex-direction: column;
+  min-height: 220px;
+  padding: 26px 24px;
+  border: 1px solid var(--ln);
+  border-radius: 18px;
+  background: var(--card);
+  transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
   color: inherit;
   text-decoration: none;
 }
 
 .sv .service-card:hover,
 .sv .service-card:focus-visible {
-  padding-left: 14px;
-  color: var(--te);
-  background-size: 100% 100%;
+  transform: translateY(-4px);
+  border-color: var(--or);
+  box-shadow: 0 14px 28px -22px rgba(17, 24, 39, 0.45);
 }
 
 .sv h3 {
@@ -1239,6 +1263,7 @@ nav {
 
 .sv .service-card span {
   display: inline-block;
+  margin-top: auto;
   font-size: 0.85rem;
   color: var(--or);
   transition: transform 0.4s;
@@ -1247,6 +1272,27 @@ nav {
 .sv .service-card:hover span,
 .sv .service-card:focus-visible span {
   transform: translateX(10px);
+}
+
+@media (max-width: 700px) {
+  .sv .service-card {
+    flex-basis: min(82vw, 320px);
+    min-height: 210px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sv {
+    overflow-x: auto;
+  }
+
+  .sv-track {
+    animation: none;
+  }
+
+  .sv-group[aria-hidden="true"] {
+    display: none;
+  }
 }
 
 /* ==========================================================================

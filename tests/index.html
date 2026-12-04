@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roshani Technologies – Foundation Tests</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0e27;
+      color: #FFFDF7;
+      padding: 2rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    
+    h1 {
+      color: #C96B50;
+      margin-bottom: 1rem;
+    }
+    
+    .console {
+      background: #1a1f3a;
+      border: 1px solid #244C3A;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-top: 2rem;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      max-height: 600px;
+      overflow-y: auto;
+    }
+    
+    .console-line {
+      padding: 0.25rem 0;
+    }
+    
+    .success {
+      color: #10b981;
+    }
+    
+    .error {
+      color: #ef4444;
+    }
+    
+    .info {
+      color: #94a3b8;
+    }
+    
+    .suite-name {
+      color: #60a5fa;
+      font-weight: bold;
+      margin-top: 1rem;
+      margin-bottom: 0.5rem;
+    }
+    
+    .summary {
+      background: #244C3A;
+      border-left: 4px solid #C96B50;
+      padding: 1rem;
+      margin-top: 2rem;
+      border-radius: 4px;
+    }
+    
+    .status {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: 8px;
+      text-align: center;
+      font-weight: bold;
+    }
+    
+    .status.ready {
+      background: #244C3A;
+      color: #10b981;
+    }
+  </style>
+</head>
+<body>
+  <h1>🧪 Foundation Layer Tests</h1>
+  <p>Testing DataStore, StorageAdapter, and StateManager implementations</p>
+  
+  <div class="console" id="console"></div>
+  <div class="status ready" id="status">Ready to run tests...</div>
+
+  <!-- Load RT namespace and data -->
+  <script>
+    window.RT = window.RT || {};
+  </script>
+
+  <!-- Load test framework -->
+  <script src="../tests/setup.js"></script>
+
+  <!-- Load implementations -->
+  <script src="../js/lib/datastore.js"></script>
+  <script src="../js/lib/storage-adapter.js"></script>
+  <script src="../js/lib/state-manager.js"></script>
+
+  <!-- Load tests -->
+  <script src="../tests/foundation.test.js"></script>
+
+  <script>
+    // Capture console output and display in DOM
+    const consoleEl = document.getElementById('console');
+    const statusEl = document.getElementById('status');
+    const originalLog = console.log;
+    const originalError = console.error;
+    const originalWarn = console.warn;
+
+    function formatOutput(message, type) {
+      const line = document.createElement('div');
+      line.className = `console-line ${type}`;
+      line.textContent = message;
+      consoleEl.appendChild(line);
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+    }
+
+    console.log = function (...args) {
+      formatOutput(args.map(arg => 
+        typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
+      ).join(' '), 'info');
+      originalLog.apply(console, args);
+    };
+
+    console.error = function (...args) {
+      formatOutput(args.map(arg => 
+        typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
+      ).join(' '), 'error');
+      originalError.apply(console, args);
+    };
+
+    console.warn = function (...args) {
+      formatOutput(args.map(arg => 
+        typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
+      ).join(' '), 'info');
+      originalWarn.apply(console, args);
+    };
+
+    // Update status
+    window.addEventListener('DOMContentLoaded', function () {
+      setTimeout(function () {
+        const results = getTestResults();
+        const status = results.failed === 0 ? 'ready' : 'error';
+        statusEl.className = `status ${status}`;
+        statusEl.innerHTML = `Tests: ${results.total} | Passed: ${results.passed} | Failed: ${results.failed}`;
+      }, 500);
+    });
+  </script>
+</body>
+</html>
