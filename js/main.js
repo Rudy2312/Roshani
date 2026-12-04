@@ -831,19 +831,20 @@
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let isDragging = false;
-    let isHovered = false;
     let startX = 0;
     let startScroll = 0;
+    let scrollPos = ticker.scrollLeft || 0;
     let lastTime = performance.now();
 
     const wrapScroll = () => {
       const half = track.scrollWidth / 2;
       if (!half) return;
-      if (ticker.scrollLeft >= half) {
-        ticker.scrollLeft -= half;
-      } else if (ticker.scrollLeft < 0) {
-        ticker.scrollLeft += half;
+      if (scrollPos >= half) {
+        scrollPos -= half;
+      } else if (scrollPos < 0) {
+        scrollPos += half;
       }
+      ticker.scrollLeft = scrollPos;
     };
 
     ticker.addEventListener("pointerdown", (e) => {
@@ -851,6 +852,7 @@
       isDragging = true;
       startX = e.clientX;
       startScroll = ticker.scrollLeft;
+      scrollPos = startScroll;
       ticker.classList.add("is-dragging");
       if (ticker.setPointerCapture) {
         try { ticker.setPointerCapture(e.pointerId); } catch {}
@@ -860,13 +862,14 @@
     ticker.addEventListener("pointermove", (e) => {
       if (!isDragging) return;
       const dx = e.clientX - startX;
-      ticker.scrollLeft = startScroll - dx;
+      scrollPos = startScroll - dx;
       wrapScroll();
     });
 
     const endDrag = (e) => {
       if (!isDragging) return;
       isDragging = false;
+      scrollPos = ticker.scrollLeft;
       ticker.classList.remove("is-dragging");
       if (e && ticker.releasePointerCapture) {
         try { ticker.releasePointerCapture(e.pointerId); } catch {}
@@ -875,15 +878,13 @@
 
     ticker.addEventListener("pointerup", endDrag);
     ticker.addEventListener("pointercancel", endDrag);
-    ticker.addEventListener("mouseenter", () => { isHovered = true; });
-    ticker.addEventListener("mouseleave", () => { isHovered = false; });
 
     function tick(now) {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      if (!prefersReduced && !isDragging && !isHovered) {
-        ticker.scrollLeft += dt * 46; // Smooth continuous auto-slide
+      if (!prefersReduced && !isDragging) {
+        scrollPos += dt * 65; // Smooth continuous auto-slide
         wrapScroll();
       }
       requestAnimationFrame(tick);
