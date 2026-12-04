@@ -576,23 +576,81 @@
   }
 
   function initCursorAndHoverEffects() {
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      window.addEventListener(
+        "pointermove",
+        (e) => {
+          mouseNormX = e.clientX / window.innerWidth - 0.5;
+          mouseNormY = e.clientY / window.innerHeight - 0.5;
+        },
+        { passive: true }
+      );
+      return;
+    }
+
     const cur = $("#cur");
     const cr = $("#cr");
     const ci = cr ? cr.firstChild : null;
 
     let activeBtn = null;
     let activeCard = null;
+    let pendingPointer = null;
+    let pointerRaf = 0;
+    const labels = [
+      [".cc", "View"],
+      [".pc", "Open"],
+      [".ag div", "Explore"],
+      [".ct", "Drag"],
+    ];
 
-    window.addEventListener("pointermove", (e) => {
+    let cursorX = -100;
+    let cursorY = -100;
+    let targetX = -100;
+    let targetY = -100;
+    let cursorRaf = 0;
+
+    function followCursor() {
+      cursorRaf = 0;
+      if (!cr) return;
+
+      if (reducedMotion) {
+        cursorX = targetX;
+        cursorY = targetY;
+      } else {
+        cursorX += (targetX - cursorX) * 0.16;
+        cursorY += (targetY - cursorY) * 0.16;
+      }
+      cr.style.transform = `translate3d(${cursorX}px,${cursorY}px,0)`;
+
+      if (
+        !reducedMotion &&
+        (Math.abs(targetX - cursorX) > 0.1 || Math.abs(targetY - cursorY) > 0.1)
+      ) {
+        cursorRaf = requestAnimationFrame(followCursor);
+      }
+    }
+
+    function processPointerMove() {
+      pointerRaf = 0;
+      const e = pendingPointer;
+      pendingPointer = null;
+      if (!e) return;
+
       mouseNormX = e.clientX / window.innerWidth - 0.5;
       mouseNormY = e.clientY / window.innerHeight - 0.5;
+      targetX = e.clientX;
+      targetY = e.clientY;
 
       if (cur) {
         cur.style.transform = `translate3d(${e.clientX - 7}px,${e.clientY - 7}px,0)`;
       }
+      const target = e.target && typeof e.target.closest === "function" ? e.target : null;
+
+      if (cr) {
+        if (!cursorRaf) cursorRaf = requestAnimationFrame(followCursor);
+      }
 
       if (e.pointerType !== "touch") {
-        const target = e.target.closest ? e.target : null;
         const t = target && target.closest(".rf,.cc");
         if (t) {
           const r = t.getBoundingClientRect();
@@ -631,40 +689,38 @@
           );
         }
       }
-    });
 
-    if (cr && ci) {
-      let x = -100;
-      let y = -100;
-      let rx = -100;
-      let ry = -100;
-      const labels = [
-        [".cc", "View"],
-        [".pc", "Open"],
-        [".ag div", "Explore"],
-        [".ct", "Drag"],
-      ];
-
-      window.addEventListener("pointermove", (e) => {
-        x = e.clientX;
-        y = e.clientY;
-        const target = e.target.closest ? e.target : null;
-        if (!target) return;
-
-        const interactive = target.closest("a,button,.cc,.pc,.chip,summary,.ag div,.ct,select,label");
-        const input = target.closest("input,textarea");
+      if (cr && ci) {
+        const interactive = target && target.closest("a,button,.cc,.pc,.chip,summary,.ag div,.ct,select,label");
+        const input = target && target.closest("input,textarea");
         let label = "";
-        if (!target.closest("a,button,.chip")) {
-          labels.forEach(([sel, text]) => {
-            if (target.closest(sel)) label = text;
+        if (target && !target.closest("a,button,.chip")) {
+          labels.forEach(([selector, text]) => {
+            if (target.closest(selector)) label = text;
           });
         }
         cr.classList.toggle("v", !!label);
         cr.classList.toggle("h", !!interactive && !label);
         cr.classList.toggle("tx", !!input);
         if (ci.textContent !== label) ci.textContent = label;
-      });
+      }
+    }
 
+    window.addEventListener(
+      "pointermove",
+      (e) => {
+        pendingPointer = {
+          clientX: e.clientX,
+          clientY: e.clientY,
+          pointerType: e.pointerType,
+          target: e.target,
+        };
+        if (!pointerRaf) pointerRaf = requestAnimationFrame(processPointerMove);
+      },
+      { passive: true }
+    );
+
+    if (cr && ci) {
       window.addEventListener("pointerdown", () => cr.classList.add("d"));
       window.addEventListener("pointerup", () => cr.classList.remove("d"));
       document.addEventListener("mouseleave", () => {
@@ -673,14 +729,6 @@
       document.addEventListener("mouseenter", () => {
         cr.style.opacity = 1;
       });
-
-      function follow() {
-        rx += (x - rx) * 0.16;
-        ry += (y - ry) * 0.16;
-        cr.style.transform = `translate(${rx}px,${ry}px)`;
-        requestAnimationFrame(follow);
-      }
-      requestAnimationFrame(follow);
     }
   }
 
