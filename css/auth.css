@@ -405,3 +405,33 @@
     font-size: 1.9rem;
   }
 }
+
+/* ==========================================================================
+   OTP Verification Screen
+   ========================================================================== */
+
+.auth-otp-wrap {
+  justify-content: center;
+}
+
+.auth-otp-wrap input {
+  text-align: center !important;
+  letter-spacing: 0.3em !important;
+  font-size: 1.5rem !important;
+  font-weight: 800 !important;
+  color: #18382B !important;
+  font-family: 'Courier New', monospace !important;
+}
+
+.auth-otp-timer {
+  text-align: center;
+  font-size: 0.84rem;
+  color: #716C62;
+  margin: -4px 0 2px;
+}
+
+.auth-otp-timer #gOtpCountdown {
+  font-weight: 700;
+  color: #C96B50;
+  font-variant-numeric: tabular-nums;
+}

@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta name="theme-color" content="#F6F0E4">
   <link rel="stylesheet" href="/css/styles.css">
-  <link rel="stylesheet" href="/css/extra.css">
+  <link rel="stylesheet" href="/css/extra.css?v=2">
   <link rel="stylesheet" href="/css/auth.css">
   <link rel="stylesheet" href="/css/specular-button.css">
   <script src="/js/data.js" defer></script>
@@ -62,7 +62,9 @@
   <header id="hd">
     <div class="w">
       <nav aria-label="Main navigation">
-        <a class="logo" href="/" data-route="/">ROSHANI<b>.</b>TECH</a>
+       <a class="logo" href="/" data-route="/">
+  <img src="/assets/images/ONLY LOGO ROSHANI TECHNOLOGIES PVT LTD.png" alt="Roshani Technologies Pvt. Ltd.">
+</a>
         <div class="links" id="lk">
           <a href="/" data-route="/">Home</a>
           <a href="/services" data-route="/services">Services</a>
@@ -70,7 +72,7 @@
           <a href="/faq" data-route="/faq">FAQ</a>
         </div>
         <div class="nav-actions" id="navActions">
-          <a class="btn p" href="/contact" data-route="/contact">Let’s Talk</a>
+          <a class="btn p" href="/contact" data-route="/contact">Send Inquiry</a>
           <a class="btn nav-auth" href="/login" data-route="/login" id="navLogin">Log In</a>
         </div>
         <button id="mb" aria-label="Menu" aria-expanded="false">☰</button>
@@ -104,15 +106,6 @@
         <p style="color:var(--mu);max-width:64ch;margin:0 auto">Building lasting relationships with government organisations, public-sector institutions and leading companies across engineering, infrastructure, manufacturing and technology.</p>
       </div>
       <div class="tl-wrap" id="tl" style="border-block:0;background:transparent"></div>
-      <div class="w" style="margin-top:18px;text-align:center">
-        <div class="eyebrow" style="margin-bottom:10px">Academic &amp; Institutional Partners</div>
-        <div class="tp" style="justify-content:center;gap:8px">
-          <span>National Institute of Design (NID)</span>
-          <span>CEPT University</span>
-          <span>L.D. College of Engineering</span>
-          <span>Pandit Deendayal Energy University (PDEU)</span>
-        </div>
-      </div>
     </section>
 
     <section style="padding:20px 0 0">
@@ -125,7 +118,7 @@
       <div class="w">
         <div class="eyebrow">Who we are</div>
         <p class="big" id="big">Roshani Technologies is a Vadodara-based engineering technology company bringing together software solutions, technical consultancy, skilled manpower and practical CAD, BIM and product design training.</p>
-        <p class="rv" style="color:var(--mu);margin-top:20px;max-width:60ch">Technology Park Roshani, near Karelibaug Water Tank, Vadodara, Gujarat, India. Visit <a href="https://roshani.net/" target="_blank" rel="noopener" style="color:var(--or);text-decoration:underline">roshani.net</a> for official company announcements.</p>
+        <p class="rv" style="color:var(--mu);margin-top:20px;max-width:60ch">Technology Park Roshani, near Karelibaug Water Tank, Vadodara, Gujarat, India.</p>
       </div>
     </section>
 
@@ -142,8 +135,8 @@
           </a>
           <a class="x-card" href="/services" data-route="/services">
             <small>02 · Training</small>
-            <h3>10 Focused Courses</h3>
-            <p>AutoCAD, Revit, Tekla, SketchUp, Rhino, Grasshopper, CATIA, Inventor, iLogic and Fusion 360.</p>
+            <h3>PDM, AEC &amp; Special Courses</h3>
+            <p>Professional training across product design, AEC/BIM and special programmes including Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman.</p>
             <span style="color:var(--or);font-weight:600;margin-top:auto">Browse courses →</span>
           </a>
           <a class="x-card" href="/blogs" data-route="/blogs">
@@ -164,15 +157,15 @@
       <h2>Engineering services and training programmes.</h2>
 
       <div class="svc-part">
-        <div class="eyebrow" style="margin-top:36px">A. Engineering and Technology Services</div>
+        <div class="eyebrow" style="margin-top:36px">Engineering and Technology Services</div>
         <div class="sv" id="sv"></div>
       </div>
 
       <div class="svc-part" id="courses">
-        <div class="eyebrow" style="margin-top:56px">B. Professional Training Programmes</div>
-        <h3 style="font-size:clamp(1.6rem,3.6vw,2.6rem);margin-bottom:10px">Ten focused courses across two disciplines.</h3>
+        <div class="eyebrow" style="margin-top:56px">Explore Our Professional Training Courses</div>
+        <h3 style="font-size:clamp(1.6rem,3.6vw,2.6rem);margin-bottom:10px">Discover our training programmes, Select a course to explore.</h3>
         <p style="color:var(--mu);max-width:58ch;margin:0 0 18px">Select a category or search by software and topic. Click any course card to view its curriculum outline.</p>
-        <div class="chips" id="chips"></div>
+        <div class="course-category-grid" id="chips"></div>
         <div class="tools">
           <input id="q" type="search" placeholder="Search courses or topics…" aria-label="Search courses">
           <select id="so" aria-label="Sort courses">
@@ -214,35 +207,96 @@
     </div>
   </section>
 
-  <section id="page-contact" class="page-view" style="display:none;padding-top:118px">
-    <div class="w two">
-      <div>
-        <div class="eyebrow">Let’s Talk</div>
-        <h2>Let’s build your skills.</h2>
-        <p style="color:var(--mu)">Technology Park Roshani, near Karelibaug Water Tank, Vadodara, Gujarat, India.<br>Official contact details: <a href="https://roshani.net/" target="_blank" rel="noopener" style="color:var(--or);text-decoration:underline">roshani.net</a>.</p>
+  <section id="page-contact" class="page-view iq-page" style="display:none">
+  <div class="iq-page-inner">
+
+    <a class="iq-back" href="/" data-route="/" aria-label="Back to Home">
+      <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 14L6 9l5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to Home
+    </a>
+
+    <div class="iq-layout">
+
+      <!-- Left panel -->
+      <div class="iq-panel-left">
+        <div class="iq-eyebrow">Send Inquiry</div>
+        <h2 class="iq-heading">Let's talk<br>about your<br>goals.</h2>
+        <p class="iq-desc">Fill in the form and our team will get back to you within one business day.</p>
+        <div class="iq-badges">
+          <span class="iq-badge">📍 Vadodara, Gujarat</span>
+          <span class="iq-badge">📞 +91 94087 88205</span>
+          <span class="iq-badge">🌐 roshani.net</span>
+        </div>
       </div>
-      <form id="fe" novalidate data-k="course">
-        <div><input name="name" placeholder="Your name"><div class="er"></div></div>
-        <div class="fr">
-          <div><input name="email" type="email" placeholder="Email"><div class="er"></div></div>
-          <div><input name="phone" placeholder="Phone"><div class="er"></div></div>
+
+      <!-- Right panel -->
+      <div class="iq-panel-right">
+        <div class="iq-form-header">
+          <span class="iq-form-title">Course Enquiry</span>
         </div>
-        <div class="fr">
-          <div><select name="course" id="cs"></select><div class="er"></div></div>
-          <div>
-            <select name="mode">
-              <option>Classroom</option>
-              <option>Online</option>
-              <option>Not sure yet</option>
-            </select>
+        <form id="qa" class="iq-form2" novalidate data-type="course">
+
+          <div class="iq-row">
+            <div class="iq-field">
+              <label for="iq-name"><span class="iq-label-icon">👤</span> Full Name</label>
+              <input id="iq-name" name="name" type="text" placeholder="John Smith" autocomplete="name">
+              <span class="er" aria-live="polite"></span>
+            </div>
+            <div class="iq-field">
+              <label for="iq-email"><span class="iq-label-icon">✉️</span> Email Address</label>
+              <input id="iq-email" name="email" type="email" placeholder="john@example.com" autocomplete="email">
+              <span class="er" aria-live="polite"></span>
+            </div>
           </div>
-        </div>
-        <textarea name="msg" rows="3" placeholder="Message"></textarea>
-        <button class="btn p" type="submit">Send enquiry</button>
-        <div class="st"></div>
-      </form>
+
+          <div class="iq-row">
+            <div class="iq-field">
+              <label for="iq-phone"><span class="iq-label-icon">📱</span> Phone Number</label>
+              <div class="iq-phone-wrap">
+                <span class="iq-phone-prefix">+91</span>
+                <input id="iq-phone" name="phone" type="tel" placeholder="94087 88205" autocomplete="tel">
+              </div>
+              <span class="er" aria-live="polite"></span>
+            </div>
+            <div class="iq-field">
+              <label for="iq-mode"><span class="iq-label-icon">🎓</span> Learning Mode</label>
+              <div class="iq-select-wrap">
+                <select id="iq-mode" name="mode">
+                  <option value="">Not sure yet</option>
+                  <option value="Classroom">Classroom</option>
+                  <option value="Online">Online</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="iq-field iq-course-row">
+            <label for="iq-course"><span class="iq-label-icon">📚</span> Course</label>
+            <div class="iq-select-wrap">
+              <select id="iq-course" name="course">
+                <option value="">Choose a course…</option>
+              </select>
+            </div>
+            <span class="er" aria-live="polite"></span>
+          </div>
+
+          <div class="iq-field">
+            <label for="iq-msg"><span class="iq-label-icon">💬</span> Message <span class="iq-opt">(optional)</span></label>
+            <textarea id="iq-msg" name="msg" rows="2" placeholder="Anything else you'd like us to know…"></textarea>
+          </div>
+
+          <div class="iq-status" aria-live="polite"></div>
+
+          <button class="btn p iq-submit" type="submit">
+            Send Enquiry
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </form>
+      </div>
+
     </div>
-  </section>
+  </div>
+</section>
 
   <section id="pt" aria-label="User Dashboard">
     <div class="w" id="ptc" style="padding-top:118px;padding-bottom:80px"></div>
@@ -255,24 +309,20 @@
   <section id="blog-det" aria-label="Article Reader">
     <div class="w" id="bdc"></div>
   </section>
-
-  <section id="ask" style="padding:48px 0;background:var(--gr);color:#F8F1E7">
-    <div class="w two" style="align-items:center">
-      <h2 style="font-size:clamp(2rem,5vw,3.5rem)">Still have questions?</h2>
-      <form id="qa" class="qf" novalidate>
-        <div><input name="email" type="email" placeholder="Your email" aria-label="Your email"><div class="er"></div></div>
-        <button class="btn p" type="submit">Send</button>
-        <div class="st"></div>
-      </form>
-    </div>
-  </section>
-
   <div class="sw"></div>
 
   <footer>
     <div class="w fg">
       <div>
-        <div class="logo">ROSHANI<b>.</b>TECH</div>
+        <div class="ft-brand">
+  <a href="#top" class="ft-logo-wrap">
+    <img src="/assets/images/roshani-logo.jpeg" alt="Roshani Technologies Logo" class="ft-logo">
+  </a>
+  <p class="ft-address">
+    Roshani Technologies Pvt. Ltd.<br>
+    Vadodara, Gujarat, India
+  </p>
+</div>
         <p>Roshani Technologies Pvt. Ltd.<br>Vadodara, Gujarat, India</p>
       </div>
       <div>
@@ -307,5 +357,21 @@
   </div>
 
   <button id="top" aria-label="Back to top">↑</button>
+
+<!-- WhatsApp Chat with Us Button -->
+<a
+  href="https://wa.me/919408788205?text=Hello%2C%20I%20would%20like%20to%20know%20more%20about%20Roshani%20Technologies."
+  class="whatsapp-chat-button"
+  target="_blank"
+  rel="noopener noreferrer"
+  aria-label="Chat with us on WhatsApp"
+>
+  <svg class="whatsapp-chat-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path fill="#25D366" d="M16 2.7A13.2 13.2 0 0 0 4.65 22.65L3 29l6.5-1.7A13.2 13.2 0 1 0 16 2.7Z" />
+    <path fill="#fff" d="M22.1 18.8c-.34-.17-2-.98-2.31-1.09-.31-.12-.54-.17-.76.17-.23.34-.88 1.09-1.08 1.31-.2.23-.4.26-.74.09-.34-.17-1.44-.53-2.74-1.69-1.01-.9-1.7-2.02-1.9-2.36-.2-.34-.02-.53.15-.7.15-.14.34-.37.51-.57.17-.2.23-.34.34-.57.12-.23.06-.43-.03-.6-.08-.17-.76-1.83-1.04-2.5-.28-.65-.56-.56-.76-.57h-.65c-.23 0-.6.09-.91.43-.31.34-1.19 1.16-1.19 2.82s1.22 3.27 1.39 3.5c.17.23 2.4 3.67 5.81 5.14.81.35 1.44.56 1.93.72.81.26 1.55.22 2.13.13.65-.1 2-.82 2.28-1.61.28-.79.28-1.47.2-1.61-.08-.14-.31-.23-.65-.4Z" />
+  </svg>
+  <span>Chat with Us</span>
+</a>
+
 </body>
 </html>

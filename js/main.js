@@ -16,7 +16,7 @@
     generateArtSvg,
   } = RT;
 
-  const { ARCH, MECH } = CATEGORIES;
+  const { PDM, AEC, SPECIAL } = CATEGORIES;
   let activeCategory = "All";
   let activeProjectCategory = "All";
 
@@ -161,7 +161,12 @@
       list
         .map((c) => {
           const badge = (c[1].match(/[A-Z]/g) || ["R", "T"]).slice(0, 2).join("");
-          const thumbSrc = c[2] === ARCH ? "/assets/images/arch-bim.jpg" : "/assets/images/mech-design.jpg";
+          const thumbSrc =
+            c[2] === PDM
+              ? "/assets/images/mech-design.jpg"
+              : c[2] === SPECIAL
+                ? "/assets/images/studio-training.jpg"
+                : "/assets/images/arch-bim.jpg";
           return `<article class="cc rv in">
             <div class="th"><img src="${thumbSrc}" alt="${c[1]}" loading="lazy"><b>${badge}</b></div>
             <div class="cb">
@@ -189,21 +194,34 @@
 
     const chips = $("#chips");
     if (chips) {
-      chips.innerHTML = ["All", ARCH, MECH]
-        .map((x) => `<button class="chip${x === "All" ? " a" : ""}" data-c="${x}">${x}</button>`)
+      const categoryCards = [
+        [PDM, "PDM", "Mechanical CAD, assemblies, product design and automation."],
+        [AEC, "AEC", "Architecture, civil engineering, BIM and 3D modelling."],
+        [SPECIAL, "Special Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
+      ];
+
+      activeCategory = PDM;
+      chips.innerHTML = categoryCards
+        .map(([category, title, description], index) => `
+          <button class="course-category-card${index === 0 ? " a" : ""}" data-c="${category}" type="button">
+            <small>${String(index + 1).padStart(2, "0")}</small>
+            <h3>${title}</h3>
+            <p>${description}</p>
+          </button>
+        `)
         .join("");
 
       chips.onclick = (e) => {
-        const btn = e.target.closest(".chip");
+        const btn = e.target.closest(".course-category-card");
         if (!btn) return;
         activeCategory = btn.dataset.c;
-        $$("#chips .chip").forEach((x) => x.classList.toggle("a", x === btn));
+        $$("#chips .course-category-card").forEach((x) => x.classList.toggle("a", x === btn));
         renderCourses();
       };
     }
 
-    $("#q").oninput = renderCourses;
-    $("#so").onchange = renderCourses;
+    if ($("#q")) $("#q").oninput = renderCourses;
+    if ($("#so")) $("#so").onchange = renderCourses;
     renderCourses();
 
     document.addEventListener("click", (e) => {
@@ -256,19 +274,26 @@
       });
     }
 
-    const archCount = COURSES.filter((c) => c[2] === ARCH).length;
-    const mechCount = COURSES.filter((c) => c[2] === MECH).length;
+    const pdmCount = COURSES.filter((c) => c[2] === PDM).length;
+    const aecCount = COURSES.filter((c) => c[2] === AEC).length;
+    const specialCount = COURSES.filter((c) => c[2] === SPECIAL).length;
     const expertiseTabs = [
       [
-        "Architecture & BIM",
-        "AutoCAD, Revit, Tekla Structures, SketchUp Pro, Rhinoceros and Grasshopper take you from drafting to BIM and parametric design.",
-        archCount,
+        "PDM",
+        "CATIA, Inventor Professional, iLogic programming and Fusion 360 cover parts, assemblies and product design.",
+        pdmCount,
         "courses",
       ],
       [
-        "Mechanical design",
-        "CATIA, Inventor Professional, iLogic programming and Fusion 360 cover parts, assemblies and product design.",
-        mechCount,
+        "AEC",
+        "AutoCAD, Revit, Tekla Structures, SketchUp Pro, Rhinoceros and Grasshopper take you from drafting to BIM and parametric design.",
+        aecCount,
+        "courses",
+      ],
+      [
+        "Special Courses",
+        "Explore focused professional training programmes, including Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman.",
+        specialCount,
         "courses",
       ],
       [
@@ -363,6 +388,103 @@
       };
       renderProjects();
     }
+  }
+
+  // ── Inquiry Section ──────────────────────────────────────────────────────────
+
+  function validateInquiryForm(form) {
+    let valid = true;
+
+    function setErr(name, msg) {
+      const field = form.elements[name];
+      if (!field) return;
+      const err = field.closest('.fr')?.querySelector('.er');
+      if (err) err.textContent = msg;
+      if (msg) valid = false;
+    }
+
+    // Clear all errors first
+    form.querySelectorAll('.er').forEach(el => el.textContent = '');
+
+    const type = form.dataset.type || 'course';
+    const name  = (form.elements.name?.value  || '').trim();
+    const email = (form.elements.email?.value || '').trim();
+    const phone = (form.elements.phone?.value || '').trim();
+
+    if (!name)                              setErr('name',  'Enter your name');
+    if (!/^\S+@\S+\.\S+$/.test(email))     setErr('email', 'Valid email required');
+    if (!/^[+\d][\d\s\-]{7,15}$/.test(phone)) setErr('phone', 'Valid phone required');
+
+    if (type === 'course') {
+      const course = (form.elements.course?.value || '').trim();
+      if (!course) setErr('course', 'Select a course');
+    } else {
+      const interest = (form.elements.interest?.value || '').trim();
+      if (!interest) setErr('interest', 'Describe your interest');
+    }
+
+    return valid;
+  }
+
+  async function submitInquiryForm(form) {
+    const btn    = form.querySelector('[type="submit"]');
+    const status = form.querySelector('.iq-status');
+
+    btn.disabled    = true;
+    btn.textContent = 'Sending…';
+    if (status) status.innerHTML = '';
+
+    const type = form.dataset.type || 'course';
+    const data = {
+      name:  (form.elements.name?.value  || '').trim(),
+      email: (form.elements.email?.value || '').trim(),
+      phone: (form.elements.phone?.value || '').trim(),
+      msg:   (form.elements.msg?.value   || '').trim(),
+    };
+
+    if (type === 'course') {
+      data.course = (form.elements.course?.value || '').trim();
+      data.mode   = (form.elements.mode?.value   || '').trim();
+    } else {
+      data.interest = (form.elements.interest?.value || '').trim();
+    }
+
+    try {
+      const res = await postEnquiry(type, data);
+      form.reset();
+      if (status) status.innerHTML = `<div class="ok">${res.message || 'Thank you. We\u2019ll be in touch soon.'}</div>`;
+    } catch (err) {
+      if (status) status.innerHTML = `<div class="er">${err.message || 'Something went wrong. Please try again.'}</div>`;
+    } finally {
+      btn.disabled    = false;
+      btn.textContent = 'Send Enquiry';
+    }
+  }
+
+  function initInquirySection() {
+    const form = $("#qa");
+    if (!form) return;
+    // Always course type - no tabs
+    form.dataset.type = "course";
+    const courseSelect = form.elements.course;
+
+    // Populate course dropdown
+    if (courseSelect && COURSES) {
+      courseSelect.innerHTML = '<option value="">Choose a course\u2026</option>';
+      COURSES.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c[0];
+        opt.textContent = c[1];
+        courseSelect.appendChild(opt);
+      });
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (validateInquiryForm(form)) {
+        await submitInquiryForm(form);
+      }
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -475,7 +597,7 @@
     };
 
     setupMiniForm($("#ft"), "talk", true);
-    setupMiniForm($("#qa"), "question", false);
+    initInquirySection();
 
     const modal = $("#md");
     const closeModal = () => modal && modal.classList.remove("open");
@@ -503,6 +625,7 @@
      Multi-Page History Routing (/ , /services , /blogs , /blogs/:slug , /faq , /contact , /login , /signup , /dashboard)
      -------------------------------------------------------------------------- */
   function hideAllPages() {
+    var hd = $("#hd"); if (hd) hd.style.display = "";
     $("#main").style.display = "none";
     $("#page-services").style.display = "none";
     $("#page-blogs").style.display = "none";
@@ -588,9 +711,10 @@
     }
 
     if (path === "/contact") {
+      var hd = $("#hd"); if (hd) hd.style.display = "none";
       $("#page-contact").style.display = "block";
       window.scrollTo({ top: 0, behavior: "instant" });
-      document.title = "Let’s Talk – Roshani Technologies";
+      document.title = "Send Inquiry – Roshani Technologies";
       return;
     }
 
@@ -681,5 +805,67 @@
   initForms();
   if (RT.initBlogs) RT.initBlogs();
   RT.initEffects();
+
+  // ── Cursor-gradient heading ─────────────────────────────────────────────
+  (function initGradientHeading() {
+    const el = document.querySelector(".mh-gradient");
+    if (!el) return;
+
+    // Build the gradient overlay layer
+    const layer = document.createElement("span");
+    layer.className = "mh-gradient__layer";
+    layer.setAttribute("aria-hidden", "true");
+    layer.textContent = el.textContent;
+    el.style.position = "relative";
+    el.appendChild(layer);
+
+    let cx = -200, cy = -200;
+    let targetX = -200, targetY = -200;
+    let raf = 0;
+    let inside = false;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function updateMask() {
+      el.style.setProperty("--mh-cx", cx.toFixed(1) + "px");
+      el.style.setProperty("--mh-cy", cy.toFixed(1) + "px");
+      layer.style.maskImage = `radial-gradient(circle 160px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 40%, rgba(0,0,0,0.1) 70%, transparent 100%)`;
+      layer.style.webkitMaskImage = layer.style.maskImage;
+    }
+
+    function animate() {
+      raf = 0;
+      if (reduced) { updateMask(); return; }
+      const ease = inside ? 0.18 : 0.08;
+      cx += (targetX - cx) * ease;
+      cy += (targetY - cy) * ease;
+      updateMask();
+      if (Math.abs(targetX - cx) > 0.3 || Math.abs(targetY - cy) > 0.3) {
+        raf = requestAnimationFrame(animate);
+      }
+    }
+
+    function wake() { if (!raf) raf = requestAnimationFrame(animate); }
+
+    el.addEventListener("pointermove", function(e) {
+      const r = el.getBoundingClientRect();
+      targetX = e.clientX - r.left;
+      targetY = e.clientY - r.top;
+      wake();
+    });
+
+    el.addEventListener("pointerenter", function() {
+      inside = true;
+      el.classList.add("is-active");
+    });
+
+    el.addEventListener("pointerleave", function() {
+      inside = false;
+      // Fade out: move target off-screen
+      targetX = -200;
+      targetY = -200;
+      el.classList.remove("is-active");
+      wake();
+    });
+  })();
   initNavigation();
 })(window.RT);

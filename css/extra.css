@@ -590,6 +590,62 @@ body.gate-on {
   font-weight: 600;
 }
 
+.course-category-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 30px 0 20px;
+}
+
+.course-category-card {
+  min-height: 170px;
+  padding: 24px;
+  border: 1px solid var(--ln);
+  border-radius: 20px;
+  background: var(--card);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.35s, border-color 0.35s, box-shadow 0.35s, background 0.35s;
+}
+
+.course-category-card small {
+  color: var(--or);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+}
+
+.course-category-card h3 {
+  margin: 16px 0 8px;
+  font-size: 1.35rem;
+}
+
+.course-category-card p {
+  margin: 0;
+  color: var(--mu);
+  line-height: 1.55;
+}
+
+.course-category-card:hover,
+.course-category-card.a {
+  transform: translateY(-6px);
+  border-color: var(--or);
+  box-shadow: 0 22px 40px -28px var(--or);
+}
+
+.course-category-card.a {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--or) 16%, var(--card)), var(--card));
+}
+
+@media (max-width: 760px) {
+  .course-category-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .x-av {
   width: 60px;
   height: 60px;
@@ -756,4 +812,721 @@ body.gate-on {
 
 .mdl .btn {
   margin-right: 8px;
+}
+
+/* ==========================================================================
+   Inquiry Section (#ask) – Layout & Shell
+   ========================================================================== */
+
+#ask {
+  padding: clamp(56px, 8vw, 96px) 0;
+  background: var(--gr, linear-gradient(135deg, #18382b 0%, #2a1a14 60%, #c0583a 100%));
+  color: #F8F1E7;
+}
+
+.iq-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: clamp(32px, 5vw, 72px);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .iq-wrap {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Inquiry Section – Left Info Column
+   ========================================================================== */
+
+.iq-info {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 8px;
+}
+
+.iq-info h2 {
+  font-size: clamp(1.9rem, 3.8vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin: 0;
+  color: #F8F1E7;
+}
+
+.iq-sub {
+  color: rgba(248, 241, 231, 0.75);
+  line-height: 1.65;
+  margin: 0;
+  max-width: 42ch;
+}
+
+.iq-contact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.iq-contact-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(248, 241, 231, 0.85);
+  font-size: 0.95rem;
+}
+
+.iq-icon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.iq-clink {
+  color: rgba(248, 241, 231, 0.85);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.iq-clink:hover {
+  color: #F08A70;
+}
+
+.iq-alt-cta {
+  align-self: flex-start;
+  margin-top: 8px;
+  background: rgba(248, 241, 231, 0.12);
+  color: #F8F1E7;
+  border: 1px solid rgba(248, 241, 231, 0.3);
+}
+
+.iq-alt-cta:hover {
+  background: rgba(248, 241, 231, 0.22);
+  border-color: rgba(248, 241, 231, 0.5);
+}
+
+/* ==========================================================================
+   Inquiry Section – Enquiry Type Tabs
+   ========================================================================== */
+
+.iq-form-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.iq-tabs {
+  display: flex;
+  gap: 4px;
+  background: rgba(248, 241, 231, 0.1);
+  border-radius: 14px 14px 0 0;
+  padding: 6px 6px 0;
+  flex-wrap: wrap;
+}
+
+.iq-tab {
+  flex: 1;
+  min-width: 100px;
+  border: 0;
+  background: transparent;
+  color: rgba(248, 241, 231, 0.65);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 10px 10px 0 0;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  white-space: nowrap;
+}
+
+.iq-tab:hover {
+  color: #F8F1E7;
+  background: rgba(248, 241, 231, 0.1);
+}
+
+.iq-tab.on {
+  background: rgba(248, 241, 231, 0.18);
+  color: #F8F1E7;
+}
+
+/* ==========================================================================
+   Inquiry Section – Form Fields & Status
+   ========================================================================== */
+
+.iq-form {
+  background: rgba(248, 241, 231, 0.07);
+  border: 1px solid rgba(248, 241, 231, 0.15);
+  border-top: none;
+  border-radius: 0 0 16px 16px;
+  padding: clamp(20px, 3vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.iq-form .fr {
+  display: grid;
+  gap: 5px;
+}
+
+.iq-form label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(248, 241, 231, 0.8);
+}
+
+.iq-form input,
+.iq-form select,
+.iq-form textarea {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid rgba(248, 241, 231, 0.2);
+  border-radius: 10px;
+  background: rgba(248, 241, 231, 0.08);
+  color: #F8F1E7;
+  font: inherit;
+  font-size: 0.95rem;
+  min-height: 44px;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.iq-form input::placeholder,
+.iq-form textarea::placeholder {
+  color: rgba(248, 241, 231, 0.35);
+}
+
+.iq-form input:focus,
+.iq-form select:focus,
+.iq-form textarea:focus {
+  outline: none;
+  border-color: #F08A70;
+  background: rgba(248, 241, 231, 0.12);
+}
+
+.iq-form select option {
+  background: #1F2937;
+  color: #F8F1E7;
+}
+
+.iq-form .er {
+  color: #F08A70;
+  font-size: 0.8rem;
+  min-height: 1.1em;
+}
+
+.iq-opt {
+  color: rgba(248, 241, 231, 0.45);
+  font-weight: 400;
+}
+
+.iq-status {
+  min-height: 1.5em;
+}
+
+.iq-status .ok {
+  background: rgba(22, 101, 52, 0.25);
+  border: 1px solid rgba(22, 101, 52, 0.4);
+  color: #86efac;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.iq-status .er {
+  background: rgba(180, 35, 24, 0.2);
+  border: 1px solid rgba(180, 35, 24, 0.35);
+  color: #fca5a5;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.iq-form > .btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+/* ==========================================================================
+   Inquiry Section � Light-background overrides (inside #page-contact)
+   ========================================================================== */
+
+#page-contact .iq-info h2 {
+  background: none;
+  -webkit-background-clip: unset;
+  background-clip: unset;
+  color: #1E3224;
+  -webkit-text-fill-color: #1E3224;
+}
+
+#page-contact .iq-info .eyebrow {
+  color: #C96B50;
+  -webkit-text-fill-color: #C96B50;
+}
+
+#page-contact .iq-sub {
+  color: #4B5D4E;
+}
+
+#page-contact .iq-contact-list li {
+  color: #2E4A36;
+}
+
+#page-contact .iq-clink {
+  color: #2E4A36;
+}
+
+#page-contact .iq-clink:hover {
+  color: #C96B50;
+}
+
+#page-contact .iq-alt-cta {
+  background: rgba(30, 50, 36, 0.1);
+  color: #1E3224;
+  border-color: rgba(30, 50, 36, 0.3);
+}
+
+#page-contact .iq-alt-cta:hover {
+  background: rgba(30, 50, 36, 0.18);
+}
+
+#page-contact .iq-tabs {
+  background: rgba(30, 50, 36, 0.1);
+}
+
+#page-contact .iq-tab {
+  color: rgba(30, 50, 36, 0.55);
+}
+
+#page-contact .iq-tab:hover {
+  color: #1E3224;
+  background: rgba(30, 50, 36, 0.1);
+}
+
+#page-contact .iq-tab.on {
+  background: #1E3224;
+  color: #F8F1E7;
+}
+
+#page-contact .iq-form {
+  background: rgba(255, 253, 247, 0.6);
+  border-color: rgba(30, 50, 36, 0.18);
+}
+
+#page-contact .iq-form label {
+  color: #2E4A36;
+}
+
+#page-contact .iq-form input,
+#page-contact .iq-form select,
+#page-contact .iq-form textarea {
+  background: rgba(255, 253, 247, 0.85);
+  border-color: rgba(30, 50, 36, 0.22);
+  color: #1E3224;
+}
+
+#page-contact .iq-form input::placeholder,
+#page-contact .iq-form textarea::placeholder {
+  color: rgba(30, 50, 36, 0.4);
+}
+
+#page-contact .iq-form input:focus,
+#page-contact .iq-form select:focus,
+#page-contact .iq-form textarea:focus {
+  border-color: #C96B50;
+  background: #FFFDF7;
+}
+
+#page-contact .iq-form select option {
+  background: #FFFDF7;
+  color: #1E3224;
+}
+
+#page-contact .iq-form .er {
+  color: #B42318;
+}
+
+#page-contact .iq-opt {
+  color: rgba(30, 50, 36, 0.45);
+}
+
+/* ==========================================================================
+   Cursor-Following Gradient Text (Draw. Model. Build.)
+   ========================================================================== */
+
+.mh-gradient {
+  position: relative;
+  display: inline-block;
+  font-size: clamp(2.2rem, 10.5vw, 7rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+  color: #292722;
+  cursor: default;
+  user-select: none;
+  isolation: isolate;
+}
+
+.mh-gradient__layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    #5227FF 0%,
+    #FF9FFC 50%,
+    #B497CF 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: mh-gradient-flow 8s ease-in-out infinite;
+  opacity: 0;
+  pointer-events: none;
+  mask-image: radial-gradient(
+    circle 160px at var(--mh-cx, -200px) var(--mh-cy, -200px),
+    rgba(0,0,0,0.95) 0%,
+    rgba(0,0,0,0.6) 40%,
+    rgba(0,0,0,0.1) 70%,
+    transparent 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    circle 160px at var(--mh-cx, -200px) var(--mh-cy, -200px),
+    rgba(0,0,0,0.95) 0%,
+    rgba(0,0,0,0.6) 40%,
+    rgba(0,0,0,0.1) 70%,
+    transparent 100%
+  );
+  transition: opacity 0.4s ease-out;
+}
+
+.mh-gradient:hover .mh-gradient__layer,
+.mh-gradient.is-active .mh-gradient__layer {
+  opacity: 1;
+}
+
+@keyframes mh-gradient-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mh-gradient__layer {
+    animation: none;
+    background-position: 50% 50%;
+  }
+}
+
+h2.mh-gradient {
+  background: none;
+  -webkit-background-clip: unset;
+  background-clip: unset;
+  color: #292722;
+  -webkit-text-fill-color: #292722;
+  font-size: clamp(2.2rem, 10.5vw, 7rem);
+  width: 100%;
+}
+
+/* ==========================================================================
+   Send Inquiry Page - Single viewport, no scroll
+   ========================================================================== */
+
+/* Page shell - full viewport, no overflow */
+.iq-page {
+  display: block;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.iq-page-inner {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 24px clamp(20px, 4vw, 56px) 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+/* Back button */
+.iq-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mu);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 12px 6px 8px;
+  border-radius: 99px;
+  background: var(--card);
+  border: 1px solid var(--ln);
+  transition: color 0.2s, border-color 0.2s;
+  align-self: flex-start;
+  margin-bottom: 20px;
+  flex-shrink: 0;
+}
+
+.iq-back:hover { color: var(--or); border-color: var(--or); }
+
+/* Two-column layout fills remaining height */
+.iq-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: clamp(28px, 4vw, 64px);
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+}
+
+/* Left panel */
+.iq-panel-left {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.iq-eyebrow {
+  color: var(--or);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.iq-heading {
+  font-size: clamp(2rem, 3.6vw, 3.2rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--tx);
+  background: none;
+  -webkit-background-clip: unset;
+  background-clip: unset;
+  -webkit-text-fill-color: var(--tx);
+  margin: 0;
+}
+
+.iq-desc {
+  color: var(--mu);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  max-width: 32ch;
+  margin: 4px 0 12px;
+}
+
+/* Contact badges - compact horizontal */
+.iq-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.iq-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--tx);
+  font-weight: 500;
+  padding: 7px 12px;
+  background: var(--card);
+  border: 1px solid var(--ln);
+  border-radius: 10px;
+}
+
+/* Right panel - card, fills height */
+.iq-panel-right {
+  background: var(--card);
+  border: 1px solid var(--ln);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 580px;
+}
+
+/* Form header bar */
+.iq-form-header {
+  padding: 14px 24px;
+  background: var(--dk);
+  display: flex;
+  align-items: center;
+}
+
+.iq-form-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #F8F1E7;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Form */
+.iq-form2 {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.iq-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.iq-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Highlighted labels */
+.iq-field label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--dk);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.iq-label-icon {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.iq-form2 input,
+.iq-form2 select,
+.iq-form2 textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1.5px solid var(--ln);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--tx);
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 40px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
+
+.iq-form2 input:focus,
+.iq-form2 select:focus,
+.iq-form2 textarea:focus {
+  outline: none;
+  border-color: var(--or);
+  box-shadow: 0 0 0 3px rgba(201,107,80,0.12);
+}
+
+.iq-form2 input::placeholder,
+.iq-form2 textarea::placeholder { color: rgba(41,39,34,0.3); }
+
+/* Phone prefix */
+.iq-phone-wrap {
+  display: flex;
+  border: 1.5px solid var(--ln);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--bg);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.iq-phone-wrap:focus-within {
+  border-color: var(--or);
+  box-shadow: 0 0 0 3px rgba(201,107,80,0.12);
+}
+
+.iq-phone-prefix {
+  padding: 9px 10px;
+  background: var(--bg2);
+  border-right: 1.5px solid var(--ln);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--mu);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.iq-phone-wrap input {
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0;
+  background: transparent;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Select arrow */
+.iq-select-wrap { position: relative; }
+.iq-select-wrap::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0; height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--mu);
+  pointer-events: none;
+}
+.iq-select-wrap select { appearance: none; -webkit-appearance: none; padding-right: 32px; }
+
+.iq-form2 .er { font-size: 0.75rem; color: #B42318; min-height: 1em; }
+.iq-opt { color: var(--mu); font-weight: 400; }
+
+.iq-status .ok {
+  background: rgba(22,101,52,0.1);
+  border: 1px solid rgba(22,101,52,0.3);
+  color: #166534;
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 0.86rem;
+}
+.iq-status .er {
+  background: rgba(180,35,24,0.08);
+  border: 1px solid rgba(180,35,24,0.25);
+  color: #B42318;
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 0.86rem;
+}
+
+.iq-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 11px 24px;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+/* Mobile: stack columns */
+@media (max-width: 860px) {
+  .iq-page { height: auto; overflow: visible; }
+  .iq-page-inner { height: auto; padding-bottom: 40px; }
+  .iq-layout { grid-template-columns: 1fr; align-items: start; }
+  .iq-panel-right { max-height: none; height: auto; }
+  .iq-panel-left { gap: 8px; }
+  .iq-badges { flex-direction: row; flex-wrap: wrap; }
+}
+
+@media (max-width: 540px) {
+  .iq-row { grid-template-columns: 1fr; }
 }
