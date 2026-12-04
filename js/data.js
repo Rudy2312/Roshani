@@ -11,9 +11,9 @@ window.RT = window.RT || {};
   RT.$$ = (selector) => [...document.querySelectorAll(selector)];
 
   RT.CATEGORIES = {
-    PDM: "PDM",
-    AEC: "AEC",
-    SPECIAL: "Special Courses",
+    PDM: "Product Desiging and Manufacturing",
+    AEC: "Architecture, Engineering, and Construction",
+    SPECIAL: "Professional Courses",
   };
 
   const { PDM, AEC, SPECIAL } = RT.CATEGORIES;
