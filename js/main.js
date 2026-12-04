@@ -831,9 +831,9 @@
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let isDragging = false;
-    let isHovered = false;
     let startX = 0;
     let startScroll = 0;
+    let scrollPos = ticker.scrollLeft || 0;
     let lastTime = performance.now();
     let rafId = 0;
     let visible = false;
@@ -841,15 +841,16 @@
     const wrapScroll = () => {
       const half = track.scrollWidth / 2;
       if (!half) return;
-      if (ticker.scrollLeft >= half) {
-        ticker.scrollLeft -= half;
-      } else if (ticker.scrollLeft < 0) {
-        ticker.scrollLeft += half;
+      if (scrollPos >= half) {
+        scrollPos -= half;
+      } else if (scrollPos < 0) {
+        scrollPos += half;
       }
+      ticker.scrollLeft = scrollPos;
     };
 
     function shouldAnimate() {
-      return visible && !document.hidden && !prefersReduced && !isDragging && !isHovered;
+      return visible && !document.hidden && !prefersReduced && !isDragging;
     }
 
     function stop() {
@@ -869,6 +870,7 @@
       isDragging = true;
       startX = e.clientX;
       startScroll = ticker.scrollLeft;
+      scrollPos = startScroll;
       ticker.classList.add("is-dragging");
       stop();
       if (ticker.setPointerCapture) {
@@ -879,13 +881,14 @@
     ticker.addEventListener("pointermove", (e) => {
       if (!isDragging) return;
       const dx = e.clientX - startX;
-      ticker.scrollLeft = startScroll - dx;
+      scrollPos = startScroll - dx;
       wrapScroll();
     });
 
     const endDrag = (e) => {
       if (!isDragging) return;
       isDragging = false;
+      scrollPos = ticker.scrollLeft;
       ticker.classList.remove("is-dragging");
       if (e && ticker.releasePointerCapture) {
         try { ticker.releasePointerCapture(e.pointerId); } catch {}
@@ -895,14 +898,6 @@
 
     ticker.addEventListener("pointerup", endDrag);
     ticker.addEventListener("pointercancel", endDrag);
-    ticker.addEventListener("mouseenter", () => {
-      isHovered = true;
-      stop();
-    });
-    ticker.addEventListener("mouseleave", () => {
-      isHovered = false;
-      start();
-    });
 
     function tick(now) {
       rafId = 0;
@@ -911,7 +906,7 @@
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      ticker.scrollLeft += dt * 46;
+      scrollPos += dt * 65;
       wrapScroll();
       if (shouldAnimate()) rafId = requestAnimationFrame(tick);
     }
