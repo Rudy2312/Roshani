@@ -260,13 +260,13 @@
     const mechCount = COURSES.filter((c) => c[2] === MECH).length;
     const expertiseTabs = [
       [
-        "Architecture, Engineering, and Construction",
+        "Architecture & BIM",
         "AutoCAD, Revit, Tekla Structures, SketchUp Pro, Rhinoceros and Grasshopper take you from drafting to BIM and parametric design.",
         archCount,
         "courses",
       ],
       [
-        "Product Designing and Manufacturing",
+        "Mechanical design",
         "CATIA, Inventor Professional, iLogic programming and Fusion 360 cover parts, assemblies and product design.",
         mechCount,
         "courses",

@@ -11,8 +11,8 @@ window.RT = window.RT || {};
   RT.$$ = (selector) => [...document.querySelectorAll(selector)];
 
   RT.CATEGORIES = {
-    ARCH: "Architecture, Engineering, and Construction",
-    MECH: "Product Designing and Manufacturing",
+    ARCH: "Architecture, Civil and BIM",
+    MECH: "Mechanical and Product Design",
   };
 
   const { ARCH, MECH } = RT.CATEGORIES;
