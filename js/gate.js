@@ -22,17 +22,29 @@
   const ICON_GOOGLE = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.1 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>`;
   const ICON_APPLE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="#292722" aria-hidden="true"><path d="M16.36 12.82c-.02-2.22 1.81-3.29 1.89-3.34-1.03-1.51-2.64-1.72-3.21-1.74-1.37-.14-2.67.81-3.36.81-.7 0-1.77-.79-2.91-.77-1.5.02-2.88.87-3.65 2.21-1.56 2.7-.4 6.7 1.12 8.89.74 1.07 1.63 2.27 2.79 2.23 1.12-.04 1.54-.72 2.9-.72 1.35 0 1.73.72 2.91.7 1.2-.02 1.96-1.09 2.7-2.16.85-1.24 1.2-2.44 1.22-2.5-.03-.01-2.37-.91-2.4-3.61zM14.16 6.32c.62-.75 1.04-1.8.92-2.84-.89.04-1.97.59-2.61 1.34-.57.66-1.07 1.72-.94 2.74.99.08 2.01-.49 2.63-1.24z"/></svg>`;
 
+  function getDashboardUrl(user) {
+    const role = String((user && user.role) || "student").toLowerCase();
+    if (role === "admin") return "/dashboard/admin/";
+    if (role === "faculty" || role === "trainer") return "/dashboard/faculty/";
+    return "/dashboard/student/";
+  }
+
+  function redirectToDashboard(user) {
+    window.location.href = getDashboardUrl(user);
+  }
+
   function updateNavAuthUI() {
     const actions = $("#navActions");
     const mobLinks = $("#lk");
     const user = RT.currentUser;
+    const dashHref = getDashboardUrl(user);
 
     // Order: Home | Services | Blogs | FAQ | Let's Talk | Log In (or Dashboard | Log Out)
     if (actions) {
       if (user) {
         actions.innerHTML = `
           <a class="btn p" href="/contact" data-route="/contact">Let’s Talk</a>
-          <a class="btn nav-auth" href="/dashboard" data-route="/dashboard" id="navDash">Dashboard</a>
+          <a class="btn nav-auth" href="${dashHref}" id="navDash">Dashboard</a>
           <button class="btn nav-auth" id="navLogout" type="button">Log Out</button>
         `;
       } else {
@@ -51,7 +63,7 @@
       if (user) {
         mob.innerHTML = `
           <a class="btn p" href="/contact" data-route="/contact">Let’s Talk</a>
-          <a class="btn nav-auth" href="/dashboard" data-route="/dashboard">Dashboard (${escapeHtml(user.name.split(" ")[0])})</a>
+          <a class="btn nav-auth" href="${dashHref}">Dashboard (${escapeHtml(user.name.split(" ")[0])})</a>
           <button class="btn nav-auth" type="button" id="mobLogout">Log Out</button>
         `;
       } else {
@@ -427,7 +439,7 @@
     if (skipVerify) {
       skipVerify.onclick = () => {
         closeGate(false);
-        if (RT.navigate) RT.navigate("/dashboard");
+        redirectToDashboard(RT.currentUser);
       };
     }
 
@@ -566,7 +578,7 @@
             RT.currentUser = out.user;
             updateNavAuthUI();
             closeGate(false);
-            if (RT.navigate) RT.navigate("/dashboard");
+            redirectToDashboard(out.user);
           }
         } else if (currentView === "otp") {
           const res = await fetch("/api/auth", {
@@ -583,7 +595,7 @@
           RT.currentUser = out.user;
           updateNavAuthUI();
           closeGate(false);
-          if (RT.navigate) RT.navigate("/dashboard");
+          redirectToDashboard(out.user);
         } else if (currentView === "signup") {
           const res = await fetch("/api/auth", {
             method: "POST",
@@ -651,7 +663,7 @@
           RT.currentUser = out.user;
           updateNavAuthUI();
           closeGate(false);
-          if (RT.navigate) RT.navigate("/dashboard");
+          redirectToDashboard(out.user);
         }
       } catch (err) {
         if (errEl) errEl.textContent = err.message;
@@ -675,6 +687,7 @@
   RT.closeAuthScreen = () => closeGate(false);
   RT.logoutUser = logoutUser;
   RT.updateNavAuthUI = updateNavAuthUI;
+  RT.getDashboardUrl = getDashboardUrl;
 
   async function initAuthState() {
     updateNavAuthUI();

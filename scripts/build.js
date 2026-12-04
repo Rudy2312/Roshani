@@ -67,6 +67,11 @@ const requiredFiles = [
   "assets/images/team-jagruti-d-shah.webp",
   "assets/images/team-nachiket-d-shah.webp",
   "assets/images/team-ujala-d-shah.webp",
+  "dashboard/index.html",
+  "dashboard/student/index.html",
+  "dashboard/faculty/index.html",
+  "dashboard/admin/index.html",
+  "dashboard/roshani-logo.jpg",
 ];
 
 for (const rel of requiredFiles) {
@@ -84,5 +89,6 @@ fs.copyFileSync(path.join(ROOT, "index.html"), path.join(DIST, "index.html"));
 copyRecursive(path.join(ROOT, "css"), path.join(DIST, "css"));
 copyRecursive(path.join(ROOT, "js"), path.join(DIST, "js"));
 copyRecursive(path.join(ROOT, "assets"), path.join(DIST, "assets"));
+copyRecursive(path.join(ROOT, "dashboard"), path.join(DIST, "dashboard"));
 
 console.log("Production build succeeded -> dist/");

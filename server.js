@@ -88,7 +88,9 @@ const server = http.createServer(async (req, res) => {
         const isAssetPath =
           urlPath.startsWith("/css/") ||
           urlPath.startsWith("/js/") ||
-          urlPath.startsWith("/assets/");
+          urlPath.startsWith("/assets/") ||
+          urlPath === "/dashboard" ||
+          urlPath.startsWith("/dashboard/");
         if (!isAssetPath) {
           fs.readFile(path.join(ROOT, "index.html"), (idxErr, idxData) => {
             if (idxErr) {

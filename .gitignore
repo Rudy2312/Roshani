@@ -5,3 +5,7 @@ node_modules/
 data/
 .env
 .env.local
+dashboard-src/node_modules/
+dashboard-src/.next/
+dashboard-src/out/
+*.tsbuildinfo

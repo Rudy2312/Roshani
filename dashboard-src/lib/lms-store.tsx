@@ -1,0 +1,228 @@
+"use client";
+
+import React, { createContext, useContext, useEffect, useState } from "react";
+import {
+  AdminProfileData,
+  AnnouncementItem,
+  AssignmentItem,
+  AuditEvent,
+  CertificateItem,
+  CmsSectionItem,
+  CourseItem,
+  DEFAULT_PORTAL_CONTROLS,
+  DirectoryUser,
+  EMPTY_ADMIN_PROFILE,
+  EMPTY_FACULTY_PROFILE,
+  EMPTY_STUDENT_PROFILE,
+  EnrolmentRequest,
+  FacultyProfileData,
+  LectureItem,
+  NotificationItem,
+  PaymentItem,
+  PortalControlsData,
+  RoleKey,
+  StudentProfileData,
+  StudyMaterialItem,
+  SubmissionItem,
+  SupportTicketItem,
+  QuizItem,
+} from "./lms-data";
+
+export interface LmsState {
+  users: DirectoryUser[];
+  courses: CourseItem[];
+  enrolments: EnrolmentRequest[];
+  lectures: LectureItem[];
+  materials: StudyMaterialItem[];
+  assignments: AssignmentItem[];
+  submissions: SubmissionItem[];
+  quizzes: QuizItem[];
+  certificates: CertificateItem[];
+  verifiedCertIds: string[];
+  payments: PaymentItem[];
+  announcements: AnnouncementItem[];
+  cmsSections: CmsSectionItem[];
+  auditEvents: AuditEvent[];
+  notifications: NotificationItem[];
+  supportTickets: SupportTicketItem[];
+  portalControls: PortalControlsData;
+  studentProfile: StudentProfileData;
+  facultyProfile: FacultyProfileData;
+  adminProfile: AdminProfileData;
+}
+
+const STORAGE_KEY = "roshani_lms_workspace_v2";
+
+const EMPTY_STATE: LmsState = {
+  users: [],
+  courses: [],
+  enrolments: [],
+  lectures: [],
+  materials: [],
+  assignments: [],
+  submissions: [],
+  quizzes: [],
+  certificates: [],
+  verifiedCertIds: [],
+  payments: [],
+  announcements: [],
+  cmsSections: [],
+  auditEvents: [],
+  notifications: [],
+  supportTickets: [],
+  portalControls: DEFAULT_PORTAL_CONTROLS,
+  studentProfile: EMPTY_STUDENT_PROFILE,
+  facultyProfile: EMPTY_FACULTY_PROFILE,
+  adminProfile: EMPTY_ADMIN_PROFILE,
+};
+
+interface LmsContextValue {
+  state: LmsState;
+  hydrated: boolean;
+  setState: React.Dispatch<React.SetStateAction<LmsState>>;
+  logAudit: (action: string, detail: string, actor?: string) => void;
+  pushNotification: (role: RoleKey | "all", title: string, meta: string) => void;
+  resetAllData: () => void;
+}
+
+const LmsContext = createContext<LmsContextValue | null>(null);
+
+export function LmsProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<LmsState>(EMPTY_STATE);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<LmsState>;
+        setState({
+          ...EMPTY_STATE,
+          ...parsed,
+          portalControls: { ...DEFAULT_PORTAL_CONTROLS, ...parsed.portalControls },
+          studentProfile: { ...EMPTY_STUDENT_PROFILE, ...parsed.studentProfile },
+          facultyProfile: { ...EMPTY_FACULTY_PROFILE, ...parsed.facultyProfile },
+          adminProfile: { ...EMPTY_ADMIN_PROFILE, ...parsed.adminProfile },
+        });
+      }
+    } catch {
+      // Ignore malformed storage payload
+    } finally {
+      setHydrated(true);
+    }
+
+    // Sync authenticated main-website user session if present
+    fetch("/api/auth")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !data.authenticated || !data.user) return;
+        const authUser = data.user as {
+          name?: string;
+          email?: string;
+          phone?: string;
+          role?: string;
+        };
+        const uRole = String(authUser.role || "student").toLowerCase();
+        setState((prev) => {
+          if (uRole === "admin") {
+            return {
+              ...prev,
+              adminProfile: {
+                ...prev.adminProfile,
+                name: prev.adminProfile.name || authUser.name || "",
+              },
+            };
+          }
+          if (uRole === "faculty" || uRole === "trainer") {
+            return {
+              ...prev,
+              facultyProfile: {
+                ...prev.facultyProfile,
+                name: prev.facultyProfile.name || authUser.name || "",
+                email: prev.facultyProfile.email || authUser.email || "",
+                phone: prev.facultyProfile.phone || authUser.phone || "",
+              },
+            };
+          }
+          return {
+            ...prev,
+            studentProfile: {
+              ...prev.studentProfile,
+              name: prev.studentProfile.name || authUser.name || "",
+              email: prev.studentProfile.email || authUser.email || "",
+              phone: prev.studentProfile.phone || authUser.phone || "",
+            },
+          };
+        });
+      })
+      .catch(() => {
+        // Offline / standalone fallback
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [state, hydrated]);
+
+  const logAudit = (action: string, detail: string, actor?: string) => {
+    setState((prev) => ({
+      ...prev,
+      auditEvents: [
+        {
+          id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          action,
+          detail,
+          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          actor: actor || prev.adminProfile.name || "System Operator",
+        },
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const pushNotification = (role: RoleKey | "all", title: string, meta: string) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: [
+        {
+          id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          role,
+          title,
+          meta,
+          unread: true,
+        },
+        ...prev.notifications,
+      ],
+    }));
+  };
+
+  const resetAllData = () => {
+    setState(EMPTY_STATE);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  };
+
+  return (
+    <LmsContext.Provider
+      value={{ state, hydrated, setState, logAudit, pushNotification, resetAllData }}
+    >
+      {children}
+    </LmsContext.Provider>
+  );
+}
+
+export function useLmsStore() {
+  const ctx = useContext(LmsContext);
+  if (!ctx) {
+    throw new Error("useLmsStore must be used inside LmsProvider");
+  }
+  return ctx;
+}
