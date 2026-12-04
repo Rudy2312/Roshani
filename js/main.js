@@ -835,6 +835,8 @@
     let startX = 0;
     let startScroll = 0;
     let lastTime = performance.now();
+    let rafId = 0;
+    let visible = false;
 
     const wrapScroll = () => {
       const half = track.scrollWidth / 2;
@@ -846,12 +848,29 @@
       }
     };
 
+    function shouldAnimate() {
+      return visible && !document.hidden && !prefersReduced && !isDragging && !isHovered;
+    }
+
+    function stop() {
+      if (!rafId) return;
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+
+    function start() {
+      if (rafId || !shouldAnimate()) return;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+
     ticker.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
       isDragging = true;
       startX = e.clientX;
       startScroll = ticker.scrollLeft;
       ticker.classList.add("is-dragging");
+      stop();
       if (ticker.setPointerCapture) {
         try { ticker.setPointerCapture(e.pointerId); } catch {}
       }
@@ -871,25 +890,47 @@
       if (e && ticker.releasePointerCapture) {
         try { ticker.releasePointerCapture(e.pointerId); } catch {}
       }
+      start();
     };
 
     ticker.addEventListener("pointerup", endDrag);
     ticker.addEventListener("pointercancel", endDrag);
-    ticker.addEventListener("mouseenter", () => { isHovered = true; });
-    ticker.addEventListener("mouseleave", () => { isHovered = false; });
+    ticker.addEventListener("mouseenter", () => {
+      isHovered = true;
+      stop();
+    });
+    ticker.addEventListener("mouseleave", () => {
+      isHovered = false;
+      start();
+    });
 
     function tick(now) {
+      rafId = 0;
+      if (!shouldAnimate()) return;
+
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      if (!prefersReduced && !isDragging && !isHovered) {
-        ticker.scrollLeft += dt * 46; // Smooth continuous auto-slide
-        wrapScroll();
-      }
-      requestAnimationFrame(tick);
+      ticker.scrollLeft += dt * 46;
+      wrapScroll();
+      if (shouldAnimate()) rafId = requestAnimationFrame(tick);
     }
 
-    requestAnimationFrame(tick);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stop();
+      else start();
+    });
+
+    if (typeof IntersectionObserver !== "undefined") {
+      new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) start();
+        else stop();
+      }).observe(ticker);
+    } else {
+      visible = true;
+      start();
+    }
   }
 
   /* --------------------------------------------------------------------------
