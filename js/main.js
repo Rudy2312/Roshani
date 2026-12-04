@@ -829,41 +829,67 @@
     track.appendChild(duplicateGroup);
     track.classList.add("is-loop-ready");
 
-    // Add Pause/Resume + Step controls
-    const controls = document.createElement("div");
-    controls.className = "home-service-orbit-controls";
-    controls.innerHTML = `
-      <button type="button" class="home-service-orbit-btn" data-slide="prev" aria-label="Previous slide">← Prev</button>
-      <button type="button" class="home-service-orbit-btn" data-slide="toggle">Pause Slideshow</button>
-      <button type="button" class="home-service-orbit-btn" data-slide="next" aria-label="Next slide">Next →</button>
-    `;
-    ticker.appendChild(controls);
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let isDragging = false;
+    let isHovered = false;
+    let startX = 0;
+    let startScroll = 0;
+    let lastTime = performance.now();
 
-    const toggleBtn = controls.querySelector('[data-slide="toggle"]');
-    let paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (paused) {
-      track.classList.add("is-paused");
-      if (toggleBtn) toggleBtn.textContent = "Play Slideshow";
-    }
-
-    if (toggleBtn) {
-      toggleBtn.addEventListener("click", () => {
-        paused = !paused;
-        track.classList.toggle("is-paused", paused);
-        toggleBtn.textContent = paused ? "Play Slideshow" : "Pause Slideshow";
-      });
-    }
-
-    const stepSlide = (dir) => {
-      const card = originalGroup.querySelector(".home-service-card");
-      const stepPx = (card ? card.offsetWidth : 340) + 20;
+    const wrapScroll = () => {
       const half = track.scrollWidth / 2;
       if (!half) return;
-      ticker.scrollLeft = (ticker.scrollLeft + dir * stepPx + half) % half;
+      if (ticker.scrollLeft >= half) {
+        ticker.scrollLeft -= half;
+      } else if (ticker.scrollLeft < 0) {
+        ticker.scrollLeft += half;
+      }
     };
 
-    controls.querySelector('[data-slide="prev"]').addEventListener("click", () => stepSlide(-1));
-    controls.querySelector('[data-slide="next"]').addEventListener("click", () => stepSlide(1));
+    ticker.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      isDragging = true;
+      startX = e.clientX;
+      startScroll = ticker.scrollLeft;
+      ticker.classList.add("is-dragging");
+      if (ticker.setPointerCapture) {
+        try { ticker.setPointerCapture(e.pointerId); } catch {}
+      }
+    });
+
+    ticker.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      ticker.scrollLeft = startScroll - dx;
+      wrapScroll();
+    });
+
+    const endDrag = (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      ticker.classList.remove("is-dragging");
+      if (e && ticker.releasePointerCapture) {
+        try { ticker.releasePointerCapture(e.pointerId); } catch {}
+      }
+    };
+
+    ticker.addEventListener("pointerup", endDrag);
+    ticker.addEventListener("pointercancel", endDrag);
+    ticker.addEventListener("mouseenter", () => { isHovered = true; });
+    ticker.addEventListener("mouseleave", () => { isHovered = false; });
+
+    function tick(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (!prefersReduced && !isDragging && !isHovered) {
+        ticker.scrollLeft += dt * 46; // Smooth continuous auto-slide
+        wrapScroll();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    requestAnimationFrame(tick);
   }
 
   /* --------------------------------------------------------------------------
