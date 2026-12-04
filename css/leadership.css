@@ -1,0 +1,393 @@
+/* ==========================================================================
+   Leadership Showcase  ("Who we are" section)
+   Scoped to #about / .lead* — does not touch any existing selector.
+   ========================================================================== */
+
+#about .about-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  gap: clamp(28px, 5vw, 80px);
+  align-items: center;
+}
+
+#about .about-copy {
+  min-width: 0;
+}
+
+.lead {
+  --lead-interval: 4000ms;
+  --lead-ease: cubic-bezier(0.22, 0.7, 0.2, 1);
+  --lead-dark: #11110f;
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  justify-self: end;
+  min-width: 0;
+}
+
+/* ---- Portrait frame ---------------------------------------------------- */
+.lead-frame {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background: var(--lead-dark);
+  border: 1px solid rgba(41, 39, 34, 0.35);
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 34px 60px -34px rgba(41, 39, 34, 0.55);
+  cursor: default;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+}
+
+/* restrained orange corner accent, kept inside the container's gutter */
+.lead::before {
+  content: "";
+  position: absolute;
+  inset: 12px -10px -10px 12px;
+  border: 1px solid var(--or);
+  border-radius: 3px;
+  opacity: 0.55;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.lead-frame:focus-visible {
+  outline: 2px solid var(--or);
+  outline-offset: 3px;
+}
+
+.lead-slide {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(1.025);
+  transition: opacity 1s var(--lead-ease), transform 1.4s var(--lead-ease),
+    visibility 0s linear 1s;
+}
+
+.lead-slide.is-active {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  z-index: 1;
+  transition: opacity 1s var(--lead-ease), transform 1.4s var(--lead-ease),
+    visibility 0s;
+}
+
+.lead-slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* ---- Hover / tap information overlay ---------------------------------- */
+.lead-info {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 clamp(16px, 5.5%, 24px) clamp(16px, 5%, 22px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--bg);
+  pointer-events: none;
+  z-index: 1;
+  isolation: isolate;
+}
+
+/* dark translucent gradient — bottom-anchored so faces stay visible */
+.lead-info::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 150%;
+  max-height: 460px;
+  background: linear-gradient(
+    to top,
+    rgba(10, 10, 9, 0.94) 0%,
+    rgba(10, 10, 9, 0.82) 38%,
+    rgba(10, 10, 9, 0.38) 72%,
+    rgba(10, 10, 9, 0) 100%
+  );
+  opacity: 0;
+  transition: opacity 0.6s var(--lead-ease);
+  z-index: -1;
+}
+
+.lead-info > span {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.lead-name {
+  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  padding-top: 14px;
+  position: relative;
+}
+
+.lead-name::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 2px;
+  background: var(--or);
+}
+
+.lead-role {
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #df9278;
+}
+
+.lead-desc {
+  margin-top: 4px;
+  font-size: clamp(0.78rem, 1.3vw, 0.88rem);
+  line-height: 1.5;
+  color: rgba(246, 240, 228, 0.84);
+  max-width: 38ch;
+}
+
+.lead.is-revealed .lead-slide.is-active .lead-info::before {
+  opacity: 1;
+}
+
+.lead.is-revealed .lead-slide.is-active .lead-info > span {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.7s var(--lead-ease), transform 0.7s var(--lead-ease);
+}
+
+.lead.is-revealed .lead-slide.is-active .lead-name {
+  transition-delay: 0.12s;
+}
+
+.lead.is-revealed .lead-slide.is-active .lead-role {
+  transition-delay: 0.26s;
+}
+
+.lead.is-revealed .lead-slide.is-active .lead-desc {
+  transition-delay: 0.42s;
+}
+
+/* ---- Indicators & controls -------------------------------------------- */
+.lead-segs {
+  display: flex;
+  gap: 6px;
+  margin-top: 22px;
+}
+
+.lead-segs[hidden],
+.lead-bar[hidden] {
+  display: none;
+}
+
+.lead-seg {
+  flex: 1;
+  height: 22px; /* generous hit-area */
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lead-seg i {
+  display: block;
+  height: 2px;
+  background: rgba(41, 39, 34, 0.18);
+  position: relative;
+  overflow: hidden;
+  transition: background 0.3s;
+}
+
+.lead-seg:hover i {
+  background: rgba(41, 39, 34, 0.34);
+}
+
+.lead-seg i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--or);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.lead-seg.is-active i::after {
+  transform: scaleX(1);
+}
+
+/* the fill animation doubles as the autoplay clock (see leadership.js) */
+.lead.is-playing .lead-seg.is-active i::after {
+  transform: scaleX(0);
+  animation: lead-progress var(--lead-interval) linear forwards;
+}
+
+.lead.is-paused .lead-seg.is-active i::after {
+  animation-play-state: paused;
+}
+
+@keyframes lead-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.lead-seg:focus-visible,
+.lead-btn:focus-visible {
+  outline: 2px solid var(--or);
+  outline-offset: 2px;
+}
+
+.lead-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.lead-count {
+  font-size: 0.82rem;
+  letter-spacing: 0.14em;
+  color: var(--mu);
+  font-variant-numeric: tabular-nums;
+}
+
+.lead-count b {
+  color: var(--tx);
+  font-weight: 500;
+}
+
+.lead-ctrls {
+  display: flex;
+  gap: 8px;
+}
+
+.lead-btn {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--ln);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tx);
+  cursor: pointer;
+  transition: border-color 0.25s, color 0.25s, background 0.25s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lead-btn:hover {
+  border-color: var(--or);
+  color: var(--or);
+}
+
+.lead-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lead-btn .i-play {
+  display: none;
+  fill: currentColor;
+  stroke-width: 1;
+}
+
+.lead-toggle[aria-pressed="true"] .i-play {
+  display: block;
+}
+
+.lead-toggle[aria-pressed="true"] .i-pause {
+  display: none;
+}
+
+/* screen-reader-only helpers */
+.lead-hint,
+.lead-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Responsive -------------------------------------------------------- */
+@media (max-width: 900px) {
+  #about .about-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+  }
+
+  .lead {
+    justify-self: center;
+    max-width: min(380px, 100%);
+  }
+
+  .lead::before {
+    inset: 10px -8px -8px 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .lead-desc {
+    font-size: 0.74rem;
+    line-height: 1.42;
+  }
+
+  .lead-info {
+    gap: 4px;
+  }
+}
+
+/* ---- Reduced motion: no autoplay, no movement, gentle opacity only ----- */
+@media (prefers-reduced-motion: reduce) {
+  .lead-slide,
+  .lead-slide.is-active {
+    transform: none;
+    transition: opacity 0.2s linear, visibility 0s;
+  }
+
+  .lead-info > span,
+  .lead.is-revealed .lead-slide.is-active .lead-info > span {
+    transform: none;
+    transition: opacity 0.2s linear;
+    transition-delay: 0s !important;
+  }
+
+  .lead-info::before {
+    transition: opacity 0.2s linear;
+  }
+
+  .lead-toggle {
+    display: none;
+  }
+}

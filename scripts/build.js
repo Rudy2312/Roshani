@@ -42,6 +42,7 @@ const requiredFiles = [
   "css/extra.css",
   "css/auth.css",
   "css/specular-button.css",
+  "css/leadership.css",
   "js/data.js",
   "js/specular-button.js",
   "js/text-loop.js",
@@ -53,6 +54,7 @@ const requiredFiles = [
   "js/modules.js",
   "js/sections.js",
   "js/gate.js",
+  "js/leadership.js",
   "assets/images/arch-bim.jpg",
   "assets/images/auth-arch-cad.jpg",
   "assets/images/banner-cad.jpg",
@@ -61,6 +63,10 @@ const requiredFiles = [
   "assets/images/hero-bim.jpg",
   "assets/images/mech-design.jpg",
   "assets/images/studio-training.jpg",
+  "assets/images/team-dipak-o-shah.webp",
+  "assets/images/team-jagruti-d-shah.webp",
+  "assets/images/team-nachiket-d-shah.webp",
+  "assets/images/team-ujala-d-shah.webp",
 ];
 
 for (const rel of requiredFiles) {

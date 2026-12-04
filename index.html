@@ -12,6 +12,7 @@
   <meta name="theme-color" content="#F6F0E4">
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/extra.css?v=2">
+  <link rel="stylesheet" href="/css/leadership.css?v=1">
   <link rel="stylesheet" href="/css/auth.css">
   <link rel="stylesheet" href="/css/specular-button.css">
   <script src="/js/data.js" defer></script>
@@ -25,6 +26,7 @@
   <script src="/js/sections.js" defer></script>
   <script src="/js/gate.js" defer></script>
   <script src="/js/main.js" defer></script>
+  <script src="/js/leadership.js" defer></script>
 </head>
 
 <body class="ld">
@@ -124,13 +126,69 @@
     </section>
 
     <section id="about" style="padding-top:24px">
-      <div class="w">
-        <div class="eyebrow">Who we are</div>
-        <p class="big" id="big">Roshani Technologies is a Vadodara-based engineering technology company bringing
-          together software solutions, technical consultancy, skilled manpower and practical CAD, BIM and product design
-          training.</p>
-        <p class="rv" style="color:var(--mu);margin-top:20px;max-width:60ch">Technology Park Roshani, near Karelibaug
-          Water Tank, Vadodara, Gujarat, India.</p>
+      <div class="w about-grid">
+        <div class="about-copy">
+          <div class="eyebrow">Who we are</div>
+          <p class="big" id="big">Roshani Technologies is a Vadodara-based engineering technology company bringing
+            together software solutions, technical consultancy, skilled manpower and practical CAD, BIM and product design
+            training.</p>
+          <p class="rv" style="color:var(--mu);margin-top:20px;max-width:60ch">Technology Park Roshani, near Karelibaug
+            Water Tank, Vadodara, Gujarat, India.</p>
+        </div>
+
+        <div class="lead rv" id="leadership" role="region" aria-roledescription="carousel"
+          aria-label="Roshani Technologies leadership" style="--d:.15s">
+          <div class="lead-frame" tabindex="0" aria-describedby="lead-hint">
+            <figure class="lead-slide is-active" role="group" aria-roledescription="slide" aria-label="1 of 4: Dipak O Shah, Founder">
+              <img src="/assets/images/team-dipak-o-shah.webp" width="433" height="577" alt="Portrait of Dipak O Shah, Founder of Roshani Technologies" decoding="async">
+              <figcaption class="lead-info">
+                <span class="lead-name">Dipak O Shah</span>
+                <span class="lead-role">Founder</span>
+                <span class="lead-desc">Driving innovation at Roshani Technologies since 1988 across CAD, CAM, CAE, BIM and AR/VR &mdash; empowering professionals through continuous learning and pushing the boundaries of design and engineering.</span>
+              </figcaption>
+            </figure>
+            <figure class="lead-slide" role="group" aria-roledescription="slide" aria-label="2 of 4: Jagruti D Shah, Director" aria-hidden="true">
+              <img src="/assets/images/team-jagruti-d-shah.webp" width="433" height="577" alt="Portrait of Jagruti D Shah, Director of Roshani Technologies" decoding="async" loading="lazy">
+              <figcaption class="lead-info">
+                <span class="lead-name">Jagruti D Shah</span>
+                <span class="lead-role">Director</span>
+                <span class="lead-desc">Part of the leadership team at Roshani Technologies.</span>
+              </figcaption>
+            </figure>
+            <figure class="lead-slide" role="group" aria-roledescription="slide" aria-label="3 of 4: Nachiket D Shah, CEO" aria-hidden="true">
+              <img src="/assets/images/team-nachiket-d-shah.webp" width="433" height="577" alt="Portrait of Nachiket D Shah, CEO of Roshani Technologies" decoding="async" loading="lazy">
+              <figcaption class="lead-info">
+                <span class="lead-name">Nachiket D Shah</span>
+                <span class="lead-role">CEO</span>
+                <span class="lead-desc">Part of the leadership team at Roshani Technologies.</span>
+              </figcaption>
+            </figure>
+            <figure class="lead-slide" role="group" aria-roledescription="slide" aria-label="4 of 4: Ujala D Shah, Technical Director" aria-hidden="true">
+              <img src="/assets/images/team-ujala-d-shah.webp" width="433" height="577" alt="Portrait of Ujala D Shah, Technical Director of Roshani Technologies" decoding="async" loading="lazy">
+              <figcaption class="lead-info">
+                <span class="lead-name">Ujala D Shah</span>
+                <span class="lead-role">Technical Director</span>
+                <span class="lead-desc">Part of the leadership team at Roshani Technologies.</span>
+              </figcaption>
+            </figure>
+          </div>
+          <p class="lead-hint" id="lead-hint">Hover, tap or focus the portrait to read the profile. Use the arrow keys to change person.</p>
+          <div class="lead-segs" hidden>
+            <button type="button" class="lead-seg is-active" data-index="0" aria-label="Show Dipak O Shah, Founder" aria-current="true"><i></i></button>
+            <button type="button" class="lead-seg" data-index="1" aria-label="Show Jagruti D Shah, Director"><i></i></button>
+            <button type="button" class="lead-seg" data-index="2" aria-label="Show Nachiket D Shah, CEO"><i></i></button>
+            <button type="button" class="lead-seg" data-index="3" aria-label="Show Ujala D Shah, Technical Director"><i></i></button>
+          </div>
+          <div class="lead-bar" hidden>
+            <span class="lead-count" aria-hidden="true"><b>01</b> / 04</span>
+            <span class="lead-ctrls">
+              <button type="button" class="lead-btn lead-prev" aria-label="Previous leader"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <button type="button" class="lead-btn lead-toggle" aria-label="Pause automatic slideshow" aria-pressed="false"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button>
+              <button type="button" class="lead-btn lead-next" aria-label="Next leader"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </span>
+          </div>
+          <p class="lead-live" aria-live="polite" aria-atomic="true"></p>
+        </div>
       </div>
     </section>
 
