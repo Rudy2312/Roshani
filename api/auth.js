@@ -252,6 +252,21 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 403, { error: "This account has been suspended. Contact an administrator." });
       }
 
+      const smtpConfigured = Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+      if (!smtpConfigured) {
+        const sessionToken = signToken(
+          { uid: user.id, role: user.role },
+          remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
+        );
+        setSessionCookie(res, sessionToken, remember);
+        addActivity(db, user, "Signed in", `Logged in as ${user.role}`);
+        await saveDb(db);
+        return sendJson(res, 200, {
+          user: sanitizeUser(user),
+          message: "Signed in successfully.",
+        });
+      }
+
       // Generate pending token — not a full session, only valid for OTP completion
       const pendingToken = signToken({ uid: user.id, role: user.role, pending2fa: true, remember }, 10 * 60);
 
