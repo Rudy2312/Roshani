@@ -398,7 +398,7 @@
     function setErr(name, msg) {
       const field = form.elements[name];
       if (!field) return;
-      const err = field.closest('.fr')?.querySelector('.er');
+      const err = field.closest('.iq-field, .fr')?.querySelector('.er');
       if (err) err.textContent = msg;
       if (msg) valid = false;
     }
@@ -416,8 +416,10 @@
     if (!/^[+\d][\d\s\-]{7,15}$/.test(phone)) setErr('phone', 'Valid phone required');
 
     if (type === 'course') {
+      const courseType = (form.elements.courseType?.value || '').trim();
       const course = (form.elements.course?.value || '').trim();
-      if (!course) setErr('course', 'Select a course');
+      if (!courseType) setErr('courseType', 'Select a category');
+      else if (!course) setErr('course', 'Select a course');
     } else {
       const interest = (form.elements.interest?.value || '').trim();
       if (!interest) setErr('interest', 'Describe your interest');
@@ -452,6 +454,9 @@
     try {
       const res = await postEnquiry(type, data);
       form.reset();
+      const courseWrap = $("#iq-course-wrap");
+      if (courseWrap) courseWrap.style.display = "none";
+      if (form.elements.course) form.elements.course.innerHTML = '<option value="">Choose a course\u2026</option>';
       if (status) status.innerHTML = `<div class="ok">${res.message || 'Thank you. We\u2019ll be in touch soon.'}</div>`;
     } catch (err) {
       if (status) status.innerHTML = `<div class="er">${err.message || 'Something went wrong. Please try again.'}</div>`;
@@ -466,17 +471,32 @@
     if (!form) return;
     // Always course type - no tabs
     form.dataset.type = "course";
+    const typeSelect = form.elements.courseType;
+    const courseWrap = $("#iq-course-wrap");
     const courseSelect = form.elements.course;
 
-    // Populate course dropdown
-    if (courseSelect && COURSES) {
+    function populateCoursesByCategory(category) {
+      if (!courseSelect) return;
       courseSelect.innerHTML = '<option value="">Choose a course\u2026</option>';
-      COURSES.forEach(c => {
+      if (!category || !COURSES) {
+        if (courseWrap) courseWrap.style.display = "none";
+        return;
+      }
+      const filtered = COURSES.filter(c => c[2] === category);
+      filtered.forEach(c => {
         const opt = document.createElement("option");
         opt.value = c[0];
         opt.textContent = c[1];
         courseSelect.appendChild(opt);
       });
+      if (courseWrap) courseWrap.style.display = "flex";
+    }
+
+    if (typeSelect) {
+      typeSelect.addEventListener("change", () => {
+        populateCoursesByCategory(typeSelect.value);
+      });
+      populateCoursesByCategory(typeSelect.value);
     }
 
     form.addEventListener("submit", async (e) => {
