@@ -818,25 +818,11 @@ window.RT = window.RT || {};
       ],
     ],
     [
-      "Prayojanarthak Nirmann",
+      "prayojanarthak-nirman",
       "Prayojanarthak Nirman",
       SPECIAL,
       "Specialised course for purposeful planning and construction project delivery.",
       ["Prayojanarthak Nirman", "Construction", "Coordination", "Project work"],
-      [
-        "Course orientation",
-        "Purpose and planning",
-        "Construction workflows",
-        "Project coordination",
-        "Final project review",
-      ],
-    ],
-    [
-      "purposeful-construction",
-      "Purposeful Construction",
-      SPECIAL,
-      "Specialised course for purposeful planning and construction project delivery.",
-      ["Purposeful planning", "Construction", "Coordination", "Project work"],
       [
         "Course orientation",
         "Purpose and planning",
@@ -888,7 +874,7 @@ window.RT = window.RT || {};
     "rachnakar": "rachnakar.jpg",
     "lakshya-nirman": "lakshya-nirman.jpg",
     "code-warrior": "code-warrior.jpg",
-    "Prayojanarthak Nirmann": "prayojanarthak-nirman.svg",
+    "prayojanarthak-nirman": "prayojanarthak-nirman.svg",
   };
 
   /* Client ribbons. `label` is the short on-ribbon text used until a logo file is

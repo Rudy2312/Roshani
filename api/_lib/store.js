@@ -863,20 +863,6 @@ const DEFAULT_COURSES = [
       "Code review",
     ],
   },
-  {
-    slug: "purposeful-construction",
-    name: "Purposeful Construction",
-    category: "Special Courses",
-    description: "Specialised course for purposeful planning and construction project delivery.",
-    topics: ["Purposeful planning", "Construction", "Coordination", "Project work"],
-    modules: [
-      "Course orientation",
-      "Purpose and planning",
-      "Construction workflows",
-      "Project coordination",
-      "Final project review",
-    ],
-  },
 ];
 
 function createSeedData() {

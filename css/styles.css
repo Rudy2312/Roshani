@@ -870,6 +870,18 @@ nav {
   transition: transform 0.25s ease-out, border-color 0.4s, box-shadow 0.5s;
 }
 
+.cc-course-link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.cc-course-link:focus-visible {
+  outline: 3px solid var(--or);
+  outline-offset: -4px;
+}
+
 .cc:hover {
   transform: perspective(900px) translateY(-10px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   border-color: var(--te);
@@ -1020,6 +1032,11 @@ nav {
   gap: 8px;
   margin-top: auto;
   flex-wrap: wrap;
+}
+
+.cc .ac {
+  position: relative;
+  z-index: 3;
 }
 
 .ac .btn {

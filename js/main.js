@@ -128,6 +128,7 @@
           ).replace(/\.[^.]+$/, "");
           const thumbSrc = `/assets/images/courses/${imgBase}.jpg`;
           return `<article class="cc rv in">
+            <a class="cc-course-link" href="/courses/${c[0]}" data-route="/courses/${c[0]}" aria-label="View ${c[1]} course details"></a>
             <div class="th"><img src="${thumbSrc}" data-b="${imgBase}" data-n="0" onerror="RT.courseImgFallback(this)" alt="${c[1]}" loading="lazy"></div>
             <div class="cb">
               <small>${c[2]}</small>
@@ -135,7 +136,6 @@
               <p>${c[3]}</p>
               <div class="tp">${c[4].map((t) => `<span>${t}</span>`).join("")}</div>
               <div class="ac">
-                <a class="btn p" href="/courses/${c[0]}" data-route="/courses/${c[0]}">Explore Course</a>
                 <a class="btn" href="/contact" data-route="/contact" data-e="${c[1]}">Enquire Now</a>
               </div>
             </div>
