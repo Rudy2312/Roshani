@@ -787,10 +787,25 @@
     route();
   }
 
+  function initHomeServiceTicker() {
+    const track = $(".home-service-track");
+    const originalGroup = track && track.querySelector(".home-service-group");
+    if (!track || !originalGroup) return;
+
+    const duplicateGroup = originalGroup.cloneNode(true);
+    duplicateGroup.setAttribute("aria-hidden", "true");
+    duplicateGroup.querySelectorAll("[tabindex]").forEach((item) => {
+      item.setAttribute("tabindex", "-1");
+    });
+    track.appendChild(duplicateGroup);
+    track.classList.add("is-loop-ready");
+  }
+
   /* --------------------------------------------------------------------------
      Bootstrap
      -------------------------------------------------------------------------- */
   initMarquee();
+  initHomeServiceTicker();
   initCourses();
   initSections();
   initForms();
