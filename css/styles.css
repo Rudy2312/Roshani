@@ -11,6 +11,7 @@
   --mu: #716C62;
   --te: #244C3A;
   --or: #C96B50;
+  --footer-hover-orange: #D87957;
   --hi: #DF9278;
   --dk: #18382B;
   --dk2: #244C3A;
@@ -1718,9 +1719,88 @@ footer a {
   display: inline-block;
 }
 
-footer a:hover {
-  color: var(--te);
+footer a:hover,
+footer a:focus-visible,
+footer button:hover,
+footer button:focus-visible {
+  color: var(--footer-hover-orange) !important;
+  transition: color 0.25s ease;
+}
+
+footer a:hover,
+footer a:focus-visible {
   transform: translateX(6px);
+}
+
+footer a:hover *,
+footer a:focus-visible *,
+footer button:hover *,
+footer button:focus-visible * {
+  color: var(--footer-hover-orange) !important;
+}
+
+footer a:hover svg,
+footer a:focus-visible svg,
+footer button:hover svg,
+footer button:focus-visible svg {
+  fill: var(--footer-hover-orange) !important;
+  stroke: var(--footer-hover-orange) !important;
+  transition: fill 0.25s ease, stroke 0.25s ease;
+}
+
+footer a:hover img,
+footer a:focus-visible img {
+  transition: filter 0.25s ease, transform 0.25s ease;
+  transform: scale(1.08);
+}
+
+footer a:focus-visible,
+footer button:focus-visible {
+  outline: 2px solid var(--footer-hover-orange);
+  outline-offset: 4px;
+}
+
+.ft-social-links {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+footer .ft-social-links a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.25s ease;
+}
+
+footer .ft-social-links a:hover,
+footer .ft-social-links a:focus-visible {
+  transform: none;
+}
+
+.ft-social-icon {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  transition: transform 0.25s ease;
+}
+
+footer .ft-social-links a:hover .ft-social-icon,
+footer .ft-social-links a:focus-visible .ft-social-icon {
+  transform: scale(1.08);
+}
+
+footer .ft-social-links a:hover .ft-social-icon rect:first-of-type,
+footer .ft-social-links a:focus-visible .ft-social-icon rect:first-of-type {
+  fill: var(--footer-hover-orange);
+}
+
+.ft-social-handle {
+  overflow-wrap: anywhere;
 }
 
 #top {
