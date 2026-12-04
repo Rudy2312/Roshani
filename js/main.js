@@ -732,10 +732,7 @@
       var hd = $("#hd"); if (hd) hd.style.display = "none";
       $("#page-contact").style.display = "block";
       window.scrollTo({ top: 0, behavior: "instant" });
-      document.title = "Send Inquiry \u2013 Roshani Technologies";
-      return;
-    });
-      document.title = "Let’s Talk – Roshani Technologies";
+      document.title = "Send Inquiry – Roshani Technologies";
       return;
     }
 
