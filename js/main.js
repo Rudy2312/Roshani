@@ -220,8 +220,8 @@
       };
     }
 
-    $("#q").oninput = renderCourses;
-    $("#so").onchange = renderCourses;
+    if ($("#q")) $("#q").oninput = renderCourses;
+    if ($("#so")) $("#so").onchange = renderCourses;
     renderCourses();
 
     document.addEventListener("click", (e) => {
@@ -462,24 +462,24 @@
   }
 
   function initInquirySection() {
-    const form = $(`"#qa`");
+    const form = $("#qa");
     if (!form) return;
     // Always course type - no tabs
-    form.dataset.type = `"course`";
+    form.dataset.type = "course";
     const courseSelect = form.elements.course;
 
     // Populate course dropdown
     if (courseSelect && COURSES) {
-      courseSelect.innerHTML = `"<option value=\`"\`">Choose a course\u2026</option>`";
+      courseSelect.innerHTML = '<option value="">Choose a course\u2026</option>';
       COURSES.forEach(c => {
-        const opt = document.createElement(`"option`");
+        const opt = document.createElement("option");
         opt.value = c[0];
         opt.textContent = c[1];
         courseSelect.appendChild(opt);
       });
     }
 
-    form.addEventListener(`"submit`", async (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (validateInquiryForm(form)) {
         await submitInquiryForm(form);
