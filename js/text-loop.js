@@ -161,7 +161,6 @@
         crossItems: undefined,
         itemHeight: 34,
         logoMaxWidth: 132,
-        logoTextGap: 10,
         itemPad: 22,
         logoTone: "light", // "light" | "dark" | "none" (recolour mono logos for the ribbon)
         crossLogoTone: "dark",
@@ -385,15 +384,11 @@
             logoW = props.logoMaxWidth;
             logoH = logoW / it.aspect;
           }
-          const labelW = it.label ? textWidth(it.label) : 0;
-          const textGap = labelW ? props.logoTextGap : 0;
           return {
-            w: logoW + textGap + labelW,
-            h: Math.max(logoH, labelW ? props.fontSize : 0),
+            w: logoW,
+            h: logoH,
             logoW,
             logoH,
-            labelW,
-            textGap,
           };
         }
         return { w: textWidth(it.label), h: props.fontSize };
@@ -454,19 +449,6 @@
               });
               el.appendChild(svgEl("title", null, e.it.name || e.it.label));
               g.appendChild(el);
-              if (e.it.label) {
-                g.appendChild(
-                  svgEl("text", {
-                    class: "text-loop-text",
-                    style: textCss,
-                    "text-anchor": "middle",
-                    "dominant-baseline": "central",
-                    dy: "0.04em",
-                    x: -e.w / 2 + e.logoW + e.textGap + e.labelW / 2,
-                    fill: ink,
-                  }, e.it.label)
-                );
-              }
             } else {
               el = svgEl("text", {
                 class: "text-loop-text",
