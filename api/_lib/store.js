@@ -49,7 +49,7 @@ const DEFAULT_SERVICES = [
     id: "consultancy-aec",
     title: "Architecture, Interior & Structural Consultancy",
     description: "Technical consultancy covering architectural planning, interior detailing, structural steel/concrete modelling and BIM coordination.",
-    tag: "AEC Consultancy",
+    tag: "Architecture, Engineering, and Construction Consultancy",
   },
   {
     id: "product-design-consultancy",
@@ -63,7 +63,7 @@ const DEFAULT_COURSES = [
   {
     slug: "autocad",
     name: "Autodesk AutoCAD",
-    category: "AEC",
+    category: "Architecture, Engineering, and Construction",
     description: "2D drafting and 3D design for architectural and engineering drawings.",
     topics: ["2D drafting", "Layers", "Dimensioning", "Plotting"],
     modules: [
@@ -77,7 +77,7 @@ const DEFAULT_COURSES = [
   {
     slug: "revit-architecture-structure-mep",
     name: "Revit Architecture / Structure / MEP",
-    category: "AEC",
+    category: "Architecture, Engineering, and Construction",
     description: "BIM modelling across architecture, structure and MEP disciplines.",
     topics: ["BIM", "Families", "Documentation", "Coordination"],
     modules: [
@@ -91,7 +91,7 @@ const DEFAULT_COURSES = [
   {
     slug: "tekla-structures",
     name: "Trimble Tekla Structures",
-    category: "AEC",
+    category: "Architecture, Engineering, and Construction",
     description: "Detailed structural steel and concrete modelling.",
     topics: ["Steel detailing", "Concrete", "Drawings", "Reports"],
     modules: [
@@ -105,7 +105,7 @@ const DEFAULT_COURSES = [
   {
     slug: "sketchup-pro",
     name: "Trimble SketchUp Pro",
-    category: "AEC",
+    category: "Architecture, Engineering, and Construction",
     description: "Fast 3D modelling for architecture and interiors.",
     topics: ["3D modelling", "Components", "Scenes", "LayOut"],
     modules: [
@@ -119,7 +119,7 @@ const DEFAULT_COURSES = [
   {
     slug: "rhinoceros",
     name: "Rhinoceros (Rhino 3D)",
-    category: "AEC",
+    category: "Architecture, Engineering, and Construction",
     description: "Free-form NURBS modelling for design and architecture.",
     topics: ["NURBS", "Surfaces", "Curves", "Rendering"],
     modules: [
@@ -133,7 +133,7 @@ const DEFAULT_COURSES = [
   {
     slug: "grasshopper",
     name: "Grasshopper",
-    category: "AEC",
+    category: "Architecture, Engineering, and Construction",
     description: "Visual programming for parametric and generative design in Rhino.",
     topics: ["Parametric", "Algorithms", "Data trees", "Generative"],
     modules: [
@@ -147,7 +147,7 @@ const DEFAULT_COURSES = [
   {
     slug: "catia",
     name: "CATIA",
-    category: "PDM",
+    category: "Product Desiging and Manufacturing",
     description: "Advanced 3D CAD for complex product and mechanical design.",
     topics: ["Part design", "Assembly", "Surfaces", "Drafting"],
     modules: [
@@ -161,7 +161,7 @@ const DEFAULT_COURSES = [
   {
     slug: "inventor-professional",
     name: "Autodesk Inventor Professional",
-    category: "PDM",
+    category: "Product Desiging and Manufacturing",
     description: "Mechanical design, assemblies and engineering drawings.",
     topics: ["Parts", "Assemblies", "Sheet metal", "Drawings"],
     modules: [
@@ -175,7 +175,7 @@ const DEFAULT_COURSES = [
   {
     slug: "ilogic-programming",
     name: "Programming with iLogic",
-    category: "PDM",
+    category: "Product Desiging and Manufacturing",
     description: "Automate Inventor designs with rule-based programming.",
     topics: ["Rules", "Parameters", "Automation", "Forms"],
     modules: [
@@ -189,7 +189,7 @@ const DEFAULT_COURSES = [
   {
     slug: "fusion-360",
     name: "Autodesk Fusion 360",
-    category: "PDM",
+    category: "Product Desiging and Manufacturing",
     description: "Cloud CAD for modelling, assemblies and product design.",
     topics: ["Modelling", "Assemblies", "Rendering", "Collaboration"],
     modules: [

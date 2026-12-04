@@ -195,8 +195,8 @@
     const chips = $("#chips");
     if (chips) {
       const categoryCards = [
-        [PDM, "PDM", "Mechanical CAD, assemblies, product design and automation."],
-        [AEC, "AEC", "Architecture, civil engineering, BIM and 3D modelling."],
+        [PDM, "Product Desiging and Manufacturing", "Mechanical CAD, assemblies, product design and automation."],
+        [AEC, "Architecture, Engineering, and Construction", "Architecture, civil engineering, BIM and 3D modelling."],
         [SPECIAL, "Special Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
       ];
 
@@ -279,13 +279,13 @@
     const specialCount = COURSES.filter((c) => c[2] === SPECIAL).length;
     const expertiseTabs = [
       [
-        "PDM",
+        "Product Desiging and Manufacturing",
         "CATIA, Inventor Professional, iLogic programming and Fusion 360 cover parts, assemblies and product design.",
         pdmCount,
         "courses",
       ],
       [
-        "AEC",
+        "Architecture, Engineering, and Construction",
         "AutoCAD, Revit, Tekla Structures, SketchUp Pro, Rhinoceros and Grasshopper take you from drafting to BIM and parametric design.",
         aecCount,
         "courses",
