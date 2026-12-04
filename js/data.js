@@ -13,7 +13,11 @@ window.RT = window.RT || {};
   RT.CATEGORIES = {
     PDM: "Product Desiging and Manufacturing",
     AEC: "Architecture, Engineering, and Construction",
+<<<<<<< HEAD
     SPECIAL: "Special Courses",
+=======
+    SPECIAL: "Professional Courses",
+>>>>>>> b7dac2e17d75b5d015b4fa83f0aa9f9c096e4c37
   };
 
   const { PDM, AEC, SPECIAL } = RT.CATEGORIES;

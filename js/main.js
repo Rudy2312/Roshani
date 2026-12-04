@@ -197,7 +197,11 @@
       const categoryCards = [
         [PDM, "Product Desiging and Manufacturing", "Mechanical CAD, assemblies, product design and automation."],
         [AEC, "Architecture, Engineering, and Construction", "Architecture, civil engineering, BIM and 3D modelling."],
+<<<<<<< HEAD
         [SPECIAL, "Special Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
+=======
+        [SPECIAL, "Professional Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
+>>>>>>> b7dac2e17d75b5d015b4fa83f0aa9f9c096e4c37
       ];
 
       activeCategory = PDM;
@@ -291,7 +295,7 @@
         "courses",
       ],
       [
-        "Special Courses",
+        "Professional Courses",
         "Explore focused professional training programmes, including Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman.",
         specialCount,
         "courses",
@@ -398,7 +402,7 @@
     function setErr(name, msg) {
       const field = form.elements[name];
       if (!field) return;
-      const err = field.closest('.fr')?.querySelector('.er');
+      const err = field.closest('.iq-field, .fr')?.querySelector('.er');
       if (err) err.textContent = msg;
       if (msg) valid = false;
     }
@@ -416,8 +420,10 @@
     if (!/^[+\d][\d\s\-]{7,15}$/.test(phone)) setErr('phone', 'Valid phone required');
 
     if (type === 'course') {
+      const courseType = (form.elements.courseType?.value || '').trim();
       const course = (form.elements.course?.value || '').trim();
-      if (!course) setErr('course', 'Select a course');
+      if (!courseType) setErr('courseType', 'Select a category');
+      else if (!course) setErr('course', 'Select a course');
     } else {
       const interest = (form.elements.interest?.value || '').trim();
       if (!interest) setErr('interest', 'Describe your interest');
@@ -452,6 +458,9 @@
     try {
       const res = await postEnquiry(type, data);
       form.reset();
+      const courseWrap = $("#iq-course-wrap");
+      if (courseWrap) courseWrap.style.display = "none";
+      if (form.elements.course) form.elements.course.innerHTML = '<option value="">Choose a course\u2026</option>';
       if (status) status.innerHTML = `<div class="ok">${res.message || 'Thank you. We\u2019ll be in touch soon.'}</div>`;
     } catch (err) {
       if (status) status.innerHTML = `<div class="er">${err.message || 'Something went wrong. Please try again.'}</div>`;
@@ -466,17 +475,32 @@
     if (!form) return;
     // Always course type - no tabs
     form.dataset.type = "course";
+    const typeSelect = form.elements.courseType;
+    const courseWrap = $("#iq-course-wrap");
     const courseSelect = form.elements.course;
 
-    // Populate course dropdown
-    if (courseSelect && COURSES) {
+    function populateCoursesByCategory(category) {
+      if (!courseSelect) return;
       courseSelect.innerHTML = '<option value="">Choose a course\u2026</option>';
-      COURSES.forEach(c => {
+      if (!category || !COURSES) {
+        if (courseWrap) courseWrap.style.display = "none";
+        return;
+      }
+      const filtered = COURSES.filter(c => c[2] === category);
+      filtered.forEach(c => {
         const opt = document.createElement("option");
         opt.value = c[0];
         opt.textContent = c[1];
         courseSelect.appendChild(opt);
       });
+      if (courseWrap) courseWrap.style.display = "flex";
+    }
+
+    if (typeSelect) {
+      typeSelect.addEventListener("change", () => {
+        populateCoursesByCategory(typeSelect.value);
+      });
+      populateCoursesByCategory(typeSelect.value);
     }
 
     form.addEventListener("submit", async (e) => {
@@ -626,6 +650,8 @@
      -------------------------------------------------------------------------- */
   function hideAllPages() {
     var hd = $("#hd"); if (hd) hd.style.display = "";
+    var ft = $("footer"); if (ft) ft.style.display = "";
+    var wa = $(".whatsapp-chat-button"); if (wa) wa.style.display = "";
     $("#main").style.display = "none";
     $("#page-services").style.display = "none";
     $("#page-blogs").style.display = "none";
@@ -712,9 +738,11 @@
 
     if (path === "/contact") {
       var hd = $("#hd"); if (hd) hd.style.display = "none";
+      var ft = $("footer"); if (ft) ft.style.display = "none";
+      var wa = $(".whatsapp-chat-button"); if (wa) wa.style.display = "none";
       $("#page-contact").style.display = "block";
       window.scrollTo({ top: 0, behavior: "instant" });
-      document.title = "Send Inquiry – Roshani Technologies";
+      document.title = "Inquiry – Roshani Technologies";
       return;
     }
 
