@@ -816,63 +816,18 @@
 
   function initHomeServiceTicker() {
     const ticker = $(".home-service-ticker");
-    const track = ticker && ticker.querySelector(".home-service-track");
-    const originalGroup = track && track.querySelector(".home-service-group");
-    if (!ticker || !track || !originalGroup) return;
+    if (!ticker) return;
 
-    // Duplicate group so the slideshow repeats seamlessly forever
-    const duplicateGroup = originalGroup.cloneNode(true);
-    duplicateGroup.setAttribute("aria-hidden", "true");
-    duplicateGroup.querySelectorAll("[tabindex]").forEach((item) => {
-      item.setAttribute("tabindex", "-1");
-    });
-    track.appendChild(duplicateGroup);
-    track.classList.add("is-loop-ready");
-
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let isDragging = false;
     let startX = 0;
     let startScroll = 0;
-    let scrollPos = ticker.scrollLeft || 0;
-    let lastTime = performance.now();
-    let rafId = 0;
-    let visible = false;
-
-    const wrapScroll = () => {
-      const half = track.scrollWidth / 2;
-      if (!half) return;
-      if (scrollPos >= half) {
-        scrollPos -= half;
-      } else if (scrollPos < 0) {
-        scrollPos += half;
-      }
-      ticker.scrollLeft = scrollPos;
-    };
-
-    function shouldAnimate() {
-      return visible && !document.hidden && !prefersReduced && !isDragging;
-    }
-
-    function stop() {
-      if (!rafId) return;
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
-
-    function start() {
-      if (rafId || !shouldAnimate()) return;
-      lastTime = performance.now();
-      rafId = requestAnimationFrame(tick);
-    }
 
     ticker.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
       isDragging = true;
       startX = e.clientX;
       startScroll = ticker.scrollLeft;
-      scrollPos = startScroll;
       ticker.classList.add("is-dragging");
-      stop();
       if (ticker.setPointerCapture) {
         try { ticker.setPointerCapture(e.pointerId); } catch {}
       }
@@ -880,52 +835,20 @@
 
     ticker.addEventListener("pointermove", (e) => {
       if (!isDragging) return;
-      const dx = e.clientX - startX;
-      scrollPos = startScroll - dx;
-      wrapScroll();
+      ticker.scrollLeft = startScroll - (e.clientX - startX);
     });
 
     const endDrag = (e) => {
       if (!isDragging) return;
       isDragging = false;
-      scrollPos = ticker.scrollLeft;
       ticker.classList.remove("is-dragging");
       if (e && ticker.releasePointerCapture) {
         try { ticker.releasePointerCapture(e.pointerId); } catch {}
       }
-      start();
     };
 
     ticker.addEventListener("pointerup", endDrag);
     ticker.addEventListener("pointercancel", endDrag);
-
-    function tick(now) {
-      rafId = 0;
-      if (!shouldAnimate()) return;
-
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      scrollPos += dt * 65;
-      wrapScroll();
-      if (shouldAnimate()) rafId = requestAnimationFrame(tick);
-    }
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) stop();
-      else start();
-    });
-
-    if (typeof IntersectionObserver !== "undefined") {
-      new IntersectionObserver(([entry]) => {
-        visible = entry.isIntersecting;
-        if (visible) start();
-        else stop();
-      }).observe(ticker);
-    } else {
-      visible = true;
-      start();
-    }
   }
 
   /* --------------------------------------------------------------------------

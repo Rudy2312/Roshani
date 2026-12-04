@@ -616,9 +616,9 @@ body.gate-on {
 .home-service-group {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: 20px;
-  padding-right: 20px;
 }
 
 .home-service-card:focus-visible {
@@ -633,13 +633,6 @@ body.gate-on {
   padding: 26px;
   border-radius: 22px;
   box-shadow: 0 12px 30px -28px rgba(40, 33, 42, 0.5);
-  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-}
-
-.home-service-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(201, 107, 80, 0.45);
-  box-shadow: 0 20px 36px -24px rgba(24, 56, 43, 0.35);
 }
 
 .home-service-top {
