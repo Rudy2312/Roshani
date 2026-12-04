@@ -136,7 +136,7 @@
               <p>${c[3]}</p>
               <div class="tp">${c[4].map((t) => `<span>${t}</span>`).join("")}</div>
               <div class="ac">
-                <a class="btn" href="/contact" data-route="/contact" data-e="${c[1]}">Enquire Now</a>
+                <a class="btn" href="/contact" data-route="/contact" data-course-slug="${c[0]}">Enquire Now</a>
               </div>
             </div>
           </article>`;
@@ -184,14 +184,6 @@
     if ($("#so")) $("#so").onchange = renderCourses;
     renderCourses();
 
-    document.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-e]");
-      if (btn && $("#cs")) {
-        setTimeout(() => {
-          $("#cs").value = btn.dataset.e;
-        }, 50);
-      }
-    });
   }
 
   /* --------------------------------------------------------------------------
@@ -412,7 +404,10 @@
     };
 
     if (type === 'course') {
-      data.course = (form.elements.course?.value || '').trim();
+      const courseOption = form.elements.course?.selectedOptions[0];
+      data.course = (courseOption?.textContent || '').trim();
+      data.courseSlug = (form.elements.course?.value || '').trim();
+      data.courseCategory = (form.elements.courseType?.value || '').trim();
       data.mode   = (form.elements.mode?.value   || '').trim();
     } else {
       data.interest = (form.elements.interest?.value || '').trim();
@@ -458,6 +453,22 @@
       });
       if (courseWrap) courseWrap.style.display = "flex";
     }
+
+    function setEnquiryCourse(slug) {
+      if (!typeSelect || !courseSelect) return;
+      const course = COURSES.find((item) => item[0] === slug);
+      if (!course) {
+        typeSelect.value = "";
+        populateCoursesByCategory("");
+        return;
+      }
+
+      typeSelect.value = course[2];
+      populateCoursesByCategory(course[2]);
+      courseSelect.value = course[0];
+    }
+
+    RT.setEnquiryCourse = setEnquiryCourse;
 
     if (typeSelect) {
       typeSelect.addEventListener("change", () => {
@@ -730,7 +741,7 @@
             <div>
               <h3 style="margin-bottom:14px">Enquire about ${course[1]}</h3>
               <p class="note">Use our enquiry form and our team will respond with schedule options.</p>
-              <p><a class="btn p" href="/contact" data-route="/contact" data-e="${course[1]}">Enquire Now</a></p>
+              <p><a class="btn p" href="/contact" data-route="/contact" data-course-slug="${course[0]}">Enquire Now</a></p>
               <h3 style="margin:34px 0 12px">Related courses</h3>
               ${related.map((r) => `<p><a href="/courses/${r[0]}" data-route="/courses/${r[0]}" style="color:var(--or)">${r[1]} →</a></p>`).join("")}
             </div>
@@ -791,7 +802,11 @@
       const lk = $("#lk");
       if (lk) lk.classList.remove("o");
       if ($("#mb")) $("#mb").setAttribute("aria-expanded", "false");
+      const isContactRoute = link.dataset.route === "/contact";
       navigate(link.dataset.route);
+      if (isContactRoute && RT.setEnquiryCourse) {
+        RT.setEnquiryCourse(link.dataset.courseSlug || "");
+      }
     });
 
     window.addEventListener("popstate", route);
