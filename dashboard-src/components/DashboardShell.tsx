@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { RoleKey } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
@@ -35,9 +35,20 @@ interface DashboardShellProps {
 
 const ROLE_LINKS: { key: RoleKey; label: string; href: string }[] = [
   { key: "student", label: "Student", href: "/student" },
-  { key: "faculty", label: "Faculty", href: "/faculty/dashboard" },
+  { key: "faculty", label: "Faculty", href: "/faculty" },
   { key: "admin", label: "Admin", href: "/admin" },
 ];
+
+function getRoleHref(role: RoleKey): string {
+  return ROLE_LINKS.find((item) => item.key === role)?.href || "/student";
+}
+
+function normalizeAuthRole(raw?: string): RoleKey {
+  const val = String(raw || "student").trim().toLowerCase();
+  if (val === "admin") return "admin";
+  if (val === "faculty" || val === "trainer") return "faculty";
+  return "student";
+}
 
 export default function DashboardShell({
   role,
@@ -58,6 +69,29 @@ export default function DashboardShell({
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const controls = state.portalControls;
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (!data.authenticated || !data.user) {
+          window.location.replace("/login");
+          return;
+        }
+        const userRole = normalizeAuthRole(data.user.role);
+        if (userRole !== role) {
+          window.location.replace(`/dashboard${getRoleHref(userRole)}/`);
+        }
+      })
+      .catch(() => {
+        // Keep current view if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [role]);
 
   const gooeyItems: GooeyNavItem[] = [
     ...sections.flatMap((section) =>
@@ -87,7 +121,7 @@ export default function DashboardShell({
       <div className="overflow-x-hidden overflow-y-auto px-3 py-4">
         {/* Brand */}
         <Link
-          href="/student"
+          href={getRoleHref(role)}
           className={`mb-4 flex items-center gap-3 px-2 py-1 transition hover:opacity-95 ${
             collapsed ? "justify-center" : ""
           }`}
@@ -227,25 +261,12 @@ export default function DashboardShell({
             </div>
           </div>
 
-          {/* Right Controls: Role Switcher + Bell + Avatar */}
+          {/* Right Controls: Active Role Badge + Bell + Avatar */}
           <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
             <div className="flex items-center rounded-full border border-[#C9C4BA] bg-[#F6F0E4] p-0.5 text-[11.5px]">
-              {ROLE_LINKS.map((item) => {
-                const active = role === item.key;
-                return (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    className={`rounded-full px-3 py-1 font-medium transition ${
-                      active
-                        ? "bg-[#244C3A] font-semibold text-[#FFFFFF] shadow-sm"
-                        : "text-[#003B3B]/75 hover:text-[#003B3B]"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
+              <span className="rounded-full bg-[#244C3A] px-3 py-1 font-semibold text-[#FFFFFF] shadow-sm">
+                {ROLE_LINKS.find((item) => item.key === role)?.label || "Student"}
+              </span>
             </div>
 
             {/* Bell */}
@@ -321,16 +342,6 @@ export default function DashboardShell({
                     >
                       View Profile
                     </button>
-                    {ROLE_LINKS.filter((item) => item.key !== role).map((item) => (
-                      <Link
-                        key={item.key}
-                        href={item.href}
-                        onClick={() => setProfileOpen(false)}
-                        className="block w-full rounded-lg px-2 py-1.5 text-left font-medium text-[#244C3A] hover:bg-[#F6F0E4]"
-                      >
-                        Switch to {item.label} Portal
-                      </Link>
-                    ))}
                     <a
                       href="/"
                       onClick={() => setProfileOpen(false)}
