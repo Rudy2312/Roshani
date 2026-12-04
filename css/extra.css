@@ -624,7 +624,7 @@ body.gate-on {
   top: 50%;
   z-index: 1;
   display: grid;
-  width: clamp(56px, 6vw, 96px);
+  width: clamp(44px, 3vw, 56px);
   aspect-ratio: 1;
   place-items: center;
   padding: 0;
@@ -632,23 +632,23 @@ body.gate-on {
   border-radius: 50%;
   background: #fff;
   color: #424744;
-  box-shadow: 0 8px 24px rgba(40, 33, 42, 0.2);
+  box-shadow: 0 5px 16px rgba(40, 33, 42, 0.16);
   cursor: pointer;
   transform: translateY(-50%);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .home-service-arrow--prev {
-  left: clamp(10px, 1.5vw, 20px);
+  left: clamp(8px, 1vw, 14px);
 }
 
 .home-service-arrow--next {
-  right: clamp(10px, 1.5vw, 20px);
+  right: clamp(8px, 1vw, 14px);
 }
 
 .home-service-arrow svg {
-  width: 32px;
-  height: 32px;
+  width: 20px;
+  height: 20px;
 }
 
 .home-service-arrow path {
@@ -659,8 +659,8 @@ body.gate-on {
 }
 
 .home-service-arrow:hover {
-  transform: translateY(-50%) scale(1.06);
-  box-shadow: 0 12px 28px rgba(40, 33, 42, 0.25);
+  transform: translateY(-50%) scale(1.05);
+  box-shadow: 0 8px 20px rgba(40, 33, 42, 0.2);
 }
 
 .home-service-arrow:focus-visible {
@@ -788,12 +788,12 @@ body.gate-on {
 
 @media (max-width: 560px) {
   .home-service-arrow {
-    width: 54px;
+    width: 44px;
   }
 
   .home-service-arrow svg {
-    width: 26px;
-    height: 26px;
+    width: 18px;
+    height: 18px;
   }
 
   .home-service-group {

@@ -17,7 +17,6 @@
 .lead {
   --lead-interval: 4000ms;
   --lead-ease: cubic-bezier(0.22, 0.7, 0.2, 1);
-  --lead-dark: #11110f;
   position: relative;
   width: 100%;
   max-width: 420px;
@@ -29,7 +28,7 @@
 .lead-frame {
   position: relative;
   aspect-ratio: 3 / 4;
-  background: var(--lead-dark);
+  background: var(--bg);
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 34px 60px -34px rgba(41, 39, 34, 0.55);

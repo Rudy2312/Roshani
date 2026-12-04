@@ -83,8 +83,12 @@ const requiredFiles = [
   "assets/images/mech-design.jpg",
   "assets/images/studio-training.jpg",
   "assets/images/team-dipak-o-shah.webp",
+  "assets/images/team-dipak-o-shah-cutout.webp",
   "assets/images/team-jagruti-d-shah.webp",
+  "assets/images/team-jagruti-d-shah-cutout.webp",
+  "assets/images/team-nachiket-d-shah-cutout.webp",
   "assets/images/team-nachiket-d-shah.webp",
+  "assets/images/team-ujala-d-shah-cutout.webp",
   "assets/images/team-ujala-d-shah.webp",
 
   // Dashboard files
