@@ -155,6 +155,17 @@
         crossText: undefined,
         crossTextColor: undefined,
         crossAngle: 16,
+        /* Items mode: arrays of { label, logo?, aspect?, raw? }. Logos (SVG/PNG) are
+           placed along the path as <image>; items without a logo fall back to text. */
+        items: undefined,
+        crossItems: undefined,
+        itemHeight: 34,
+        logoMaxWidth: 132,
+        itemPad: 22,
+        logoTone: "light", // "light" | "dark" | "none" (recolour mono logos for the ribbon)
+        crossLogoTone: "dark",
+        ribbonGap: 0, // vertical offset between ribbons when cross is on (main below, cross above)
+        crossMirror: true,
         draggable: false,
         scrollBoost: 0,
         outline: false,
@@ -180,7 +191,7 @@
           props.shape,
           props.curviness,
           props.ribbonWidth,
-          props.shape === "wave" || props.shape === "arch" || props.shape === "circle"
+          props.crossMirror && (props.shape === "wave" || props.shape === "arch" || props.shape === "circle")
         )
       : "";
 
@@ -189,8 +200,13 @@
     const half = props.cross ? props.crossAngle / 2 : 0;
     const mainAngle = props.tilt + half;
     const crossAngleDeg = props.tilt - half;
-    const mainTransform = mainAngle ? `rotate(${mainAngle} ${CX} ${CY})` : undefined;
-    const crossTransform = crossAngleDeg ? `rotate(${crossAngleDeg} ${CX} ${CY})` : undefined;
+    const gapY = props.cross ? props.ribbonGap / 2 : 0;
+    const mkTransform = (dy, ang) =>
+      [dy ? `translate(0 ${dy})` : "", ang ? `rotate(${ang} ${CX} ${CY})` : ""].filter(Boolean).join(" ") || undefined;
+    const mainTransform = mkTransform(gapY, mainAngle);
+    const crossTransform = mkTransform(-gapY, crossAngleDeg);
+    const mainItems = Array.isArray(props.items) ? props.items : null;
+    const crossItemsList = props.cross && Array.isArray(props.crossItems) ? props.crossItems : null;
     const crossTape = props.crossColor || tint(props.ribbonColor, 0.62);
     const crossFill = props.crossTextColor || (props.ribbon ? inkOn(crossTape) : props.crossColor || "currentColor");
     const crossDim = !props.ribbon && !props.crossColor ? 0.45 : 1;
@@ -230,10 +246,12 @@
     const svg = svgEl("svg", {
       class: "text-loop-svg",
       viewBox: `0 ${vbY} ${VIEW_W} ${vbH}`,
+      "aria-hidden": mainItems ? "true" : undefined,
       preserveAspectRatio: "xMidYMid meet",
       role: "img",
       "aria-label": props.text,
     });
+    if (mainItems) svg.removeAttribute("aria-label");
 
     const defs = svgEl("defs");
     svg.appendChild(defs);
@@ -252,6 +270,7 @@
     let crossHead = null;
     let crossTail = null;
     let crossTextEls = [];
+    let crossLayer = null;
 
     if (props.cross) {
       const crossGroup = svgEl("g", { transform: crossTransform });
@@ -267,6 +286,10 @@
       crossGroup.appendChild(crossPathEl);
 
       const cPaint = paintAttrs(crossFill, crossDim);
+      if (crossItemsList) {
+        crossLayer = svgEl("g");
+        crossGroup.appendChild(crossLayer);
+      }
       const t1 = svgEl("text", Object.assign({ class: "text-loop-text", style: textCss, dy: "0.04em", "dominant-baseline": "central", "aria-hidden": "true" }, cPaint));
       crossHead = svgEl("textPath", { href: `#${crossId}`, startOffset: "0" });
       t1.appendChild(crossHead);
@@ -275,8 +298,10 @@
       crossTail = svgEl("textPath", { href: `#${crossId}`, startOffset: "0" });
       t2.appendChild(crossTail);
 
-      crossGroup.appendChild(t1);
-      crossGroup.appendChild(t2);
+      if (!crossItemsList) {
+        crossGroup.appendChild(t1);
+        crossGroup.appendChild(t2);
+      }
       crossTextEls = [t1, t2];
       maskedGroup.appendChild(crossGroup);
     }
@@ -317,14 +342,185 @@
     const tail = svgEl("textPath", { href: `#${pathId}`, startOffset: "0" });
     mainT2.appendChild(tail);
 
-    mainGroup.appendChild(mainT1);
-    mainGroup.appendChild(mainT2);
+    let mainLayer = null;
+    if (mainItems) {
+      mainLayer = svgEl("g");
+      mainGroup.appendChild(mainLayer);
+    } else {
+      mainGroup.appendChild(mainT1);
+      mainGroup.appendChild(mainT2);
+    }
     maskedGroup.appendChild(mainGroup);
     svg.appendChild(maskedGroup);
     root.appendChild(svg);
 
     container.innerHTML = "";
     container.appendChild(root);
+
+
+    /* ---- Items mode: logos / short labels laid out along a path ------------ */
+    const probeEl = svgEl("text", { class: "text-loop-measure", style: textCss, "aria-hidden": "true" }, "");
+    svg.appendChild(probeEl);
+    const textWidth = (str) => {
+      probeEl.textContent = str;
+      try {
+        return probeEl.getComputedTextLength();
+      } catch {
+        return str.length * props.fontSize * 0.6;
+      }
+    };
+
+    function createTrack(layer, pathElement, list, ink, tone) {
+      const nodes = [];
+      let step = 0;
+      let pathLen = 0;
+      let sig = "";
+
+      function dims(it) {
+        if (it.logo && it.aspect) {
+          let w = props.itemHeight * it.aspect;
+          let h = props.itemHeight;
+          if (w > props.logoMaxWidth) {
+            w = props.logoMaxWidth;
+            h = w / it.aspect;
+          }
+          return { w, h };
+        }
+        return { w: textWidth(it.label), h: props.fontSize };
+      }
+
+      function loadLogo(it) {
+        if (!it.logo || it.aspect || it._loading) return;
+        it._loading = true;
+        const probe = new Image();
+        probe.onload = () => {
+          it.aspect = it.aspect || (probe.naturalWidth && probe.naturalHeight ? probe.naturalWidth / probe.naturalHeight : 2.5);
+          measure();
+        };
+        probe.onerror = () => {
+          it.logo = null; // missing file -> text fallback
+          measure();
+        };
+        probe.src = it.logo;
+      }
+
+      function measure() {
+        try {
+          pathLen = pathElement.getTotalLength();
+        } catch {
+          return;
+        }
+        if (!pathLen) return;
+        list.forEach(loadLogo);
+        const sepW = textWidth(props.separator || "·");
+        const gap = props.itemPad * 2 + sepW;
+        const pending = list.some((it) => it.logo && !it.aspect);
+        const key = list.map((it) => (it.logo && it.aspect ? it.logo : it.label)).join("|") + "|" + props.fontSize;
+        if (pending) return; // wait until logos report their size
+        if (key === sig && nodes.length) return;
+        sig = key;
+
+        const seq = list.map((it) => ({ it, ...dims(it) }));
+        const seqW = seq.reduce((a, e) => a + e.w + gap, 0);
+        const reps = Math.max(1, Math.ceil(pathLen / seqW));
+        step = reps * seqW;
+        layer.textContent = "";
+        nodes.length = 0;
+        let cum = 0;
+        for (let r = 0; r < reps; r++) {
+          seq.forEach((e) => {
+            const g = svgEl("g", { "aria-hidden": "true" });
+            let el;
+            if (e.it.logo) {
+              const cls = "text-loop-logo" + (e.it.raw || tone === "none" ? "" : ` text-loop-logo--${tone}`);
+              el = svgEl("image", {
+                class: cls,
+                href: e.it.logo,
+                x: -e.w / 2,
+                y: -e.h / 2,
+                width: e.w,
+                height: e.h,
+                preserveAspectRatio: "xMidYMid meet",
+              });
+              el.appendChild(svgEl("title", null, e.it.name || e.it.label));
+            } else {
+              el = svgEl("text", {
+                class: "text-loop-text",
+                style: textCss,
+                "text-anchor": "middle",
+                "dominant-baseline": "central",
+                dy: "0.04em",
+                fill: ink,
+              }, e.it.label);
+              if (e.it.name && e.it.name !== e.it.label) el.appendChild(svgEl("title", null, e.it.name));
+            }
+            g.appendChild(el);
+            layer.appendChild(g);
+            nodes.push({ g, start: cum, len: e.w });
+
+            const sg = svgEl("g", { "aria-hidden": "true" });
+            sg.appendChild(
+              svgEl("text", {
+                class: "text-loop-text",
+                style: textCss,
+                "text-anchor": "middle",
+                "dominant-baseline": "central",
+                dy: "0.04em",
+                fill: ink,
+                "fill-opacity": 0.75,
+              }, props.separator || "·")
+            );
+            layer.appendChild(sg);
+            nodes.push({ g: sg, start: cum + e.w + props.itemPad, len: sepW });
+            cum += e.w + gap;
+          });
+        }
+      }
+
+      function apply(offset) {
+        if (!step || !pathLen) return;
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          const pos = wrap(offset + n.start, step);
+          if (pos + n.len > pathLen) {
+            if (!n.hidden) {
+              n.g.setAttribute("display", "none");
+              n.hidden = true;
+            }
+            continue;
+          }
+          const s = pos + n.len / 2;
+          const a = pathElement.getPointAtLength(Math.max(0, s - 5));
+          const b = pathElement.getPointAtLength(Math.min(pathLen, s + 5));
+          const c = pathElement.getPointAtLength(s);
+          const deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+          n.g.setAttribute("transform", `translate(${c.x.toFixed(2)} ${c.y.toFixed(2)}) rotate(${deg.toFixed(2)})`);
+          if (n.hidden) {
+            n.g.removeAttribute("display");
+            n.hidden = false;
+          }
+        }
+      }
+
+      return { measure, apply, stepLength: () => step };
+    }
+
+    const mainTrack = mainItems ? createTrack(mainLayer, pathEl, mainItems, fill, props.logoTone) : null;
+    const crossTrack = crossItemsList
+      ? createTrack(crossLayer, crossPathEl, crossItemsList, crossFill, props.crossLogoTone)
+      : null;
+
+    /* responsive viewport: on narrow screens show a tighter window so logos stay legible */
+    let viewW = VIEW_W;
+    function updateView() {
+      const w = root.clientWidth || VIEW_W;
+      const next = w < 700 ? 640 : w < 1024 ? 900 : VIEW_W;
+      if (next === viewW && svg.dataset.vb) return;
+      viewW = next;
+      svg.dataset.vb = "1";
+      svg.setAttribute("viewBox", `${(VIEW_W - viewW) / 2} ${vbY} ${viewW} ${vbH}`);
+    }
+    updateView();
 
     let length = 0;
     let crossLength = 0;
@@ -333,6 +529,13 @@
     let travel = 0;
 
     function measure() {
+      if (mainTrack || crossTrack) {
+        updateView();
+        if (mainTrack) mainTrack.measure();
+        if (crossTrack) crossTrack.measure();
+        apply();
+        return;
+      }
       let unitWidth = 0;
       let crossUnitWidth = 0;
       try {
@@ -363,6 +566,11 @@
     }
 
     function apply() {
+      if (mainTrack || crossTrack) {
+        if (mainTrack) mainTrack.apply(wrap(travel, mainTrack.stepLength() || 1));
+        if (crossTrack) crossTrack.apply(wrap(-travel, crossTrack.stepLength() || 1));
+        return;
+      }
       if (!stepLength) return;
       const offset = wrap(travel, stepLength);
       head.setAttribute("startOffset", String(offset));
@@ -380,7 +588,10 @@
     }
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
-        if (!stepLength) measure();
+        if (mainTrack || crossTrack) {
+          updateView();
+          apply();
+        } else if (!stepLength) measure();
       }).observe(root);
     }
 
@@ -426,7 +637,7 @@
         }
 
         const v = baseSpeed * hoverScale + fling + boost;
-        if (Math.abs(v) >= 0.01 && length > 0) {
+        if (Math.abs(v) >= 0.01 && (length > 0 || mainTrack)) {
           travel += v * dt;
           apply();
         }
@@ -485,7 +696,7 @@
           if (turn < -Math.PI) turn += Math.PI * 2;
           delta = turn * radius;
         } else {
-          const scale = VIEW_W / (svg.getBoundingClientRect().width || VIEW_W);
+          const scale = viewW / (svg.getBoundingClientRect().width || viewW);
           delta = ((e.clientX - lastX) * Math.cos(angle) + (e.clientY - lastY) * Math.sin(angle)) * scale;
         }
         travel += delta;

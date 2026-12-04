@@ -11,9 +11,9 @@ window.RT = window.RT || {};
   RT.$$ = (selector) => [...document.querySelectorAll(selector)];
 
   RT.CATEGORIES = {
-    PDM: "Product Desiging and Manufacturing",
-    AEC: "Architecture, Engineering, and Construction",
-    SPECIAL: "Professional Courses",
+    PDM: "PDM",
+    AEC: "AEC",
+    SPECIAL: "Special Courses",
   };
 
   const { PDM, AEC, SPECIAL } = RT.CATEGORIES;
@@ -868,6 +868,88 @@ window.RT = window.RT || {};
     ["Consumer housing", "Industrial design", "Fusion 360", "Sample form modelling."],
     ["Surface body", "Industrial design", "CATIA", "Sample surface modelling."],
   ];
+
+  /* Image shown on each course card (Services page).
+     Files live in /assets/images/courses/. To use a real photo or screenshot, just
+     save it in that folder with the same name as below but ending .jpg or .png
+     (e.g. fusion-360.jpg). It is used automatically; the drawn .svg is the fallback. */
+  RT.COURSE_IMAGES = {
+    "autocad": "autocad.jpg",
+    "revit-architecture-structure-mep": "revit-architecture-structure-mep.jpg",
+    "tekla-structures": "tekla-structures.jpg",
+    "sketchup-pro": "sketchup-pro.jpg",
+    "rhinoceros": "rhinoceros.jpg",
+    "grasshopper": "grasshopper.jpg",
+    "catia": "catia.jpg",
+    "inventor-professional": "inventor-professional.jpg",
+    "ilogic-programming": "ilogic-programming.jpg",
+    "fusion-360": "fusion-360.jpg",
+    "nav-nirman": "nav-nirman.jpg",
+    "rachnakar": "rachnakar.jpg",
+    "lakshya-nirman": "lakshya-nirman.jpg",
+    "code-warrior": "code-warrior.jpg",
+    "Prayojanarthak Nirmann": "prayojanarthak-nirman.svg",
+  };
+
+  /* Client ribbons. `label` is the short on-ribbon text used until a logo file is
+     supplied. To switch an entry to its real logo, drop the file in assets/logos/ and set
+     e.g.  logo: "/assets/logos/siemens.svg"  (SVG or transparent PNG; optional `aspect`
+     = width/height, and `raw: true` if the file is already the correct light/dark variant).
+     Missing/broken files fall back to the text label automatically. */
+  RT.CLIENT_RIBBONS = {
+    companies: [
+      { name: "Larsen & Toubro (L&T)", label: "L&T", logo: null },
+      { name: "Worley", label: "Worley", logo: null },
+      { name: "Bajaj", label: "Bajaj", logo: null },
+      { name: "INOXCVA", label: "INOXCVA", logo: null },
+      { name: "Tata", label: "Tata", logo: null },
+      { name: "Reliance Industries Limited", label: "Reliance", logo: null },
+      { name: "ABB", label: "ABB", logo: null },
+      { name: "Adani", label: "Adani", logo: null },
+      { name: "Linde", label: "Linde", logo: null },
+      { name: "Apollo Tyres", label: "Apollo Tyres", logo: null },
+      { name: "CEAT", label: "CEAT", logo: null },
+      { name: "Aditya Birla Group", label: "Aditya Birla", logo: null },
+      { name: "Schneider Electric", label: "Schneider Electric", logo: null },
+      { name: "Siemens", label: "Siemens", logo: null },
+      { name: "MG", label: "MG", logo: null },
+      { name: "Alstom", label: "Alstom", logo: null },
+      { name: "Hitachi", label: "Hitachi", logo: null },
+      { name: "CONMAT", label: "CONMAT", logo: null },
+      { name: "Panasonic", label: "Panasonic", logo: null },
+      { name: "Polycab", label: "Polycab", logo: null },
+      { name: "Elecon", label: "Elecon", logo: null },
+      { name: "NESCO", label: "NESCO", logo: null },
+      { name: "Adroit", label: "Adroit", logo: null },
+      { name: "Geo Designs & Research Pvt. Ltd. (GDR)", label: "GDR", logo: null },
+    ],
+    government: [
+      { name: "Government of India", label: "Govt. of India", logo: null },
+      { name: "Government of Gujarat", label: "Govt. of Gujarat", logo: null },
+      { name: "ISRO", label: "ISRO", logo: null },
+      { name: "Indian Railways", label: "Indian Railways", logo: null },
+      { name: "Gujarat Urban Development Company Limited (GUDC)", label: "GUDC", logo: null },
+      { name: "Gujarat Infrastructure Development Board (GIDB)", label: "GIDB", logo: null },
+      { name: "Gujarat Energy Transmission Corporation Limited (GETCO)", label: "GETCO", logo: null },
+      { name: "Airports Authority of India (AAI)", label: "AAI", logo: null },
+      { name: "Madhya Gujarat Vij Company Limited (MGVCL)", label: "MGVCL", logo: null },
+      { name: "Ministry of Science and Technology", label: "Ministry of S&T", logo: null },
+      { name: "Gujarat Institute of Disaster Management (GIDM)", label: "GIDM", logo: null },
+      { name: "Sardar Sarovar Narmada Nigam Limited (SSNNL)", label: "SSNNL", logo: null },
+      { name: "Oil and Natural Gas Corporation (ONGC)", label: "ONGC", logo: null },
+      { name: "Forest Department, Gujarat", label: "Forest Dept.", logo: null },
+      { name: "Town Planning and Valuation Department, Gujarat", label: "Town Planning Dept.", logo: null },
+      { name: "Gujarat State Petronet Limited (GSPL)", label: "GSPL", logo: null },
+      { name: "Directorate of Technical Education, Gujarat", label: "DTE Gujarat", logo: null },
+      { name: "Gujarat Maritime Board", label: "Gujarat Maritime Board", logo: null },
+      { name: "Vadodara Urban Development Authority (VUDA)", label: "VUDA", logo: null },
+      { name: "Ahmedabad Urban Development Authority (AUDA)", label: "AUDA", logo: null },
+      { name: "Roads and Buildings Department, Gujarat", label: "R&B Dept.", logo: null },
+      { name: "Gujarat State Police Housing Corporation Limited (GSPHCL)", label: "GSPHCL", logo: null },
+      { name: "Gujarat Industrial Development Corporation (GIDC)", label: "GIDC", logo: null },
+      { name: "Directorate of Employment and Training, Gujarat", label: "DET Gujarat", logo: null },
+    ],
+  };
 
   RT.MARQUEE_LABELS = [
     "Architecture",
