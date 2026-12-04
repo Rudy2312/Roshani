@@ -210,9 +210,8 @@
   <section id="page-contact" class="page-view iq-page" style="display:none">
   <div class="iq-page-inner">
 
-    <!-- Back button -->
     <a class="iq-back" href="/" data-route="/" aria-label="Back to Home">
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 14L6 9l5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 14L6 9l5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Back to Home
     </a>
 
@@ -220,90 +219,47 @@
 
       <!-- Left panel -->
       <div class="iq-panel-left">
-        <div class="eyebrow iq-eyebrow">Send Inquiry</div>
+        <div class="iq-eyebrow">Send Inquiry</div>
         <h2 class="iq-heading">Let's talk<br>about your<br>goals.</h2>
-        <p class="iq-desc">Whether you want to enrol in a course, hire our team, or just ask a question — we're here for you.</p>
-
-        <div class="iq-contact-cards">
-          <a class="iq-contact-card" href="tel:+919408788205">
-            <span class="iq-contact-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.42 2 2 0 0 1 3.6 1.26h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.85a16 16 0 0 0 6 6l.86-.86a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.72 16z"/></svg>
-            </span>
-            <div>
-              <span class="iq-contact-label">Phone</span>
-              <span class="iq-contact-val">+91 94087 88205</span>
-            </div>
-          </a>
-          <a class="iq-contact-card" href="https://roshani.net/" target="_blank" rel="noopener">
-            <span class="iq-contact-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            </span>
-            <div>
-              <span class="iq-contact-label">Website</span>
-              <span class="iq-contact-val">roshani.net</span>
-            </div>
-          </a>
-          <div class="iq-contact-card">
-            <span class="iq-contact-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            </span>
-            <div>
-              <span class="iq-contact-label">Address</span>
-              <span class="iq-contact-val">Technology Park Roshani, Vadodara</span>
-            </div>
-          </div>
+        <p class="iq-desc">Fill in the form and our team will get back to you within one business day.</p>
+        <div class="iq-badges">
+          <span class="iq-badge">📍 Vadodara, Gujarat</span>
+          <span class="iq-badge">📞 +91 94087 88205</span>
+          <span class="iq-badge">🌐 roshani.net</span>
         </div>
       </div>
 
-      <!-- Right panel: form card -->
+      <!-- Right panel -->
       <div class="iq-panel-right">
-
-        <!-- Tabs -->
-        <div class="iq-tabs2" role="tablist" aria-label="Enquiry type">
-          <button class="iq-tab2 on" role="tab" data-t="course" aria-selected="true" type="button">Course Enquiry</button>
-          <button class="iq-tab2" role="tab" data-t="service" aria-selected="false" type="button">Service / Hire</button>
-          <button class="iq-tab2" role="tab" data-t="general" aria-selected="false" type="button">General</button>
+        <div class="iq-form-header">
+          <span class="iq-form-title">Course Enquiry</span>
         </div>
-
         <form id="qa" class="iq-form2" novalidate data-type="course">
 
-          <!-- Name + Email row -->
           <div class="iq-row">
             <div class="iq-field">
-              <label for="iq-name">Full Name</label>
+              <label for="iq-name"><span class="iq-label-icon">👤</span> Full Name</label>
               <input id="iq-name" name="name" type="text" placeholder="John Smith" autocomplete="name">
               <span class="er" aria-live="polite"></span>
             </div>
             <div class="iq-field">
-              <label for="iq-email">Email Address</label>
+              <label for="iq-email"><span class="iq-label-icon">✉️</span> Email Address</label>
               <input id="iq-email" name="email" type="email" placeholder="john@example.com" autocomplete="email">
               <span class="er" aria-live="polite"></span>
             </div>
           </div>
 
-          <!-- Phone -->
-          <div class="iq-field">
-            <label for="iq-phone">Phone Number</label>
-            <div class="iq-phone-wrap">
-              <span class="iq-phone-prefix">+91</span>
-              <input id="iq-phone" name="phone" type="tel" placeholder="94087 88205" autocomplete="tel">
-            </div>
-            <span class="er" aria-live="polite"></span>
-          </div>
-
-          <!-- Course-only fields -->
-          <div class="iq-row iq-course-row">
+          <div class="iq-row">
             <div class="iq-field">
-              <label for="iq-course">Course</label>
-              <div class="iq-select-wrap">
-                <select id="iq-course" name="course">
-                  <option value="">Choose a course…</option>
-                </select>
+              <label for="iq-phone"><span class="iq-label-icon">📱</span> Phone Number</label>
+              <div class="iq-phone-wrap">
+                <span class="iq-phone-prefix">+91</span>
+                <input id="iq-phone" name="phone" type="tel" placeholder="94087 88205" autocomplete="tel">
               </div>
               <span class="er" aria-live="polite"></span>
             </div>
             <div class="iq-field">
-              <label for="iq-mode">Learning Mode</label>
+              <label for="iq-mode"><span class="iq-label-icon">🎓</span> Learning Mode</label>
               <div class="iq-select-wrap">
                 <select id="iq-mode" name="mode">
                   <option value="">Not sure yet</option>
@@ -314,24 +270,26 @@
             </div>
           </div>
 
-          <!-- Service/General interest -->
-          <div class="iq-field iq-interest-row" style="display:none">
-            <label for="iq-interest">What are you interested in?</label>
-            <input id="iq-interest" name="interest" type="text" placeholder="e.g. BIM consulting, custom training…">
+          <div class="iq-field iq-course-row">
+            <label for="iq-course"><span class="iq-label-icon">📚</span> Course</label>
+            <div class="iq-select-wrap">
+              <select id="iq-course" name="course">
+                <option value="">Choose a course…</option>
+              </select>
+            </div>
             <span class="er" aria-live="polite"></span>
           </div>
 
-          <!-- Message -->
           <div class="iq-field">
-            <label for="iq-msg">Message <span class="iq-opt">(optional)</span></label>
-            <textarea id="iq-msg" name="msg" rows="4" placeholder="Tell us a bit more about what you're looking for…"></textarea>
+            <label for="iq-msg"><span class="iq-label-icon">💬</span> Message <span class="iq-opt">(optional)</span></label>
+            <textarea id="iq-msg" name="msg" rows="2" placeholder="Anything else you'd like us to know…"></textarea>
           </div>
 
           <div class="iq-status" aria-live="polite"></div>
 
           <button class="btn p iq-submit" type="submit">
             Send Enquiry
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
           </button>
         </form>
       </div>

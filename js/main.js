@@ -462,42 +462,24 @@
   }
 
   function initInquirySection() {
-    const form = $('#qa');
+    const form = $(`"#qa`");
     if (!form) return;
-    const tabs = $$('.iq-tab2');
-    const courseRow = form.querySelectorAll('.iq-course-row');
-    const interestRow = form.querySelectorAll('.iq-interest-row');
+    // Always course type - no tabs
+    form.dataset.type = `"course`";
     const courseSelect = form.elements.course;
 
-    // Populate course dropdown from RT.COURSES
+    // Populate course dropdown
     if (courseSelect && COURSES) {
-      courseSelect.innerHTML = '<option value="">Select course</option>';
+      courseSelect.innerHTML = `"<option value=\`"\`">Choose a course\u2026</option>`";
       COURSES.forEach(c => {
-        const opt = document.createElement('option');
+        const opt = document.createElement(`"option`");
         opt.value = c[0];
         opt.textContent = c[1];
         courseSelect.appendChild(opt);
       });
     }
 
-    // Tab switching
-    tabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        tabs.forEach(t => { t.classList.remove('on'); t.setAttribute('aria-selected', 'false'); });
-        tab.classList.add('on');
-        tab.setAttribute('aria-selected', 'true');
-
-        const type = tab.dataset.t;
-        form.dataset.type = type;
-
-        // Toggle field visibility
-        courseRow.forEach(el => el.style.display = (type === 'course') ? '' : 'none');
-        interestRow.forEach(el => el.style.display = (type === 'course') ? 'none' : '');
-      });
-    });
-
-    // Form submission
-    form.addEventListener('submit', async (e) => {
+    form.addEventListener(`"submit`", async (e) => {
       e.preventDefault();
       if (validateInquiryForm(form)) {
         await submitInquiryForm(form);
