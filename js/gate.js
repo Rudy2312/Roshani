@@ -614,10 +614,8 @@
           if (!res.ok) throw new Error(out.error || "Sign up failed.");
           RT.currentUser = out.user;
           updateNavAuthUI();
-          pendingVerifyEmail = out.user.email;
-          infoBanner = `Account created! Verification code: ${out.verificationCode}`;
-          currentView = "verify";
-          renderAuthBox();
+          closeGate(false);
+          redirectToDashboard(out.user);
         } else if (currentView === "forgot") {
           const res = await fetch("/api/auth", {
             method: "POST",
