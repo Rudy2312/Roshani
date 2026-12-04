@@ -1321,14 +1321,17 @@ body.gate-on {
 .mh-gradient {
   position: relative;
   display: inline-block;
-  font-size: clamp(2.2rem, 10.5vw, 7rem);
+  max-width: 100%;
+  font-size: clamp(2rem, 6.2vw, 5rem);
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.06;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
   color: #292722;
   cursor: default;
   user-select: none;
   isolation: isolate;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .mh-gradient__layer {
@@ -1339,9 +1342,9 @@ body.gate-on {
   bottom: 0;
   background: linear-gradient(
     90deg,
-    #5227FF 0%,
-    #FF9FFC 50%,
-    #B497CF 100%
+    #C96D50 0%,
+    #174B3A 50%,
+    #C96D50 100%
   );
   background-size: 200% 100%;
   -webkit-background-clip: text;
@@ -1386,13 +1389,18 @@ body.gate-on {
 }
 
 h2.mh-gradient {
+  display: block;
   background: none;
   -webkit-background-clip: unset;
   background-clip: unset;
   color: #292722;
   -webkit-text-fill-color: #292722;
-  font-size: clamp(2.2rem, 10.5vw, 7rem);
   width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+  text-align: center;
+  font-size: clamp(2rem, 6.2vw, 5rem);
+  line-height: 1.1;
 }
 
 /* ==========================================================================

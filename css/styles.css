@@ -581,18 +581,21 @@ nav {
 }
 
 #hero h1 {
-  font-size: clamp(3rem, 10.5vw, 10rem);
-  max-width: 12ch;
+  width: 100%;
+  max-width: min(100%, 22ch);
+  font-size: clamp(2.5rem, 7vw, 6.5rem);
+  line-height: 1.04;
+  text-wrap: balance;
 }
 
 #hero h1 span {
-  display: inline-block;
-  overflow: hidden;
+  display: block;
+  overflow: visible;
   vertical-align: top;
 }
 
 #hero h1 i {
-  display: inline-block;
+  display: block;
   font-style: normal;
   transform: translateY(110%);
   animation: up 1s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
@@ -805,10 +808,11 @@ nav {
 }
 
 .big {
-  font-size: clamp(1.6rem, 4vw, 3.2rem);
-  line-height: 1.15;
+  max-width: 42ch;
+  font-size: clamp(1.3rem, 2.35vw, 2rem);
+  line-height: 1.4;
   letter-spacing: -0.02em;
-  max-width: 22ch;
+  text-wrap: pretty;
 }
 
 .big span {
