@@ -933,7 +933,7 @@ function createSeedData() {
         content: `Building Information Modelling (BIM) has shifted project delivery from isolated 2D drawings to shared, data-rich 3D models. When architectural, structural and MEP teams collaborate in a coordinated environment, clashes are resolved before site execution begins.\n\nKey practices for reliable BIM coordination include:\n\n1. Consistent shared coordinates and naming standards across disciplines.\n2. Clean parametric family creation with lightweight geometry.\n3. Regular clash-review cycles and automated schedule extraction.\n\nFor students and practising engineers alike, mastering both modelling accuracy and documentation standards is what turns software knowledge into project-ready capability.`,
         category: "BIM and Architecture",
         tags: ["BIM", "Revit", "Digital Construction", "Coordination"],
-        featuredImage: "/assets/images/arch-bim.jpg",
+        featuredImage: "/assets/images/hero-bim.jpg",
         authorId: facultyId,
         authorName: "Roshani Technical Faculty",
         authorRole: "Faculty",
@@ -1009,7 +1009,7 @@ function createSeedData() {
         content: `Sustainability in engineering begins at the concept and modelling stage. Whether designing a building envelope with Rhino and Grasshopper or optimising a mechanical bracket for minimal mass, digital tools let engineers test efficiency early.\n\nParametric workflows allow designers to evaluate solar orientation, shading geometry and structural spans rapidly before committing to physical materials.\n\nClean, intentional engineering reduces waste across both construction and manufacturing lifecycles.`,
         category: "Sustainable Design and Innovation",
         tags: ["Sustainable Design", "Grasshopper", "Rhino 3D", "Green Engineering"],
-        featuredImage: "/assets/images/arch-bim.jpg",
+        featuredImage: "/assets/images/draw-model-build.jpg",
         authorId: adminId,
         authorName: "Roshani Editorial Team",
         authorRole: "Professional",
@@ -1181,11 +1181,31 @@ function getWritableFilePath() {
   return LOCAL_DB_PATH;
 }
 
+function ensureDemoAccounts(db) {
+  if (!Array.isArray(db.users)) db.users = [];
+
+  const demoEmails = new Set([
+    (process.env.ADMIN_EMAIL || "admin@roshani.net").trim().toLowerCase(),
+    "faculty@roshani.net",
+    "student@roshani.net",
+  ]);
+  const existingEmails = new Set(db.users.map((user) => String(user.email || "").trim().toLowerCase()));
+  const missingEmails = [...demoEmails].filter((email) => !existingEmails.has(email));
+  if (!missingEmails.length) return false;
+
+  const demoUsers = createSeedData().users.filter((user) => missingEmails.includes(user.email));
+  db.users.push(...demoUsers);
+  return demoUsers.length > 0;
+}
+
 async function loadDb() {
   if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
     try {
       const existing = await supabaseGet();
-      if (existing) return existing;
+      if (existing) {
+        if (ensureDemoAccounts(existing)) await saveDb(existing);
+        return existing;
+      }
       const seeded = createSeedData();
       await supabaseSet(seeded);
       return seeded;
@@ -1197,7 +1217,11 @@ async function loadDb() {
   if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
     try {
       const raw = await kvFetch("GET", KV_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const existing = JSON.parse(raw);
+        if (ensureDemoAccounts(existing)) await saveDb(existing);
+        return existing;
+      }
       const seeded = createSeedData();
       await kvFetch("SET", KV_KEY, JSON.stringify(seeded));
       return seeded;
@@ -1208,10 +1232,16 @@ async function loadDb() {
 
   const filePath = getWritableFilePath();
   if (fs.existsSync(filePath)) {
+    let existing;
     try {
-      return JSON.parse(fs.readFileSync(filePath, "utf8"));
+      existing = JSON.parse(fs.readFileSync(filePath, "utf8"));
     } catch {
-      // Corrupted file fallback
+      existing = null;
+    }
+
+    if (existing) {
+      if (ensureDemoAccounts(existing)) await saveDb(existing);
+      return existing;
     }
   }
 

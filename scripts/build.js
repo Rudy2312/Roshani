@@ -2,6 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
+const { buildExport, verifyExport } = require("./dashboard");
 
 const ROOT = path.resolve(__dirname, "..");
 const DIST = path.join(ROOT, "dist");
@@ -91,12 +92,8 @@ const requiredFiles = [
   "assets/images/team-ujala-d-shah-cutout.webp",
   "assets/images/team-ujala-d-shah.webp",
 
-  // Dashboard files
-  "dashboard/index.html",
-  "dashboard/student/index.html",
-  "dashboard/faculty/index.html",
-  "dashboard/admin/index.html",
-  "dashboard/roshani-logo.jpg",
+  // Dashboard files are verified separately after the dashboard is copied
+  // into dist/ (see verifyExport below).
 ];
 
 for (const rel of requiredFiles) {
@@ -120,6 +117,25 @@ fs.copyFileSync(
 copyRecursive(path.join(ROOT, "css"), path.join(DIST, "css"));
 copyRecursive(path.join(ROOT, "js"), path.join(DIST, "js"));
 copyRecursive(path.join(ROOT, "assets"), path.join(DIST, "assets"));
-copyRecursive(path.join(ROOT, "dashboard"), path.join(DIST, "dashboard"));
+
+// Dashboard: on Vercel (or BUILD_DASHBOARD=1) build a fresh export from
+// dashboard-src/ so the deployed dashboard can never be out of sync with the
+// source or missing hashed CSS/JS files. Otherwise use the committed export.
+let dashboardSource = path.join(ROOT, "dashboard");
+if (process.env.VERCEL || process.env.BUILD_DASHBOARD === "1") {
+  try {
+    dashboardSource = buildExport();
+    console.log("Dashboard built fresh from dashboard-src/");
+  } catch (err) {
+    console.warn(`WARNING: fresh dashboard build failed (${err.message}).`);
+    console.warn("Falling back to the committed dashboard/ export.");
+  }
+}
+copyRecursive(dashboardSource, path.join(DIST, "dashboard"));
+
+// Fail the build (instead of deploying an unstyled dashboard) if any page
+// references a CSS/JS/image file that is not present.
+const checkedRefs = verifyExport(path.join(DIST, "dashboard"));
+console.log(`Dashboard verified: ${checkedRefs} asset references resolved.`);
 
 console.log("Production build succeeded -> dist/");

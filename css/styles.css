@@ -192,20 +192,6 @@ section {
   background: linear-gradient(90deg, #4A4D2B, #C4552F, #D9BE98);
 }
 
-.sw {
-  display: flex;
-  height: 8px;
-}
-
-.sw i {
-  flex: 1;
-  transition: flex 0.5s;
-}
-
-.sw i:hover {
-  flex: 3;
-}
-
 /* ==========================================================================
    Header & Gooey Navigation
    ========================================================================== */

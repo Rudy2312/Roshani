@@ -85,15 +85,6 @@
   line-height: 1.6;
 }
 
-.auth-left-sw {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 7px;
-  background: linear-gradient(90deg, #18382B 20%, #244C3A 20% 40%, #F6F0E4 40% 60%, #C96B50 60% 80%, #DF9278 80%);
-}
-
 .auth-right {
   display: flex;
   align-items: center;
