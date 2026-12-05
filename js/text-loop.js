@@ -605,12 +605,12 @@
     const sign = props.direction === "reverse" ? -1 : 1;
     const baseSpeed = reduced ? 0 : Math.max(0, props.speed) * sign;
     const angle = (mainAngle * Math.PI) / 180;
-    const circular = !custom && props.shape === "circle";
+    const circular = !custom && props.shape === "wave";
     const radius = circleRadius(props.curviness, props.ribbonWidth);
     const boosting = props.scrollBoost > 0 && !reduced;
 
     let hoverScale = 1;
-    let hoverTarget = 1;
+    let hoverTarget = 1;  
     let fling = 0;
     let boost = 0;
     let scrollVelocity = 0;
