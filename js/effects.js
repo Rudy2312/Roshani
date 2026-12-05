@@ -397,181 +397,207 @@
   };
 
   /* --------------------------------------------------------------------------
-     Gooey Nav (Configurable), Scroll-Spy, Cursor & Magnetic Interactions
+     Rubber Segment Navigation, Scroll-Spy, Cursor & Magnetic Interactions
      -------------------------------------------------------------------------- */
-  RT.createGooeyNav = function (container, options) {
+  RT.createRubberSegment = function (container, options) {
     if (!container) return null;
 
     const config = Object.assign(
       {
         initialActiveIndex: 0,
-        theme: "dark",
-        size: "md",
-        frame: true,
-        particleCount: 15,
-        spread: 56,
-        animationTime: 600,
-        timeVariance: 300,
-        gooeyness: 0.5,
-        wobble: 0.5,
-        hoverEffect: true,
-        onChange: null,
+        speed: 560,
+        stretch: 10,
+        squash: 7,
+        glide: 0.72,
       },
       options || {}
     );
 
-    container.dataset.theme = config.theme;
-    container.dataset.size = config.size;
-    container.dataset.frame = String(config.frame);
-
-    // Tune SVG gooey filter blur from gooeyness (0..1)
-    const blurNode = $("#goo feGaussianBlur");
-    if (blurNode) {
-      blurNode.setAttribute("stdDeviation", (3 + config.gooeyness * 6).toFixed(1));
-    }
-
-    const links = [...container.querySelectorAll("a")];
+    container.dataset.theme = "dark";
+    container.dataset.size = "md";
+    container.dataset.frame = "true";
+    const links = [...container.querySelectorAll("a[data-route]")];
     if (!links.length) return null;
 
-    const layer = document.createElement("span");
-    layer.className = "gn-l";
-    layer.innerHTML = '<span class="gn-b"></span>';
-    container.prepend(layer);
-    const blob = layer.firstChild;
+    const thumb = document.createElement("span");
+    thumb.className = "rubber-nav-thumb";
+    thumb.setAttribute("aria-hidden", "true");
+    container.prepend(thumb);
 
-    let activeIndex = Math.max(0, Math.min(config.initialActiveIndex, links.length - 1));
-    links.forEach((a, idx) => a.classList.toggle("act", idx === activeIndex));
+    const initialActiveIndex = Math.max(
+      0,
+      Math.min(config.initialActiveIndex, links.length - 1)
+    );
+    let activeIndex = -1;
+    let animation = null;
+    let positioned = false;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const moveBlob = (el, withWobble, instant) => {
-      if (!el) {
-        blob.style.opacity = 0;
+    const positionThumb = (animate) => {
+      const link = links[activeIndex];
+      if (!link) return;
+      const targetRect = link.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      if (!targetRect.width || !targetRect.height) return;
+
+      const target = {
+        x: targetRect.left - containerRect.left - container.clientLeft,
+        y: targetRect.top - containerRect.top - container.clientTop,
+        width: targetRect.width,
+        height: targetRect.height,
+      };
+      if (!positioned || !animate || reduced) {
+        animation?.cancel();
+        Object.assign(thumb.style, {
+          width: `${target.width}px`,
+          height: `${target.height}px`,
+          transform: `translate3d(${target.x}px, ${target.y}px, 0)`,
+          opacity: "1",
+        });
+        positioned = true;
         return;
       }
-      const r = el.getBoundingClientRect();
-      const p = container.getBoundingClientRect();
-      if (!r.width) return;
 
-      const x = r.left - p.left;
-      if (instant) {
-        blob.style.transition = "none";
-      }
-      blob.style.opacity = 1;
-      blob.style.width = r.width + "px";
-      blob.style.transform = `translateX(${x}px)`;
-      if (instant) {
-        void blob.offsetWidth;
-        blob.style.transition = "";
-      }
+      const currentRect = thumb.getBoundingClientRect();
+      const start = {
+        x: currentRect.left - containerRect.left - container.clientLeft,
+        y: currentRect.top - containerRect.top - container.clientTop,
+        width: currentRect.width,
+        height: currentRect.height,
+      };
+      animation?.cancel();
+      const overshootX =
+        target.x + (target.x - start.x) * (1 - config.glide) * 0.12;
+      const vertical =
+        window.getComputedStyle(container).flexDirection === "column";
+      const midWidth = vertical
+        ? target.width * (1 - config.squash / 100)
+        : Math.max(start.width, target.width) * (1 + config.stretch / 100);
+      const midHeight = vertical
+        ? Math.max(start.height, target.height) * (1 + config.stretch / 100)
+        : target.height * (1 - config.squash / 100);
+      const overshootY =
+        target.y + (target.y - start.y) * (1 - config.glide) * 0.12;
+      Object.assign(thumb.style, {
+        opacity: "1",
+        width: `${start.width}px`,
+        height: `${start.height}px`,
+        transform: `translate3d(${start.x}px, ${start.y}px, 0)`,
+      });
 
-      if (withWobble && !instant && config.wobble > 0 && !reducedMotion) {
-        const sx = 1 + config.wobble * 0.16;
-        const sy = 1 - config.wobble * 0.14;
-        blob.animate(
+      if (typeof thumb.animate === "function") {
+        animation = thumb.animate(
           [
-            { transform: `translateX(${x}px) scale(1, 1)` },
-            { transform: `translateX(${x}px) scale(${sx}, ${sy})` },
-            { transform: `translateX(${x}px) scale(0.96, 1.04)` },
-            { transform: `translateX(${x}px) scale(1, 1)` },
-          ],
-          { duration: 420, easing: "cubic-bezier(.34,1.56,.64,1)" }
-        );
-      }
-    };
-
-    const burst = (el) => {
-      if (reducedMotion || config.particleCount <= 0) return;
-      const r = el.getBoundingClientRect();
-      const p = container.getBoundingClientRect();
-      const x = r.left - p.left + r.width / 2;
-      const y = p.height / 2;
-
-      for (let i = 0; i < config.particleCount; i++) {
-        const dot = document.createElement("i");
-        dot.className = "gn-p";
-        dot.style.left = x + "px";
-        dot.style.top = y + "px";
-        layer.appendChild(dot);
-
-        const angle = Math.random() * Math.PI * 2;
-        const dist = config.spread * (0.4 + Math.random());
-        const duration =
-          config.animationTime + (Math.random() - 0.5) * 2 * config.timeVariance;
-        const anim = dot.animate(
-          [
-            { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
             {
-              transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px),calc(-50% + ${Math.sin(angle) * dist}px)) scale(0)`,
-              opacity: 0.9,
+              offset: 0,
+              width: `${start.width}px`,
+              height: `${start.height}px`,
+              transform: `translate3d(${start.x}px, ${start.y}px, 0)`,
+            },
+            {
+              offset: 0.68,
+              width: `${midWidth}px`,
+              height: `${midHeight}px`,
+              transform: `translate3d(${overshootX}px, ${overshootY}px, 0)`,
+              easing: "cubic-bezier(.22, .82, .25, 1)",
+            },
+            {
+              offset: 0.86,
+              width: `${target.width}px`,
+              height: `${target.height}px`,
+              transform: `translate3d(${target.x}px, ${target.y}px, 0)`,
+              easing: "cubic-bezier(.34, 1.2, .64, 1)",
+            },
+            {
+              offset: 1,
+              width: `${target.width}px`,
+              height: `${target.height}px`,
+              transform: `translate3d(${target.x}px, ${target.y}px, 0)`,
             },
           ],
-          { duration: Math.max(150, duration), easing: "cubic-bezier(.2,.7,.2,1)" }
+          {
+            duration: Math.max(0, config.speed),
+            easing: "cubic-bezier(.22, .8, .24, 1)",
+            fill: "forwards",
+          }
         );
-        anim.onfinish = () => dot.remove();
-        setTimeout(() => dot.remove(), Math.max(150, duration) + 100);
-      }
-    };
-
-    const setActive = (index, triggerBurst) => {
-      if (index < 0 || index >= links.length) return;
-      activeIndex = index;
-      links.forEach((a, idx) => a.classList.toggle("act", idx === index));
-      moveBlob(links[index], triggerBurst);
-      if (triggerBurst) burst(links[index]);
-      if (typeof config.onChange === "function") {
-        config.onChange(index, {
-          label: links[index].textContent.trim(),
-          href: links[index].getAttribute("href"),
+        animation.onfinish = () => {
+          Object.assign(thumb.style, {
+            width: `${target.width}px`,
+            height: `${target.height}px`,
+            transform: `translate3d(${target.x}px, ${target.y}px, 0)`,
+          });
+          animation?.cancel();
+          animation = null;
+        };
+      } else {
+        Object.assign(thumb.style, {
+          transition: `transform ${config.speed}ms cubic-bezier(.22, .8, .24, 1), width ${config.speed}ms cubic-bezier(.22, .8, .24, 1), height ${config.speed}ms cubic-bezier(.22, .8, .24, 1)`,
+          width: `${target.width}px`,
+          height: `${target.height}px`,
+          transform: `translate3d(${target.x}px, ${target.y}px, 0)`,
         });
       }
+      positioned = true;
     };
 
-    links.forEach((a, idx) => {
-      if (config.hoverEffect) {
-        a.addEventListener("mouseenter", () => moveBlob(a, false));
-      }
-      a.addEventListener("click", () => {
-        setActive(idx, true);
+    const setActive = (index, animate) => {
+      if (index < 0 || index >= links.length) return;
+      if (index === activeIndex) return;
+      activeIndex = index;
+      links.forEach((link, idx) => {
+        link.classList.toggle("act", idx === index);
+        if (idx === index) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
       });
+      positionThumb(animate);
+    };
+
+    links.forEach((link, idx) => {
+      link.addEventListener("click", () => setActive(idx, true));
     });
 
-    container.addEventListener("mouseleave", () => moveBlob(links[activeIndex], false, false));
-    window.addEventListener("resize", () => moveBlob(links[activeIndex], false, true));
-    window.addEventListener("load", () => moveBlob(links[activeIndex], false, true));
+    const handleResize = () => positionThumb(false);
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("load", handleResize);
+    const observer =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(handleResize)
+        : null;
+    observer?.observe(container);
+    links.forEach((link) => observer?.observe(link));
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => moveBlob(links[activeIndex], false, true));
+      document.fonts.ready.then(handleResize);
     }
-    moveBlob(links[activeIndex], false, true);
-    requestAnimationFrame(() => moveBlob(links[activeIndex], false, true));
+    setActive(initialActiveIndex, false);
+    requestAnimationFrame(handleResize);
 
-    return { setActive, getActiveLink: () => links[activeIndex] };
+    return {
+      setActive: (index) => setActive(index, true),
+      getActiveLink: () => links[activeIndex],
+    };
   };
 
-  function initGooeyNavAndScrollSpy() {
+  function initRubberSegmentAndScrollSpy() {
     const lk = $("#lk");
-    const gooey = RT.createGooeyNav(lk, {
+    const segment = RT.createRubberSegment(lk, {
       initialActiveIndex: 0,
-      theme: "dark",
-      size: "md",
-      frame: true,
-      particleCount: 15,
-      spread: 56,
-      animationTime: 600,
-      timeVariance: 300,
-      gooeyness: 0.5,
-      wobble: 0.5,
-      hoverEffect: true,
+      speed: 560,
+      stretch: 10,
+      squash: 7,
+      glide: 0.72,
     });
 
     const links = lk ? [...lk.querySelectorAll("a[data-route]")] : [];
-    RT.syncGooeyNavRoute = (path) => {
-      if (!gooey || !links.length) return;
+    RT.syncRubberSegmentRoute = (path) => {
+      if (!segment || !links.length) return;
       const base = path.startsWith("/blogs")
         ? "/blogs"
         : path.startsWith("/courses")
         ? "/services"
         : path;
       const idx = links.findIndex((a) => a.dataset.route === base);
-      if (idx >= 0) gooey.setActive(idx, false);
+      if (idx >= 0) segment.setActive(idx);
     };
   }
 
@@ -733,17 +759,11 @@
   }
 
   RT.initEffects = function () {
-    $$(".sw").forEach((swatch) => {
-      swatch.innerHTML = ["#18382B", "#244C3A", "#F6F0E4", "#C96B50", "#DF9278"]
-        .map((c) => `<i style="background:${c}"></i>`)
-        .join("");
-    });
-
     initLoader();
     initHeroCanvas();
     initScrollEffects();
     initMaskedHeading();
-    initGooeyNavAndScrollSpy();
+    initRubberSegmentAndScrollSpy();
     initCursorAndHoverEffects();
   };
 })(window.RT);

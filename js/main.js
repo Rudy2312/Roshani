@@ -99,6 +99,10 @@
     }
   };
 
+  function coursePath(slug) {
+    return `/courses/${encodeURIComponent(slug)}`;
+  }
+
   function renderCourses() {
     const queryEl = $("#q");
     const sortEl = $("#so");
@@ -128,7 +132,7 @@
           ).replace(/\.[^.]+$/, "");
           const thumbSrc = `/assets/images/courses/${imgBase}.jpg`;
           return `<article class="cc rv in">
-            <a class="cc-course-link" href="/courses/${c[0]}" data-route="/courses/${c[0]}" aria-label="View ${c[1]} course details"></a>
+            <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${c[1]} course details"></a>
             <div class="th"><img src="${thumbSrc}" data-b="${imgBase}" data-n="0" onerror="RT.courseImgFallback(this)" alt="${c[1]}" loading="lazy"></div>
             <div class="cb">
               <small>${c[2]}</small>
@@ -654,9 +658,8 @@
 
     if (path === "/login" || path === "/signup") {
       if (RT.currentUser) {
-        const dest = RT.getDashboardUrl ? RT.getDashboardUrl(RT.currentUser) : "/dashboard/student/";
-        window.location.replace(dest);
-        return;
+        history.replaceState(null, "", "/dashboard");
+        path = "/dashboard";
       } else {
         if (RT.openAuthScreen) RT.openAuthScreen(path === "/signup" ? "signup" : "login");
         return;
@@ -667,7 +670,7 @@
 
     hideAllPages();
 
-    if (RT.syncGooeyNavRoute) RT.syncGooeyNavRoute(path);
+    if (RT.syncRubberSegmentRoute) RT.syncRubberSegmentRoute(path);
 
     if (path === "/dashboard") {
       if (!RT.currentUser) {
@@ -675,8 +678,10 @@
         if (RT.openAuthScreen) RT.openAuthScreen("login", "Please sign in to access your dashboard.");
         return;
       }
-      const dest = RT.getDashboardUrl ? RT.getDashboardUrl(RT.currentUser) : "/dashboard/student/";
-      window.location.replace(dest);
+      $("#pt").style.display = "block";
+      window.scrollTo({ top: 0, behavior: "instant" });
+      RT.renderPortal();
+      document.title = "Dashboard – Roshani Technologies";
       return;
     }
 
@@ -720,7 +725,7 @@
     }
 
     if (path.startsWith("/courses/")) {
-      const slug = path.slice(9);
+      const slug = decodeURIComponent(path.slice(9));
       const course = COURSES.find((c) => c[0] === slug);
       if (course) {
         const related = COURSES.filter((x) => x[2] === course[2] && x !== course).slice(0, 3);
@@ -743,7 +748,7 @@
               <p class="note">Use our enquiry form and our team will respond with schedule options.</p>
               <p><a class="btn p" href="/contact" data-route="/contact" data-course-slug="${course[0]}">Enquire Now</a></p>
               <h3 style="margin:34px 0 12px">Related courses</h3>
-              ${related.map((r) => `<p><a href="/courses/${r[0]}" data-route="/courses/${r[0]}" style="color:var(--or)">${r[1]} →</a></p>`).join("")}
+              ${related.map((r) => `<p><a href="${coursePath(r[0])}" data-route="${coursePath(r[0])}" style="color:var(--or)">${r[1]} →</a></p>`).join("")}
             </div>
           </div>`;
 
@@ -761,19 +766,6 @@
 
   function navigate(targetPath) {
     if (!targetPath) return;
-    if (targetPath === "/dashboard" || targetPath.startsWith("/dashboard/")) {
-      if (targetPath === "/dashboard" && !RT.currentUser) {
-        history.pushState(null, "", "/login");
-        route();
-        return;
-      }
-      const dest =
-        targetPath === "/dashboard" && RT.getDashboardUrl
-          ? RT.getDashboardUrl(RT.currentUser)
-          : targetPath;
-      window.location.href = dest;
-      return;
-    }
     if (location.pathname !== targetPath || location.hash) {
       history.pushState(null, "", targetPath);
     }
@@ -818,9 +810,42 @@
     const ticker = $(".home-service-ticker");
     if (!ticker) return;
 
+    const carousel = ticker.closest(".home-service-carousel");
+    const previousButton = carousel && carousel.querySelector(".home-service-arrow--prev");
+    const nextButton = carousel && carousel.querySelector(".home-service-arrow--next");
     let isDragging = false;
     let startX = 0;
     let startScroll = 0;
+
+    function updateArrowVisibility() {
+      const maxScroll = ticker.scrollWidth - ticker.clientWidth;
+      const canScroll = maxScroll > 1;
+
+      if (previousButton) previousButton.hidden = !canScroll || ticker.scrollLeft <= 1;
+      if (nextButton) nextButton.hidden = !canScroll || maxScroll - ticker.scrollLeft <= 1;
+    }
+
+    function scrollByCard(direction) {
+      const card = ticker.querySelector(".home-service-card");
+      const group = ticker.querySelector(".home-service-group");
+      const gap = group ? parseFloat(getComputedStyle(group).columnGap) || 0 : 0;
+      const distance = card ? card.getBoundingClientRect().width + gap : ticker.clientWidth * 0.8;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      ticker.scrollBy({ left: direction * distance, behavior: reducedMotion ? "auto" : "smooth" });
+    }
+
+    if (previousButton) previousButton.addEventListener("click", () => scrollByCard(-1));
+    if (nextButton) nextButton.addEventListener("click", () => scrollByCard(1));
+    ticker.addEventListener("scroll", updateArrowVisibility, { passive: true });
+    window.addEventListener("resize", updateArrowVisibility);
+
+    if (window.ResizeObserver) {
+      const resizeObserver = new ResizeObserver(updateArrowVisibility);
+      resizeObserver.observe(ticker);
+      const track = ticker.querySelector(".home-service-track");
+      if (track) resizeObserver.observe(track);
+    }
 
     ticker.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -836,6 +861,7 @@
     ticker.addEventListener("pointermove", (e) => {
       if (!isDragging) return;
       ticker.scrollLeft = startScroll - (e.clientX - startX);
+      updateArrowVisibility();
     });
 
     const endDrag = (e) => {
@@ -849,6 +875,7 @@
 
     ticker.addEventListener("pointerup", endDrag);
     ticker.addEventListener("pointercancel", endDrag);
+    updateArrowVisibility();
   }
 
   /* --------------------------------------------------------------------------

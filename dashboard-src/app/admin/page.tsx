@@ -32,6 +32,7 @@ import {
   SupportTicketItem,
 } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
+import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
 
 function getInitials(fullName: string) {
@@ -44,7 +45,7 @@ function getInitials(fullName: string) {
 
 export default function AdminDashboardPage() {
   const { state, hydrated, setState, logAudit, pushNotification, resetAllData } = useLmsStore();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useDashboardTab("overview");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Add / Edit Student & Faculty Modal

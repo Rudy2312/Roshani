@@ -13,8 +13,8 @@ f:"ViewportBoundary"
 12:"MetadataBoundary"
 13:I[28832,["$2"],"$12"]
 15:I[98033,["$2"],"default",1]
-:HL["/dashboard/_next/static/chunks/40ed5dn2ej9f-.css","style"]
-:HL["/dashboard/_next/static/chunks/1vfedjl03j5qi.css","style"]
+:HL["/dashboard/_next/static/chunks/0aung2v8by74d.css","style"]
+:HL["/dashboard/_next/static/chunks/0diui06fs15zx.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap","style"]
 7:X
 8:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$Lb",null,{}],[["$","link","0",{"rel":"stylesheet","href":"/dashboard/_next/static/chunks/1vfedjl03j5qi.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/dashboard/_next/static/chunks/2ozp3_r_upjw9.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/dashboard/_next/static/chunks/2azog4os_-oko.js","async":true,"nonce":"$undefined"}]],["$","$Lc",null,{"children":["$","$d",null,{"name":"Next.MetadataOutlet","children":"$@e"}]}]]}],"p":false,"v":null}}]]

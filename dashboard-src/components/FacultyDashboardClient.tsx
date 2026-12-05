@@ -17,6 +17,7 @@ import {
 } from "@/components/Icons";
 import { QuizQuestion, SubmissionItem } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
+import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
 
 function getInitials(fullName: string) {
@@ -29,7 +30,7 @@ function getInitials(fullName: string) {
 
 export default function FacultyDashboardClient() {
   const { state, hydrated, setState, logAudit, pushNotification } = useLmsStore();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useDashboardTab("dashboard");
   const [searchQuery, setSearchQuery] = useState("");
   const [startedLectureId, setStartedLectureId] = useState<string | null>(null);
   const [copiedMeetLink, setCopiedMeetLink] = useState(false);

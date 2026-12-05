@@ -13,9 +13,9 @@ f:"/dashboard/_next/static/chunks/2azog4os_-oko.js"
 17:"MetadataBoundary"
 18:I[28832,["$2"],"$17"]
 19:I[1436,["$2"],"IconMark"]
-:HL["/dashboard/_next/static/chunks/40ed5dn2ej9f-.css","style"]
+:HL["/dashboard/_next/static/chunks/0aung2v8by74d.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap","style"]
-:HL["/dashboard/_next/static/chunks/1vfedjl03j5qi.css","style"]
+:HL["/dashboard/_next/static/chunks/0diui06fs15zx.css","style"]
 7:X
 a:X
 a:C
