@@ -154,14 +154,7 @@ export default function FacultyDashboardClient() {
       title: "Faculty Menu",
       items: [
         { id: "dashboard", label: "Dashboard", icon: <GridIcon /> },
-        { id: "my-courses", label: "My Courses", icon: <BookIcon /> },
         { id: "my-batches", label: "My Batches", icon: <LayersIcon /> },
-        {
-          id: "manage-lectures",
-          label: "Manage Lectures",
-          icon: <CalendarIcon />,
-          badge: state.lectures.length,
-        },
         { id: "live-classes", label: "Live Classes", icon: <VideoIcon /> },
         { id: "study-materials", label: "Study Materials", icon: <DocIcon /> },
         { id: "assignments", label: "Assignments", icon: <DocIcon /> },
@@ -586,20 +579,13 @@ export default function FacultyDashboardClient() {
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-bold text-[#003B3B]">Teaching Schedule</h2>
-                  <p className="text-xs text-[#244C3A]/75">Schedule sessions and start live streams</p>
+                  <p className="text-xs text-[#244C3A]/75">View assigned sessions and start live streams</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setAddLectureOpen(true)}
-                  className="rounded-full bg-[#244C3A] px-3 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-                >
-                  + Schedule Lecture
-                </button>
               </div>
 
               {filteredLectures.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-5 text-center text-xs text-[#244C3A]/75">
-                  No lectures scheduled yet. Click &ldquo;+ Schedule Lecture&rdquo; to add one.
+                  No lectures scheduled yet.
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -704,51 +690,6 @@ export default function FacultyDashboardClient() {
         </div>
       )}
 
-      {activeTab === "my-courses" && (
-        <div className="rounded-2xl border border-[#C9C4BA]/70 bg-[#FFFFFF] p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9C4BA]/50 pb-4">
-            <div>
-              <h1 className="text-lg font-bold text-[#003B3B]">My Assigned Courses</h1>
-              <p className="text-xs text-[#244C3A]/75">Courses created or assigned for teaching</p>
-            </div>
-            {controls.allowFacultyCourseCreation ? (
-              <button
-                type="button"
-                onClick={() => setAddCourseOpen(true)}
-                className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-              >
-                + Add Course
-              </button>
-            ) : (
-              <span className="rounded-full border border-[#C9C4BA] bg-[#F6F0E4] px-3.5 py-1 text-[11px] font-semibold text-[#244C3A]/75">
-                Courses Managed by Admin
-              </span>
-            )}
-          </div>
-          {state.courses.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
-              No courses yet. Click &ldquo;+ Add Course&rdquo; to enter course details.
-            </div>
-          ) : (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {state.courses.map((c) => (
-                <div key={c.id} className="rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-4">
-                  <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#244C3A]">
-                    {c.category}
-                  </span>
-                  <div className="mt-2.5 text-sm font-bold text-[#003B3B]">{c.title}</div>
-                  {c.subtitle && <p className="mt-1 text-xs text-[#244C3A]/80">{c.subtitle}</p>}
-                  <div className="mt-3 flex justify-between text-[11px] font-semibold text-[#C96B50]">
-                    <span>{c.batch}</span>
-                    <span>{c.learners} learners</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
       {activeTab === "my-batches" && (
         <div className="rounded-2xl border border-[#C9C4BA]/70 bg-[#FFFFFF] p-6">
           <div className="border-b border-[#C9C4BA]/50 pb-4">
@@ -778,26 +719,17 @@ export default function FacultyDashboardClient() {
         </div>
       )}
 
-      {(activeTab === "manage-lectures" || activeTab === "live-classes") && (
+      {activeTab === "live-classes" && (
         <div className="rounded-2xl border border-[#C9C4BA]/70 bg-[#FFFFFF] p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9C4BA]/50 pb-4">
             <div>
-              <h1 className="text-lg font-bold text-[#003B3B]">
-                {activeTab === "live-classes" ? "Live Classes Console" : "Manage Lectures"}
-              </h1>
-              <p className="text-xs text-[#244C3A]/75">Schedule sessions and launch Google Meet streams</p>
+              <h1 className="text-lg font-bold text-[#003B3B]">Live Classes Console</h1>
+              <p className="text-xs text-[#244C3A]/75">Launch Google Meet streams for scheduled classes</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setAddLectureOpen(true)}
-              className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-            >
-              + Schedule Lecture
-            </button>
           </div>
           {filteredLectures.length === 0 ? (
             <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
-              No lectures scheduled yet. Click &ldquo;+ Schedule Lecture&rdquo; to create one.
+              No live classes scheduled yet.
             </div>
           ) : (
             <div className="mt-5 space-y-3">

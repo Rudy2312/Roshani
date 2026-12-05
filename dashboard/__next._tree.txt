@@ -1,4 +1,4 @@
 :HL["/dashboard/_next/static/chunks/40ed5dn2ej9f-.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"ATv_F__vC5ewgzYoIyZiu","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"AgKKdwscngPQlZ-mQaaPp","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
