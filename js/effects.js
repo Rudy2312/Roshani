@@ -759,12 +759,6 @@
   }
 
   RT.initEffects = function () {
-    $$(".sw").forEach((swatch) => {
-      swatch.innerHTML = ["#18382B", "#244C3A", "#F6F0E4", "#C96B50", "#DF9278"]
-        .map((c) => `<i style="background:${c}"></i>`)
-        .join("");
-    });
-
     initLoader();
     initHeroCanvas();
     initScrollEffects();

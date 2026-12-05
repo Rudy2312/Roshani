@@ -142,7 +142,6 @@
     gateEl.setAttribute("aria-label", "Roshani Technologies Sign In");
     gateEl.innerHTML = `
       <div class="auth-left">
-        <div class="auth-left-sw"></div>
         <p class="auth-left-eyebrow">Roshani Technologies Pvt. Ltd. · Vadodara</p>
         <h1>Engineering Ideas Into Reality.</h1>
         <p>Sign in to access your training dashboard, submit technical articles or manage your profile.</p>
