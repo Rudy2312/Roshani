@@ -1141,7 +1141,7 @@ async function supabaseSet(db) {
     name: (e.data && (e.data.name || e.data.company || e.data.person)) || "",
     email: (e.data && e.data.email) || "",
     phone: (e.data && e.data.phone) || "",
-    subject: (e.data && (e.data.course || e.data.req)) || "",
+    subject: (e.data && (e.data.course || e.data.service || e.data.req)) || "",
     mode: (e.data && e.data.mode) || "",
     message: (e.data && e.data.msg) || "",
     status: e.status || "New",

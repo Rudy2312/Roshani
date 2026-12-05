@@ -24,26 +24,32 @@
     [
       "Software Solutions",
       "Licensed CAD, BIM and product design software tailored for engineering offices, studios and educational labs.",
+      "software-solutions",
     ],
     [
       "Hardware Compatibility",
       "Practical guidance on workstations, GPUs and hardware configurations suited to demanding CAD and BIM workloads.",
+      "hardware-compatibility",
     ],
     [
       "Skilled Manpower",
       "Trained CAD, BIM and product design professionals ready to support project delivery and drafting schedules.",
+      "skilled-manpower",
     ],
     [
       "Corporate Training",
       "Customised team training programmes delivered on site or at Technology Park Roshani to standardise team output.",
+      "corporate-training",
     ],
     [
       "Architecture, Interior & Structural Consultancy",
-      "Technical consultancy covering architectural planning, interior detailing, structural steel and concrete modelling and BIM coordination.",
+      "Technical consultancy covering architectural planning, interior detailing, structural steel/concrete modelling and BIM coordination.",
+      "architecture-interior-structural-consultancy",
     ],
     [
       "Product Design Consultancy",
       "Concept-to-model mechanical and industrial product design support, assemblies, surface modelling and manufacturing drawings.",
+      "product-design-consultancy",
     ],
   ];
 
@@ -61,7 +67,7 @@
       crossLogoTone: "dark",
       ribbonGap: 0,
       crossMirror: true,
-      shape: "wave",
+      shape: "circle",
       speed: 62,
       direction: "forward",
       separator: "✦",
@@ -140,7 +146,7 @@
               <p>${c[3]}</p>
               <div class="tp">${c[4].map((t) => `<span>${t}</span>`).join("")}</div>
               <div class="ac">
-                <a class="btn" href="/contact" data-route="/contact" data-course-slug="${c[0]}">Enquire Now</a>
+                <a class="btn" href="/contact?enquiry=course&course=${c[0]}" data-route="/contact" data-course-slug="${c[0]}">Enquire Now</a>
               </div>
             </div>
           </article>`;
@@ -313,7 +319,7 @@
       const renderServiceCards = (duplicate) =>
         ORGANIZED_SERVICES.map(
           (s) =>
-            `<a class="service-card" href="/contact" data-route="/contact"${duplicate ? ' tabindex="-1"' : ""}><h3>${s[0]}</h3><p>${s[1]}</p><span>Enquire →</span></a>`
+            `<a class="service-card" href="/contact?enquiry=service&service=${s[2]}" data-route="/contact" data-service-slug="${s[2]}"${duplicate ? ' tabindex="-1"' : ""}><h3>${s[0]}</h3><p>${s[1]}</p><span>Enquire →</span></a>`
         ).join("");
 
       sv.innerHTML = `
@@ -383,9 +389,9 @@
       const course = (form.elements.course?.value || '').trim();
       if (!courseType) setErr('courseType', 'Select a category');
       else if (!course) setErr('course', 'Select a course');
-    } else {
-      const interest = (form.elements.interest?.value || '').trim();
-      if (!interest) setErr('interest', 'Describe your interest');
+    } else if (type === 'service') {
+      const service = (form.elements.service?.value || '').trim();
+      if (!service) setErr('service', 'Select a service');
     }
 
     return valid;
@@ -413,16 +419,22 @@
       data.courseSlug = (form.elements.course?.value || '').trim();
       data.courseCategory = (form.elements.courseType?.value || '').trim();
       data.mode   = (form.elements.mode?.value   || '').trim();
-    } else {
-      data.interest = (form.elements.interest?.value || '').trim();
+    } else if (type === 'service') {
+      const serviceOption = form.elements.service?.selectedOptions[0];
+      data.service = (serviceOption?.textContent || '').trim();
+      data.serviceSlug = (form.elements.service?.value || '').trim();
     }
 
     try {
       const res = await postEnquiry(type, data);
       form.reset();
+      form.dataset.type = (form.elements.enquiryType?.value || "course").trim();
       const courseWrap = $("#iq-course-wrap");
+      const serviceWrap = $("#iq-service-wrap");
       if (courseWrap) courseWrap.style.display = "none";
+      if (serviceWrap) serviceWrap.style.display = "none";
       if (form.elements.course) form.elements.course.innerHTML = '<option value="">Choose a course\u2026</option>';
+      if (form.elements.service) form.elements.service.innerHTML = '<option value="">Select a service\u2026</option>';
       if (status) status.innerHTML = `<div class="ok">${res.message || 'Thank you. We\u2019ll be in touch soon.'}</div>`;
     } catch (err) {
       if (status) status.innerHTML = `<div class="er">${err.message || 'Something went wrong. Please try again.'}</div>`;
@@ -435,11 +447,13 @@
   function initInquirySection() {
     const form = $("#qa");
     if (!form) return;
-    // Always course type - no tabs
-    form.dataset.type = "course";
+
+    const enquiryTypeSelect = form.elements.enquiryType;
     const typeSelect = form.elements.courseType;
-    const courseWrap = $("#iq-course-wrap");
     const courseSelect = form.elements.course;
+    const courseWrap = $("#iq-course-wrap");
+    const serviceWrap = $("#iq-service-wrap");
+    const serviceSelect = form.elements.service;
 
     function populateCoursesByCategory(category) {
       if (!courseSelect) return;
@@ -458,28 +472,70 @@
       if (courseWrap) courseWrap.style.display = "flex";
     }
 
+    function populateServices() {
+      if (!serviceSelect) return;
+      serviceSelect.innerHTML = '<option value="">Select a service\u2026</option>';
+      (ORGANIZED_SERVICES || []).forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s[2];
+        opt.textContent = s[0];
+        serviceSelect.appendChild(opt);
+      });
+    }
+
+    function applyEnquiryType(type) {
+      const nextType = type === "service" ? "service" : "course";
+      form.dataset.type = nextType;
+      if (enquiryTypeSelect) enquiryTypeSelect.value = nextType;
+
+      const courseTypeField = $("#iq-course-type-field");
+      if (nextType === "course") {
+        if (courseTypeField) courseTypeField.style.display = "";
+        if (typeSelect) populateCoursesByCategory(typeSelect.value);
+      } else {
+        if (courseTypeField) courseTypeField.style.display = "none";
+        if (courseWrap) courseWrap.style.display = "none";
+      }
+      if (serviceWrap) serviceWrap.style.display = nextType === "service" ? "flex" : "none";
+
+      const formTitle = $("#iq-form-title");
+      if (formTitle) formTitle.textContent = nextType === "service" ? "Service Enquiry" : "Course Enquiry";
+    }
+
     function setEnquiryCourse(slug) {
-      if (!typeSelect || !courseSelect) return;
       const course = COURSES.find((item) => item[0] === slug);
       if (!course) {
-        typeSelect.value = "";
-        populateCoursesByCategory("");
+        applyEnquiryType("course");
         return;
       }
-
-      typeSelect.value = course[2];
+      applyEnquiryType("course");
+      if (typeSelect) typeSelect.value = course[2];
       populateCoursesByCategory(course[2]);
-      courseSelect.value = course[0];
+      if (courseSelect) courseSelect.value = course[0];
+    }
+
+    function setEnquiryService(slug) {
+      const service = (ORGANIZED_SERVICES || []).find((s) => s[2] === slug);
+      if (!service) {
+        applyEnquiryType("course");
+        return;
+      }
+      applyEnquiryType("service");
+      populateServices();
+      if (serviceSelect) serviceSelect.value = slug;
     }
 
     RT.setEnquiryCourse = setEnquiryCourse;
+    RT.setEnquiryService = setEnquiryService;
 
-    if (typeSelect) {
-      typeSelect.addEventListener("change", () => {
-        populateCoursesByCategory(typeSelect.value);
+    if (enquiryTypeSelect) {
+      enquiryTypeSelect.addEventListener("change", () => {
+        applyEnquiryType(enquiryTypeSelect.value);
       });
-      populateCoursesByCategory(typeSelect.value);
     }
+
+    applyEnquiryType("course");
+    populateServices();
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -623,6 +679,24 @@
     });
   }
 
+  /* Reads the enquiry category + item passed via URL query params, e.g.
+     /contact?enquiry=course&course=autocad or /contact?enquiry=service&service=software-solutions */
+  function enquiryQuery() {
+    const params = new URLSearchParams(location.search);
+    const type = (params.get("enquiry") || "").trim().toLowerCase();
+    const slug = (params.get("course") || params.get("service") || "").trim();
+    return { type, slug };
+  }
+
+  function applyEnquiryPreset() {
+    const { type, slug } = enquiryQuery();
+    if (type === "course" && slug && RT.setEnquiryCourse) {
+      RT.setEnquiryCourse(slug);
+    } else if (type === "service" && slug && RT.setEnquiryService) {
+      RT.setEnquiryService(slug);
+    }
+  }
+
   /* --------------------------------------------------------------------------
      Multi-Page History Routing (/ , /services , /blogs , /blogs/:slug , /faq , /contact , /login , /signup , /dashboard)
      -------------------------------------------------------------------------- */
@@ -721,6 +795,7 @@
       $("#page-contact").style.display = "block";
       window.scrollTo({ top: 0, behavior: "instant" });
       document.title = "Inquiry – Roshani Technologies";
+      applyEnquiryPreset();
       return;
     }
 
@@ -746,7 +821,7 @@
             <div>
               <h3 style="margin-bottom:14px">Enquire about ${course[1]}</h3>
               <p class="note">Use our enquiry form and our team will respond with schedule options.</p>
-              <p><a class="btn p" href="/contact" data-route="/contact" data-course-slug="${course[0]}">Enquire Now</a></p>
+              <p><a class="btn p" href="/contact?enquiry=course&course=${course[0]}" data-route="/contact" data-course-slug="${course[0]}">Enquire Now</a></p>
               <h3 style="margin:34px 0 12px">Related courses</h3>
               ${related.map((r) => `<p><a href="${coursePath(r[0])}" data-route="${coursePath(r[0])}" style="color:var(--or)">${r[1]} →</a></p>`).join("")}
             </div>
@@ -795,9 +870,13 @@
       if (lk) lk.classList.remove("o");
       if ($("#mb")) $("#mb").setAttribute("aria-expanded", "false");
       const isContactRoute = link.dataset.route === "/contact";
-      navigate(link.dataset.route);
-      if (isContactRoute && RT.setEnquiryCourse) {
-        RT.setEnquiryCourse(link.dataset.courseSlug || "");
+      navigate(link.pathname + link.search);
+      if (isContactRoute) {
+        if (link.dataset.courseSlug && RT.setEnquiryCourse) {
+          RT.setEnquiryCourse(link.dataset.courseSlug);
+        } else if (link.dataset.serviceSlug && RT.setEnquiryService) {
+          RT.setEnquiryService(link.dataset.serviceSlug);
+        }
       }
     });
 
