@@ -67,7 +67,7 @@
       crossLogoTone: "dark",
       ribbonGap: 0,
       crossMirror: true,
-      shape: "wave",
+      shape: "circle",
       speed: 62,
       direction: "forward",
       separator: "✦",
