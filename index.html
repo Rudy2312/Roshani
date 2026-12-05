@@ -369,6 +369,14 @@
         Back to Home
       </a>
 
+      <a class="iq-back" href="/services" data-route="/services" aria-label="Back to Services">
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <path d="M11 14L6 9l5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
+        Services
+      </a>
+
       <div class="iq-layout">
 
         <!-- Left panel -->
@@ -385,7 +393,7 @@
         <!-- Right panel -->
         <div class="iq-panel-right">
           <div class="iq-form-header">
-            <span class="iq-form-title">Course Enquiry</span>
+            <span class="iq-form-title" id="iq-form-title">Course Enquiry</span>
           </div>
           <form id="qa" class="iq-form2" novalidate data-type="course">
 
@@ -423,7 +431,18 @@
               </div>
             </div>
 
-            <div class="iq-field iq-course-type-row">
+            <div class="iq-field">
+              <label for="iq-enquiry-type"><span class="iq-label-icon">🗂️</span> Enquiry Category</label>
+              <div class="iq-select-wrap">
+                <select id="iq-enquiry-type" name="enquiryType">
+                  <option value="course">Course Enquiry</option>
+                  <option value="service">Service Enquiry</option>
+                </select>
+              </div>
+              <span class="er" aria-live="polite"></span>
+            </div>
+
+            <div class="iq-field iq-course-type-row" id="iq-course-type-field">
               <label for="iq-course-type"><span class="iq-label-icon">🗂️</span> Course Category</label>
               <div class="iq-select-wrap">
                 <select id="iq-course-type" name="courseType">
@@ -441,6 +460,16 @@
               <div class="iq-select-wrap">
                 <select id="iq-course" name="course">
                   <option value="">Choose a course…</option>
+                </select>
+              </div>
+              <span class="er" aria-live="polite"></span>
+            </div>
+
+            <div class="iq-field" id="iq-service-wrap" style="display:none">
+              <label for="iq-service"><span class="iq-label-icon">🛠️</span> Select Service</label>
+              <div class="iq-select-wrap">
+                <select id="iq-service" name="service">
+                  <option value="">Select a service…</option>
                 </select>
               </div>
               <span class="er" aria-live="polite"></span>

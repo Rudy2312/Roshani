@@ -1201,8 +1201,13 @@ nav {
 }
 
 .sv {
-  overflow: hidden;
+  overflow-x: auto;
   margin-top: 50px;
+  scrollbar-width: none;
+}
+
+.sv::-webkit-scrollbar {
+  display: none;
 }
 
 .sv-track {
@@ -1274,13 +1279,6 @@ nav {
   transform: translateX(10px);
 }
 
-@media (max-width: 700px) {
-  .sv .service-card {
-    flex-basis: min(82vw, 320px);
-    min-height: 210px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sv {
     overflow-x: auto;
@@ -1292,6 +1290,13 @@ nav {
 
   .sv-group[aria-hidden="true"] {
     display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .sv .service-card {
+    flex-basis: min(82vw, 320px);
+    min-height: 210px;
   }
 }
 
