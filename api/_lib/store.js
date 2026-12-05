@@ -1181,11 +1181,31 @@ function getWritableFilePath() {
   return LOCAL_DB_PATH;
 }
 
+function ensureDemoAccounts(db) {
+  if (!Array.isArray(db.users)) db.users = [];
+
+  const demoEmails = new Set([
+    (process.env.ADMIN_EMAIL || "admin@roshani.net").trim().toLowerCase(),
+    "faculty@roshani.net",
+    "student@roshani.net",
+  ]);
+  const existingEmails = new Set(db.users.map((user) => String(user.email || "").trim().toLowerCase()));
+  const missingEmails = [...demoEmails].filter((email) => !existingEmails.has(email));
+  if (!missingEmails.length) return false;
+
+  const demoUsers = createSeedData().users.filter((user) => missingEmails.includes(user.email));
+  db.users.push(...demoUsers);
+  return demoUsers.length > 0;
+}
+
 async function loadDb() {
   if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
     try {
       const existing = await supabaseGet();
-      if (existing) return existing;
+      if (existing) {
+        if (ensureDemoAccounts(existing)) await saveDb(existing);
+        return existing;
+      }
       const seeded = createSeedData();
       await supabaseSet(seeded);
       return seeded;
@@ -1197,7 +1217,11 @@ async function loadDb() {
   if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
     try {
       const raw = await kvFetch("GET", KV_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const existing = JSON.parse(raw);
+        if (ensureDemoAccounts(existing)) await saveDb(existing);
+        return existing;
+      }
       const seeded = createSeedData();
       await kvFetch("SET", KV_KEY, JSON.stringify(seeded));
       return seeded;
@@ -1208,10 +1232,16 @@ async function loadDb() {
 
   const filePath = getWritableFilePath();
   if (fs.existsSync(filePath)) {
+    let existing;
     try {
-      return JSON.parse(fs.readFileSync(filePath, "utf8"));
+      existing = JSON.parse(fs.readFileSync(filePath, "utf8"));
     } catch {
-      // Corrupted file fallback
+      existing = null;
+    }
+
+    if (existing) {
+      if (ensureDemoAccounts(existing)) await saveDb(existing);
+      return existing;
     }
   }
 
