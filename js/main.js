@@ -75,7 +75,7 @@
       ribbon: true,
       ribbonColor: "#244C3A",
       ribbonWidth: 60,
-      edgeFade: 0.12,
+      edgeFade: 0,
       cross: true,
       crossColor: "#C96B50",
       crossTextColor: "#18382B",
