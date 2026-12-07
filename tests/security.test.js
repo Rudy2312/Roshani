@@ -1,0 +1,343 @@
+"use strict";
+
+const { describe, it, before, after, beforeEach } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+// Isolate test environment BEFORE requiring server.js / store.js
+const TEMP_DB = path.join(os.tmpdir(), `roshani-sec-test-${process.pid}.json`);
+process.env.ROSHANI_LOCAL_ONLY = "1";
+process.env.ROSHANI_DB_PATH = TEMP_DB;
+process.env.AUTH_SECRET = "test-only-auth-secret-32-chars-minimum!!";
+delete process.env.EMAIL_USER;
+delete process.env.EMAIL_PASS;
+
+const server = require("../server");
+const { signToken } = require("../api/_lib/auth");
+const { resetRateLimits } = require("../api/_lib/security");
+
+let baseUrl = "";
+
+async function request(urlPath, options = {}) {
+  const res = await fetch(`${baseUrl}${urlPath}`, {
+    redirect: "manual",
+    ...options,
+  });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // non-JSON response
+  }
+  return { status: res.status, headers: res.headers, text, json };
+}
+
+function extractCookie(headers, name) {
+  const raw = headers.get("set-cookie") || "";
+  const match = new RegExp(`${name}=([^;]+)`).exec(raw);
+  return match ? `${name}=${match[1]}` : "";
+}
+
+describe("Roshani Node.js Backend Security & API Suite", () => {
+  before(async () => {
+    await new Promise((resolve) => {
+      server.listen(0, "127.0.0.1", () => {
+        const addr = server.address();
+        baseUrl = `http://127.0.0.1:${addr.port}`;
+        resolve();
+      });
+    });
+  });
+
+  after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    try { fs.unlinkSync(TEMP_DB); } catch {}
+  });
+
+  beforeEach(() => {
+    resetRateLimits();
+  });
+
+  it("sets strict security headers on HTML and API responses", async () => {
+    const htmlRes = await request("/");
+    assert.equal(htmlRes.status, 200);
+    assert.equal(htmlRes.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(htmlRes.headers.get("x-frame-options"), "DENY");
+    assert.equal(htmlRes.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+    assert.equal(htmlRes.headers.get("cross-origin-opener-policy"), "same-origin");
+    assert.match(htmlRes.headers.get("content-security-policy") || "", /frame-ancestors 'none'/);
+
+    const apiRes = await request("/api/health");
+    assert.equal(apiRes.status, 200);
+    assert.equal(apiRes.json.ok, true);
+    assert.equal(apiRes.headers.get("cache-control"), "no-store");
+    assert.equal(apiRes.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'");
+  });
+
+  it("blocks access to sensitive files, dotfiles, internal directories, and path traversal", async () => {
+    const blockedStaticPaths = [
+      "/.env",
+      "/.gitignore",
+      "/.git/config",
+      "/package.json",
+      "/package-lock.json",
+      "/server.js",
+      "/vercel.json",
+      "/data/db.json",
+      "/scripts/build.js",
+      "/supabase/schema.sql",
+      "/..%2F..%2Fetc%2Fpasswd",
+      "/assets/..%2F.env",
+    ];
+    for (const p of blockedStaticPaths) {
+      const res = await request(p);
+      assert.equal(res.status, 403, `Expected 403 for ${p}, got ${res.status}`);
+    }
+
+    const internalApi = await request("/api/_lib/auth.js");
+    assert.equal(internalApi.status, 404);
+
+    const malformed = await request("/%E0%A4%A");
+    assert.equal(malformed.status, 400);
+
+    const badMethod = await request("/index.html", { method: "POST" });
+    assert.equal(badMethod.status, 405);
+  });
+
+  it("prevents privilege escalation on signup and omits secret codes from HTTP responses", async () => {
+    const res = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "signup",
+        name: "Test Student",
+        email: "newstudent@example.com",
+        role: "admin", // Attempt privilege escalation
+        password: "StrongPassword123!",
+        confirmPassword: "StrongPassword123!",
+        agreed: true,
+      }),
+    });
+    assert.equal(res.status, 201);
+    assert.equal(res.json.user.role, "student");
+    assert.equal(res.json.verificationCode, undefined);
+    const setCookie = res.headers.get("set-cookie") || "";
+    assert.match(setCookie, /HttpOnly/i);
+    assert.match(setCookie, /SameSite=Lax/i);
+  });
+
+  it("rejects pending2fa tokens on authenticated endpoints (prevents 2FA bypass)", async () => {
+    const pendingToken = signToken(
+      { uid: "usr-admin-1", role: "admin", type: "pending2fa", pending2fa: true },
+      600
+    );
+
+    const authCheck = await request("/api/auth", {
+      headers: { Authorization: `Bearer ${pendingToken}` },
+    });
+    assert.equal(authCheck.status, 200);
+    assert.equal(authCheck.json.authenticated, false);
+
+    const adminCheck = await request("/api/admin", {
+      headers: { Cookie: `rt_session=${pendingToken}` },
+    });
+    assert.equal(adminCheck.status, 403);
+
+    const profileCheck = await request("/api/profile", {
+      headers: { Authorization: `Bearer ${pendingToken}` },
+    });
+    assert.equal(profileCheck.status, 401);
+  });
+
+  it("does not leak resetCode in forgot-password response", async () => {
+    const res = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "forgot-password",
+        email: "admin@roshani.net",
+      }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.resetCode, undefined);
+  });
+
+  it("enforces per-account lockout after 5 failed login attempts", async () => {
+    for (let i = 0; i < 5; i++) {
+      const fail = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login",
+          email: "student@roshani.net",
+          password: "WrongPassword!",
+        }),
+      });
+      assert.equal(fail.status, 401);
+    }
+
+    const locked = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "student@roshani.net",
+        password: "Student@2026",
+      }),
+    });
+    assert.equal(locked.status, 429);
+    assert.match(locked.json.error, /locked/i);
+  });
+
+  it("enforces IP rate limiting on sensitive endpoints", async () => {
+    let lastStatus = 0;
+    for (let i = 0; i < 12; i++) {
+      const res = await request("/api/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "general",
+          data: { email: "visitor@example.com", name: "Visitor", message: "Hello" },
+        }),
+      });
+      lastStatus = res.status;
+    }
+    assert.equal(lastStatus, 429);
+  });
+
+  it("blocks cross-origin CSRF requests via Origin and Sec-Fetch-Site checks", async () => {
+    const csrfOrigin = await request("/api/enquiries", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://attacker.example",
+      },
+      body: JSON.stringify({
+        type: "general",
+        data: { email: "victim@example.com" },
+      }),
+    });
+    assert.equal(csrfOrigin.status, 403);
+
+    const csrfFetchSite = await request("/api/auth", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "cross-site",
+      },
+      body: JSON.stringify({ action: "logout" }),
+    });
+    assert.equal(csrfFetchSite.status, 403);
+  });
+
+  it("blocks prototype pollution, oversized payloads, and javascript: URL injection", async () => {
+    // Prototype pollution attempt
+    const protoRes = await request("/api/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: '{"__proto__":{"polluted":true},"constructor":{"prototype":{"pwned":true}},"type":"general","data":{"email":"safe@example.com","extraField":"ignored"}}',
+    });
+    assert.equal(protoRes.status, 201);
+    assert.equal(({}).polluted, undefined);
+    assert.equal(({}).pwned, undefined);
+    assert.equal(protoRes.json.enquiry.data.extraField, undefined);
+
+    // Oversized payload (>32KB on /api/enquiries)
+    const bigRes = await request("/api/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "general",
+        data: { email: "big@example.com", message: "A".repeat(40 * 1024) },
+      }),
+    });
+    assert.equal(bigRes.status, 413);
+
+    // Log in as faculty and test blog sourceLinks sanitization
+    const loginRes = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "faculty@roshani.net",
+        password: "Faculty@2026",
+      }),
+    });
+    assert.equal(loginRes.status, 200);
+    const cookie = extractCookie(loginRes.headers, "rt_session");
+
+    const blogRes = await request("/api/blogs", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookie,
+      },
+      body: JSON.stringify({
+        title: "Security Hardening Test Article",
+        excerpt: "Testing URL sanitization and XSS prevention in blog submissions.",
+        content: "This is a sufficiently long article body for testing security sanitization in the Roshani Technologies backend.",
+        status: "Draft",
+        sourceLinks: ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "https://example.com/cad"],
+      }),
+    });
+    assert.equal(blogRes.status, 201);
+    assert.deepEqual(blogRes.json.article.sourceLinks, ["https://example.com/cad"]);
+  });
+
+  it("revokes old sessions immediately when password changes or admin suspends user", async () => {
+    const loginRes = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "faculty@roshani.net",
+        password: "Faculty@2026",
+      }),
+    });
+    assert.equal(loginRes.status, 200);
+    const oldCookie = extractCookie(loginRes.headers, "rt_session");
+
+    const pwRes = await request("/api/profile", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: oldCookie,
+      },
+      body: JSON.stringify({
+        action: "change-password",
+        currentPassword: "Faculty@2026",
+        newPassword: "FacultyNew@2026",
+      }),
+    });
+    assert.equal(pwRes.status, 200);
+    const newCookie = extractCookie(pwRes.headers, "rt_session");
+    assert.ok(newCookie);
+
+    // Old cookie must now be rejected
+    const oldCheck = await request("/api/profile", {
+      headers: { Cookie: oldCookie },
+    });
+    assert.equal(oldCheck.status, 401);
+
+    // New cookie must still work
+    const newCheck = await request("/api/profile", {
+      headers: { Cookie: newCookie },
+    });
+    assert.equal(newCheck.status, 200);
+  });
+
+  it("enforces OAuth state validation on Google callback", async () => {
+    const initRes = await request("/api/auth?provider=google");
+    assert.equal(initRes.status, 302);
+    const location = initRes.headers.get("location") || "";
+    assert.match(location, /state=[a-f0-9]{32}/);
+    assert.match(initRes.headers.get("set-cookie") || "", /rt_oauth_state=/);
+
+    const badCallback = await request("/api/auth/google/callback?code=fake&state=wrongstate");
+    assert.equal(badCallback.status, 302);
+    assert.equal(badCallback.headers.get("location"), "/login?oauth_error=invalid_state");
+  });
+});

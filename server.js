@@ -1,6 +1,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const { applySecurityHeaders } = require("./api/_lib/security");
 
 // Load local .env if present (Vercel injects env vars automatically)
 const envPath = path.join(__dirname, ".env");
@@ -39,20 +40,53 @@ const API_HANDLERS = {
   content: require("./api/content"),
   admin: require("./api/admin"),
   enquiries: require("./api/enquiries"),
+  health: require("./api/health"),
 };
+
+const BLOCKED_STATIC_PREFIXES = [
+  "/api/",
+  "/data/",
+  "/scripts/",
+  "/supabase/",
+  "/tests/",
+  "/dashboard-src/",
+  "/node_modules/",
+  "/dist/",
+];
+
+const BLOCKED_STATIC_EXACT = new Set([
+  "/package.json",
+  "/package-lock.json",
+  "/server.js",
+  "/vercel.json",
+  "/readme.md",
+  "/foundation_setup.md",
+]);
+
+function isBlockedStaticPath(urlPath) {
+  const lower = urlPath.toLowerCase();
+  // Block dotfiles / dotdirs (/.env, /.git, etc.) anywhere in path
+  if (lower.split("/").some((seg) => seg.startsWith(".") && seg.length > 1)) {
+    return true;
+  }
+  if (BLOCKED_STATIC_EXACT.has(lower)) return true;
+  return BLOCKED_STATIC_PREFIXES.some((prefix) => lower === prefix.slice(0, -1) || lower.startsWith(prefix));
+}
 
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
+  const isApi = urlPath.startsWith("/api/");
+  applySecurityHeaders(req, res, { isApi });
 
   // Route /api/* to Vercel-compatible serverless handlers
   if (urlPath === "/api/auth/google/callback") {
     return require("./api/auth/google/callback")(req, res);
   }
-  if (urlPath.startsWith("/api/")) {
+  if (isApi) {
     const endpoint = urlPath.slice(5).replace(/\/+$/, "");
     const handler = API_HANDLERS[endpoint];
     if (!handler) {
-      res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+      res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
       res.end(JSON.stringify({ error: "API endpoint not found" }));
       return;
     }
@@ -61,17 +95,38 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       console.error("Local API error:", err);
       if (!res.headersSent) {
-        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
         res.end(JSON.stringify({ error: "Internal server error" }));
       }
     }
     return;
   }
 
-  const safePath = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, "");
-  let filePath = path.join(ROOT, safePath === "/" || safePath === "\\" ? "index.html" : safePath);
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Method Not Allowed");
+    return;
+  }
 
-  if (!filePath.startsWith(ROOT)) {
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(urlPath);
+  } catch {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Bad Request");
+    return;
+  }
+
+  if (decodedPath.includes("\0") || decodedPath.split(/[\\/]/).includes("..") || isBlockedStaticPath(decodedPath)) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Forbidden");
+    return;
+  }
+
+  const safePath = path.normalize(decodedPath).replace(/^(\.\.[/\\])+/, "");
+  let filePath = path.resolve(ROOT, safePath === "/" || safePath === "\\" ? "index.html" : safePath.replace(/^[/\\]+/, ""));
+
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Forbidden");
     return;
@@ -121,6 +176,14 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Roshani Technologies server running at http://localhost:${PORT}`);
-});
+server.requestTimeout = 30000;
+server.headersTimeout = 15000;
+server.keepAliveTimeout = 5000;
+
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`Roshani Technologies server running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = server;

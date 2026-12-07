@@ -5,6 +5,7 @@ const {
   verifyPassword,
   signToken,
   verifyToken,
+  parseCookies,
   getSessionUser,
   setSessionCookie,
   clearSessionCookie,
@@ -12,8 +13,18 @@ const {
   readBody,
   sendJson,
 } = require("./_lib/auth");
-const { createOtp, verifyOtp, getOtpTtlSeconds } = require("./_lib/otp");
-const { sendOtpEmail } = require("./_lib/mailer");
+const { createOtp, verifyOtp } = require("./_lib/otp");
+const { sendOtpEmail, sendResetEmail } = require("./_lib/mailer");
+const {
+  checkRateLimit,
+  validateOrigin,
+  sanitizePlainText,
+  timingSafeStringEqual,
+  getSafeOriginFromRequest,
+  isAccountLocked,
+  recordFailedLogin,
+  clearFailedLogin,
+} = require("./_lib/security");
 
 function maskEmail(email) {
   const [local, domain] = String(email || "").split("@");
@@ -41,21 +52,38 @@ module.exports = async function handler(req, res) {
         if (!oauth.google) {
           return sendJson(res, 501, {
             error: "Google OAuth is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in environment variables.",
-          });
+          }, req);
         }
-        const proto = (req.headers["x-forwarded-proto"] || "http").split(",")[0];
-        const host = req.headers.host || "localhost:4000";
-        const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${proto}://${host}/api/auth/google/callback`;
+        const safeOrigin = getSafeOriginFromRequest(req);
+        const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${safeOrigin}/api/auth/google/callback`;
 
         if (!code) {
+          const oauthState = crypto.randomBytes(16).toString("hex");
+          const secureFlag = process.env.VERCEL || safeOrigin.startsWith("https://") ? "; Secure" : "";
+          res.setHeader(
+            "Set-Cookie",
+            `rt_oauth_state=${oauthState}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`
+          );
           const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
           authUrl.searchParams.set("client_id", process.env.GOOGLE_CLIENT_ID);
           authUrl.searchParams.set("redirect_uri", redirectUri);
           authUrl.searchParams.set("response_type", "code");
           authUrl.searchParams.set("scope", "openid email profile");
           authUrl.searchParams.set("prompt", "select_account");
+          authUrl.searchParams.set("state", oauthState);
           res.statusCode = 302;
           res.setHeader("Location", authUrl.toString());
+          return res.end();
+        }
+
+        // Verify OAuth state parameter to prevent CSRF
+        const returnedState = String(url.searchParams.get("state") || "");
+        const cookies = parseCookies(req);
+        const expectedState = String(cookies.rt_oauth_state || "");
+        res.setHeader("Set-Cookie", "rt_oauth_state=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0");
+        if (!returnedState || !expectedState || !timingSafeStringEqual(returnedState, expectedState)) {
+          res.statusCode = 302;
+          res.setHeader("Location", "/login?oauth_error=invalid_state");
           return res.end();
         }
 
@@ -92,11 +120,12 @@ module.exports = async function handler(req, res) {
         if (!user) {
           user = {
             id: "usr-" + crypto.randomBytes(6).toString("hex"),
-            name: String(profile.name || email.split("@")[0]),
+            name: sanitizePlainText(profile.name || email.split("@")[0], 100),
             email,
             role: "student",
             verified: true,
             oauthProvider: "google",
+            tokenVersion: 0,
             bio: "",
             phone: "",
             organization: "",
@@ -105,6 +134,10 @@ module.exports = async function handler(req, res) {
           };
           db.users.push(user);
           addActivity(db, user, "Account created", "Registered via Google OAuth");
+        } else if (user.status === "suspended") {
+          res.statusCode = 302;
+          res.setHeader("Location", "/login?oauth_error=account_suspended");
+          return res.end();
         } else {
           user.verified = true;
           addActivity(db, user, "Signed in (pending OTP)", "Google OAuth passed, awaiting 2FA");
@@ -112,7 +145,7 @@ module.exports = async function handler(req, res) {
 
         // Issue a short-lived pending token (not a full session) so the OTP
         // screen can identify the user without granting dashboard access yet.
-        const pendingToken = signToken({ uid: user.id, role: user.role, pending2fa: true }, 10 * 60);
+        const pendingToken = signToken({ uid: user.id, role: user.role, type: "pending2fa", pending2fa: true }, 10 * 60);
 
         // Generate and email OTP
         const otpResult = createOtp(db, email, "login");
@@ -143,11 +176,10 @@ module.exports = async function handler(req, res) {
         if (!oauth.apple) {
           return sendJson(res, 501, {
             error: "Apple Sign-In is not configured. Set APPLE_CLIENT_ID in environment variables.",
-          });
+          }, req);
         }
-        const proto = (req.headers["x-forwarded-proto"] || "http").split(",")[0];
-        const host = req.headers.host || "localhost:4000";
-        const redirectUri = `${proto}://${host}/api/auth?provider=apple`;
+        const safeOrigin = getSafeOriginFromRequest(req);
+        const redirectUri = `${safeOrigin}/api/auth?provider=apple`;
         const appleUrl = new URL("https://appleid.apple.com/auth/authorize");
         appleUrl.searchParams.set("client_id", process.env.APPLE_CLIENT_ID);
         appleUrl.searchParams.set("redirect_uri", redirectUri);
@@ -160,38 +192,54 @@ module.exports = async function handler(req, res) {
       }
 
       const user = getSessionUser(req, db);
-      if (!user) return sendJson(res, 200, { authenticated: false, user: null, oauth });
-      return sendJson(res, 200, { authenticated: true, user: sanitizeUser(user), oauth });
+      if (!user) return sendJson(res, 200, { authenticated: false, user: null, oauth }, req);
+      return sendJson(res, 200, { authenticated: true, user: sanitizeUser(user), oauth }, req);
     }
 
     if (req.method !== "POST") {
-      return sendJson(res, 405, { error: "Method not allowed" });
+      return sendJson(res, 405, { error: "Method not allowed" }, req);
     }
 
-    const body = await readBody(req);
+    const originCheck = validateOrigin(req);
+    if (!originCheck.ok) {
+      return sendJson(res, 403, { error: originCheck.error }, req);
+    }
+
+    let body;
+    try {
+      body = await readBody(req, 64 * 1024);
+    } catch (parseErr) {
+      const status = parseErr.message === "Payload too large" ? 413 : 400;
+      return sendJson(res, status, { error: parseErr.message }, req);
+    }
     const action = String(body.action || "").trim();
 
     if (action === "logout") {
-      clearSessionCookie(res);
-      return sendJson(res, 200, { ok: true });
+      clearSessionCookie(res, req);
+      return sendJson(res, 200, { ok: true }, req);
     }
 
     if (action === "signup") {
-      const name = String(body.name || "").trim();
-      const email = String(body.email || "").trim().toLowerCase();
+      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 15, windowMs: 15 * 60 * 1000 });
+      if (!rl.allowed) {
+        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
+      }
+
+      const name = sanitizePlainText(body.name, 100);
+      const email = sanitizePlainText(body.email, 254).toLowerCase();
       const password = String(body.password || "");
       const confirmPassword = String(body.confirmPassword || "");
       const requestedRole = String(body.role || "student").trim().toLowerCase();
       const agreed = Boolean(body.agreed);
 
-      if (name.length < 2) return sendJson(res, 400, { error: "Please enter your full name." });
-      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Please enter a valid email address." });
-      if (password.length < 6) return sendJson(res, 400, { error: "Password must be at least 6 characters." });
-      if (password !== confirmPassword) return sendJson(res, 400, { error: "Passwords do not match." });
-      if (!agreed) return sendJson(res, 400, { error: "Please agree to the terms and privacy policy." });
+      if (name.length < 2) return sendJson(res, 400, { error: "Please enter your full name." }, req);
+      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Please enter a valid email address." }, req);
+      if (password.length < 6 || password.length > 128) return sendJson(res, 400, { error: "Password must be between 6 and 128 characters." }, req);
+      if (password !== confirmPassword) return sendJson(res, 400, { error: "Passwords do not match." }, req);
+      if (!agreed) return sendJson(res, 400, { error: "Please agree to the terms and privacy policy." }, req);
 
       if (db.users.some((u) => u.email === email)) {
-        return sendJson(res, 409, { error: "An account with this email already exists. Please log in." });
+        return sendJson(res, 409, { error: "An account with this email already exists. Please log in." }, req);
       }
 
       // Security: Never allow self-assigning admin role during signup
@@ -207,6 +255,8 @@ module.exports = async function handler(req, res) {
         role,
         verified: false,
         verifyToken,
+        verifyAttempts: 0,
+        tokenVersion: 0,
         salt,
         passwordHash: hash,
         bio: "",
@@ -226,61 +276,77 @@ module.exports = async function handler(req, res) {
       addActivity(db, newUser, "Account created", `Registered as ${role}`);
       await saveDb(db);
 
-      const token = signToken({ uid: newUser.id, role: newUser.role }, 60 * 60 * 24 * 7);
-      setSessionCookie(res, token, true);
+      const token = signToken({ uid: newUser.id, role: newUser.role, type: "session", tv: 0 }, 60 * 60 * 24 * 7);
+      setSessionCookie(res, token, true, req);
 
       return sendJson(res, 201, {
         user: sanitizeUser(newUser),
-        verificationCode: verifyToken,
-        message: "Account created. Please verify your email using the code provided.",
-      });
+        message: "Account created. Please check your dashboard notifications to verify your email.",
+      }, req);
     }
 
     if (action === "login") {
-      const email = String(body.email || "").trim().toLowerCase();
+      const rl = checkRateLimit(req, res, "auth-login", { max: 15, windowMs: 15 * 60 * 1000 });
+      if (!rl.allowed) {
+        return sendJson(res, 429, { error: `Too many login attempts. Please wait ${rl.retryAfterSeconds}s.` }, req);
+      }
+
+      const email = sanitizePlainText(body.email, 254).toLowerCase();
       const password = String(body.password || "");
       const remember = Boolean(body.remember);
 
-      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Please enter a valid email address." });
-      if (!password) return sendJson(res, 400, { error: "Please enter your password." });
+      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Please enter a valid email address." }, req);
+      if (!password) return sendJson(res, 400, { error: "Please enter your password." }, req);
 
       const user = db.users.find((u) => u.email === email);
       if (!user) {
         return sendJson(res, 401, {
-          error: "No account found for this email. Click Sign Up below to create one, or use a Demo account.",
-        });
-      }
-      if (!verifyPassword(password, user.salt, user.passwordHash)) {
-        return sendJson(res, 401, { error: "Incorrect password. Please try again." });
+          error: "Invalid email or password.",
+        }, req);
       }
       if (user.status === "suspended") {
-        return sendJson(res, 403, { error: "This account has been suspended. Contact an administrator." });
+        return sendJson(res, 403, { error: "This account has been suspended. Contact an administrator." }, req);
       }
+
+      const lockState = isAccountLocked(user);
+      if (lockState.locked) {
+        return sendJson(res, 429, {
+          error: `Account temporarily locked due to multiple failed attempts. Try again in ${lockState.retryAfterSeconds}s.`,
+        }, req);
+      }
+
+      if (!verifyPassword(password, user.salt, user.passwordHash)) {
+        recordFailedLogin(user);
+        await saveDb(db);
+        return sendJson(res, 401, { error: "Invalid email or password." }, req);
+      }
+
+      clearFailedLogin(user);
 
       const smtpConfigured = Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
       if (!smtpConfigured) {
         const sessionToken = signToken(
-          { uid: user.id, role: user.role },
+          { uid: user.id, role: user.role, type: "session", tv: user.tokenVersion || 0 },
           remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
         );
-        setSessionCookie(res, sessionToken, remember);
+        setSessionCookie(res, sessionToken, remember, req);
         addActivity(db, user, "Signed in", `Logged in as ${user.role}`);
         await saveDb(db);
         return sendJson(res, 200, {
           user: sanitizeUser(user),
           message: "Signed in successfully.",
-        });
+        }, req);
       }
 
       // Generate pending token — not a full session, only valid for OTP completion
-      const pendingToken = signToken({ uid: user.id, role: user.role, pending2fa: true, remember }, 10 * 60);
+      const pendingToken = signToken({ uid: user.id, role: user.role, type: "pending2fa", pending2fa: true, remember }, 10 * 60);
 
       // Generate OTP
       const otpResult = createOtp(db, email, "login");
       if (otpResult.rateLimited) {
         return sendJson(res, 429, {
           error: `Too many verification requests. Please wait ${otpResult.retryAfterSeconds} seconds before trying again.`,
-        });
+        }, req);
       }
 
       addActivity(db, user, "Login attempt (pending OTP)", `Password verified, OTP sent to ${maskEmail(email)}`);
@@ -299,25 +365,30 @@ module.exports = async function handler(req, res) {
         maskedEmail: maskEmail(email),
         ttlSeconds: 300,
         message: "A verification code has been sent to your email address.",
-      });
+      }, req);
     }
 
     if (action === "verify-otp") {
+      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 15, windowMs: 15 * 60 * 1000 });
+      if (!rl.allowed) {
+        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
+      }
+
       const pendingToken = String(body.pendingToken || "").trim();
       const otpCode = String(body.otp || body.code || "").trim();
 
-      if (!pendingToken) return sendJson(res, 400, { error: "Session expired. Please sign in again." });
-      if (!/^\d{6}$/.test(otpCode)) return sendJson(res, 400, { error: "Please enter a valid 6-digit code." });
+      if (!pendingToken) return sendJson(res, 400, { error: "Session expired. Please sign in again." }, req);
+      if (!/^\d{6}$/.test(otpCode)) return sendJson(res, 400, { error: "Please enter a valid 6-digit code." }, req);
 
       // Validate the pending token
       const payload = verifyToken(pendingToken);
-      if (!payload || !payload.uid || !payload.pending2fa) {
-        return sendJson(res, 401, { error: "Session expired or invalid. Please sign in again." });
+      if (!payload || !payload.uid || !payload.pending2fa || payload.type !== "pending2fa") {
+        return sendJson(res, 401, { error: "Session expired or invalid. Please sign in again." }, req);
       }
 
       const user = db.users.find((u) => u.id === payload.uid);
       if (!user || user.status === "suspended") {
-        return sendJson(res, 403, { error: "Account not found or suspended." });
+        return sendJson(res, 403, { error: "Account not found or suspended." }, req);
       }
 
       const result = verifyOtp(db, user.email, "login", otpCode);
@@ -326,16 +397,16 @@ module.exports = async function handler(req, res) {
         return sendJson(res, result.code === "locked" || result.code === "expired" ? 429 : 400, {
           error: result.error,
           code: result.code,
-        });
+        }, req);
       }
 
       // OTP passed — issue the real session
       const remember = Boolean(payload.remember);
       const sessionToken = signToken(
-        { uid: user.id, role: user.role },
+        { uid: user.id, role: user.role, type: "session", tv: user.tokenVersion || 0 },
         remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
       );
-      setSessionCookie(res, sessionToken, remember);
+      setSessionCookie(res, sessionToken, remember, req);
 
       addActivity(db, user, "Signed in", `2FA verified, logged in as ${user.role}`);
       await saveDb(db);
@@ -343,27 +414,32 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, {
         user: sanitizeUser(user),
         message: "Verification successful. Welcome!",
-      });
+      }, req);
     }
 
     if (action === "resend-otp") {
+      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 15, windowMs: 15 * 60 * 1000 });
+      if (!rl.allowed) {
+        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
+      }
+
       const pendingToken = String(body.pendingToken || "").trim();
-      if (!pendingToken) return sendJson(res, 400, { error: "Session expired. Please sign in again." });
+      if (!pendingToken) return sendJson(res, 400, { error: "Session expired. Please sign in again." }, req);
 
       const payload = verifyToken(pendingToken);
-      if (!payload || !payload.uid || !payload.pending2fa) {
-        return sendJson(res, 401, { error: "Session expired. Please sign in again." });
+      if (!payload || !payload.uid || !payload.pending2fa || payload.type !== "pending2fa") {
+        return sendJson(res, 401, { error: "Session expired. Please sign in again." }, req);
       }
 
       const user = db.users.find((u) => u.id === payload.uid);
-      if (!user) return sendJson(res, 404, { error: "Account not found." });
+      if (!user) return sendJson(res, 404, { error: "Account not found." }, req);
 
       const otpResult = createOtp(db, user.email, "login");
       if (otpResult.rateLimited) {
         return sendJson(res, 429, {
           error: `Too many requests. Please wait ${otpResult.retryAfterSeconds} seconds before resending.`,
           retryAfterSeconds: otpResult.retryAfterSeconds,
-        });
+        }, req);
       }
 
       await saveDb(db);
@@ -377,24 +453,37 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, {
         message: "A new verification code has been sent.",
         ttlSeconds: 300,
-      });
+      }, req);
     }
 
-
     if (action === "verify-email") {
+      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 15, windowMs: 15 * 60 * 1000 });
+      if (!rl.allowed) {
+        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
+      }
+
       const sessionUser = getSessionUser(req, db);
-      const email = String(body.email || (sessionUser && sessionUser.email) || "").trim().toLowerCase();
-      const code = String(body.code || "").trim().toUpperCase();
+      const email = sanitizePlainText(body.email || (sessionUser && sessionUser.email) || "", 254).toLowerCase();
+      const code = sanitizePlainText(body.code, 16).toUpperCase();
 
       const user = db.users.find((u) => u.email === email);
-      if (!user) return sendJson(res, 404, { error: "Account not found." });
-      if (user.verified) return sendJson(res, 200, { user: sanitizeUser(user), message: "Email is already verified." });
-      if (!code || user.verifyToken !== code) {
-        return sendJson(res, 400, { error: "Invalid verification code." });
+      if (!user) return sendJson(res, 400, { error: "Invalid verification code." }, req);
+      if (user.verified) return sendJson(res, 200, { user: sanitizeUser(user), message: "Email is already verified." }, req);
+      if (!user.verifyToken || !code || !timingSafeStringEqual(user.verifyToken, code)) {
+        user.verifyAttempts = (user.verifyAttempts || 0) + 1;
+        if (user.verifyAttempts >= 5) {
+          delete user.verifyToken;
+          delete user.verifyAttempts;
+          await saveDb(db);
+          return sendJson(res, 429, { error: "Too many invalid attempts. Please request a new verification code." }, req);
+        }
+        await saveDb(db);
+        return sendJson(res, 400, { error: "Invalid verification code." }, req);
       }
 
       user.verified = true;
       delete user.verifyToken;
+      delete user.verifyAttempts;
       addNotification(db, user.id, "Email verified", "Your email address is now verified.");
       addActivity(db, user, "Email verified", "Completed email verification");
       await saveDb(db);
@@ -402,74 +491,105 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, {
         user: sanitizeUser(user),
         message: "Email verified successfully.",
-      });
+      }, req);
     }
 
     if (action === "resend-verification") {
+      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 10, windowMs: 15 * 60 * 1000 });
+      if (!rl.allowed) {
+        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
+      }
+
       const user = getSessionUser(req, db);
-      if (!user) return sendJson(res, 401, { error: "Authentication required." });
-      if (user.verified) return sendJson(res, 200, { message: "Email is already verified." });
+      if (!user) return sendJson(res, 401, { error: "Authentication required." }, req);
+      if (user.verified) return sendJson(res, 200, { message: "Email is already verified." }, req);
 
       const newVerifyToken = crypto.randomBytes(3).toString("hex").toUpperCase();
       user.verifyToken = newVerifyToken;
+      user.verifyAttempts = 0;
       addNotification(db, user.id, "New verification code", `Your new verification code is ${newVerifyToken}.`);
       await saveDb(db);
 
       return sendJson(res, 200, {
-        verificationCode: newVerifyToken,
-        message: "A new verification code has been generated.",
-      });
+        message: "A new verification code has been sent to your dashboard notifications.",
+      }, req);
     }
 
     if (action === "forgot-password") {
-      const email = String(body.email || "").trim().toLowerCase();
-      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Enter a valid email address." });
-
-      const user = db.users.find((u) => u.email === email);
-      if (!user) {
-        return sendJson(res, 200, {
-          message: "If an account exists for this email, a password reset code has been generated.",
-        });
+      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 8, windowMs: 15 * 60 * 1000 });
+      if (!rl.allowed) {
+        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
 
-      const resetToken = crypto.randomBytes(3).toString("hex").toUpperCase();
-      user.resetToken = resetToken;
-      user.resetExpires = Date.now() + 15 * 60 * 1000;
-      await saveDb(db);
+      const email = sanitizePlainText(body.email, 254).toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Enter a valid email address." }, req);
+
+      const user = db.users.find((u) => u.email === email);
+      if (user && user.status !== "suspended") {
+        const resetToken = crypto.randomBytes(3).toString("hex").toUpperCase();
+        user.resetToken = resetToken;
+        user.resetExpires = Date.now() + 15 * 60 * 1000;
+        user.resetAttempts = 0;
+        await saveDb(db);
+        try {
+          await sendResetEmail(email, user.name, resetToken);
+        } catch (mailErr) {
+          console.error("Reset email send error:", mailErr.message);
+        }
+      }
 
       return sendJson(res, 200, {
-        resetCode: resetToken,
-        message: "Password reset code generated (valid for 15 minutes).",
-      });
+        message: "If an account exists for this email, a password reset code has been sent.",
+      }, req);
     }
 
     if (action === "reset-password") {
-      const email = String(body.email || "").trim().toLowerCase();
-      const code = String(body.code || "").trim().toUpperCase();
+      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 10, windowMs: 15 * 60 * 1000 });
+      if (!rl.allowed) {
+        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
+      }
+
+      const email = sanitizePlainText(body.email, 254).toLowerCase();
+      const code = sanitizePlainText(body.code, 16).toUpperCase();
       const newPassword = String(body.newPassword || "");
 
-      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Enter a valid email address." });
-      if (newPassword.length < 6) return sendJson(res, 400, { error: "New password must be at least 6 characters." });
+      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Enter a valid email address." }, req);
+      if (newPassword.length < 6 || newPassword.length > 128) return sendJson(res, 400, { error: "New password must be between 6 and 128 characters." }, req);
 
       const user = db.users.find((u) => u.email === email);
-      if (!user || !user.resetToken || user.resetToken !== code || Date.now() > (user.resetExpires || 0)) {
-        return sendJson(res, 400, { error: "Invalid or expired reset code." });
+      if (!user || !user.resetToken || Date.now() > (user.resetExpires || 0)) {
+        return sendJson(res, 400, { error: "Invalid or expired reset code." }, req);
+      }
+      if (!code || !timingSafeStringEqual(user.resetToken, code)) {
+        user.resetAttempts = (user.resetAttempts || 0) + 1;
+        if (user.resetAttempts >= 5) {
+          delete user.resetToken;
+          delete user.resetExpires;
+          delete user.resetAttempts;
+          await saveDb(db);
+          return sendJson(res, 429, { error: "Too many invalid attempts. Please request a new reset code." }, req);
+        }
+        await saveDb(db);
+        return sendJson(res, 400, { error: "Invalid or expired reset code." }, req);
       }
 
       const { salt, hash } = hashPassword(newPassword);
       user.salt = salt;
       user.passwordHash = hash;
+      user.tokenVersion = (user.tokenVersion || 0) + 1; // Revoke all existing sessions
+      clearFailedLogin(user);
       delete user.resetToken;
       delete user.resetExpires;
+      delete user.resetAttempts;
       addActivity(db, user, "Password reset", "Reset account password");
       await saveDb(db);
 
-      return sendJson(res, 200, { message: "Password updated. You can now log in." });
+      return sendJson(res, 200, { message: "Password updated. You can now log in." }, req);
     }
 
-    return sendJson(res, 400, { error: "Unknown auth action." });
+    return sendJson(res, 400, { error: "Unknown auth action." }, req);
   } catch (err) {
     console.error("Auth API error:", err);
-    return sendJson(res, 500, { error: "Internal server error." });
+    return sendJson(res, 500, { error: "Internal server error." }, req);
   }
 };

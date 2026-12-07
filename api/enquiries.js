@@ -1,27 +1,67 @@
 const crypto = require("crypto");
 const { loadDb, saveDb, addNotification, addActivity } = require("./_lib/store");
 const { readBody, sendJson } = require("./_lib/auth");
+const { checkRateLimit, validateOrigin, sanitizePlainText } = require("./_lib/security");
+
+const ALLOWED_ENQUIRY_FIELDS = [
+  "name",
+  "email",
+  "phone",
+  "company",
+  "course",
+  "category",
+  "mode",
+  "subject",
+  "message",
+  "notes",
+  "preferredDate",
+  "participants",
+];
 
 module.exports = async function handler(req, res) {
   try {
     if (req.method !== "POST") {
-      return sendJson(res, 405, { error: "Method not allowed" });
+      return sendJson(res, 405, { error: "Method not allowed" }, req);
+    }
+
+    const originCheck = validateOrigin(req);
+    if (!originCheck.ok) {
+      return sendJson(res, 403, { error: originCheck.error }, req);
+    }
+
+    const rl = checkRateLimit(req, res, "enquiries", { max: 10, windowMs: 15 * 60 * 1000 });
+    if (!rl.allowed) {
+      return sendJson(res, 429, { error: `Too many enquiries submitted. Please wait ${rl.retryAfterSeconds}s.` }, req);
+    }
+
+    let body;
+    try {
+      body = await readBody(req, 32 * 1024);
+    } catch (parseErr) {
+      return sendJson(res, parseErr.message === "Payload too large" ? 413 : 400, { error: parseErr.message }, req);
     }
 
     const db = await loadDb();
-    const body = await readBody(req);
-    const type = String(body.type || "general").trim();
-    const data = body.data && typeof body.data === "object" ? body.data : body;
-    const email = String(data.email || "").trim().toLowerCase();
+    const type = sanitizePlainText(body.type || "general", 40) || "general";
+    const rawData = body.data && typeof body.data === "object" && !Array.isArray(body.data) ? body.data : body;
+    const email = sanitizePlainText(rawData.email, 254).toLowerCase();
 
     if (!/^\S+@\S+\.\S+$/.test(email)) {
-      return sendJson(res, 400, { error: "Valid email required." });
+      return sendJson(res, 400, { error: "Valid email required." }, req);
+    }
+
+    const cleanData = { email };
+    for (const field of ALLOWED_ENQUIRY_FIELDS) {
+      if (field === "email") continue;
+      if (rawData[field] !== undefined && rawData[field] !== null) {
+        cleanData[field] = sanitizePlainText(rawData[field], field === "message" || field === "notes" ? 2000 : 200);
+      }
     }
 
     const entry = {
       id: "enq-" + crypto.randomBytes(6).toString("hex"),
       type,
-      data,
+      data: cleanData,
       createdAt: new Date().toISOString(),
     };
 
@@ -35,7 +75,7 @@ module.exports = async function handler(req, res) {
           db,
           adm.id,
           "New enquiry received",
-          `${type} enquiry from ${data.name || data.company || email}`
+          `${type} enquiry from ${cleanData.name || cleanData.company || email}`
         )
       );
 
@@ -45,9 +85,9 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 201, {
       enquiry: entry,
       message: "Thank you. Your enquiry has been received by Roshani Technologies.",
-    });
+    }, req);
   } catch (err) {
     console.error("Enquiries API error:", err);
-    return sendJson(res, 500, { error: "Internal server error." });
+    return sendJson(res, 500, { error: "Internal server error." }, req);
   }
 };

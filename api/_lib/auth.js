@@ -1,7 +1,11 @@
 const crypto = require("crypto");
+const { applySecurityHeaders, stripDangerousKeys } = require("./security");
 
 const SESSION_COOKIE = "rt_session";
 const SECRET = process.env.AUTH_SECRET || "roshani-dev-secret-change-in-production-2026";
+if (process.env.NODE_ENV === "production" && !process.env.AUTH_SECRET) {
+  console.warn("[SECURITY] AUTH_SECRET is not set in production! Set a strong random AUTH_SECRET.");
+}
 
 function hashPassword(password, existingSalt) {
   const salt = existingSalt || crypto.randomBytes(16).toString("hex");
@@ -68,22 +72,33 @@ function getSessionUser(req, db) {
   const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   const token = bearer || cookies[SESSION_COOKIE];
   const payload = verifyToken(token);
-  if (!payload || !payload.uid) return null;
+  // Reject pending 2FA tokens or any non-session token
+  if (!payload || !payload.uid || payload.pending2fa || (payload.type && payload.type !== "session")) {
+    return null;
+  }
   const user = (db.users || []).find((u) => u.id === payload.uid && u.status !== "suspended");
-  return user || null;
+  if (!user) return null;
+  // Verify tokenVersion so password resets/changes/suspensions immediately revoke old sessions
+  if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+    return null;
+  }
+  return user;
 }
 
-function setSessionCookie(res, token, remember) {
+function setSessionCookie(res, token, remember, req) {
   const maxAge = remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24;
-  const secure = process.env.VERCEL ? "; Secure" : "";
+  const proto = req && req.headers && String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+  const secure = process.env.VERCEL || proto === "https" ? "; Secure" : "";
   res.setHeader(
     "Set-Cookie",
     `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
   );
 }
 
-function clearSessionCookie(res) {
-  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+function clearSessionCookie(res, req) {
+  const proto = req && req.headers && String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+  const secure = process.env.VERCEL || proto === "https" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
 }
 
 function sanitizeUser(u) {
@@ -102,29 +117,61 @@ function sanitizeUser(u) {
   };
 }
 
-function readBody(req) {
-  if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
+function readBody(req, maxBytes = 256 * 1024) {
+  if (req.body && typeof req.body === "object") {
+    return Promise.resolve(stripDangerousKeys(req.body));
+  }
   return new Promise((resolve, reject) => {
     let raw = "";
+    let byteLength = 0;
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try { req.destroy(); } catch {}
+      reject(new Error("Request body timeout"));
+    }, 15000);
+    if (timer.unref) timer.unref();
+
     req.on("data", (chunk) => {
-      raw += chunk;
-      if (raw.length > 10 * 1024 * 1024) {
+      if (settled) return;
+      byteLength += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(String(chunk));
+      if (byteLength > maxBytes) {
+        settled = true;
+        clearTimeout(timer);
+        req.pause();
         reject(new Error("Payload too large"));
+        return;
       }
+      raw += chunk;
     });
     req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       if (!raw) return resolve({});
       try {
-        resolve(JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          return reject(new Error("JSON body must be an object"));
+        }
+        resolve(stripDangerousKeys(parsed));
       } catch {
         reject(new Error("Invalid JSON"));
       }
     });
-    req.on("error", reject);
+    req.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
+    });
   });
 }
 
-function sendJson(res, status, data) {
+function sendJson(res, status, data, req) {
+  applySecurityHeaders(req, res, { isApi: true });
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
@@ -136,6 +183,7 @@ module.exports = {
   verifyPassword,
   signToken,
   verifyToken,
+  parseCookies,
   getSessionUser,
   setSessionCookie,
   clearSessionCookie,

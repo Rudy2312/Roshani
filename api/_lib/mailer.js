@@ -153,4 +153,27 @@ function escapeText(str) {
     .replace(/"/g, "&quot;");
 }
 
-module.exports = { sendOtpEmail };
+async function sendResetEmail(toEmail, name, code) {
+  const from = process.env.EMAIL_FROM || `Roshani Technologies <${process.env.EMAIL_USER}>`;
+  const transport = createTransport();
+
+  if (!transport) {
+    if (process.env.NODE_ENV !== "production") {
+      console.log(`[RESET DEV] Email: ${toEmail} | Reset Code: ${code}`);
+    }
+    return { ok: true, dev: true };
+  }
+
+  const text = `Roshani Technologies – Password Reset\n\nHi ${name},\n\nYour password reset code is: ${code}\n\nThis code is valid for 15 minutes. If you did not request a password reset, please ignore this email.\n\n– Roshani Technologies Pvt. Ltd., Vadodara`;
+  await transport.sendMail({
+    from,
+    to: toEmail,
+    subject: `${code} – Roshani Technologies Password Reset Code`,
+    text,
+    html: `<p>Hi ${escapeText(name)},</p><p>Your password reset code is: <strong>${escapeText(code)}</strong></p><p>This code is valid for 15 minutes. If you did not request this, please ignore this email.</p>`,
+  });
+
+  return { ok: true };
+}
+
+module.exports = { sendOtpEmail, sendResetEmail };

@@ -1,6 +1,12 @@
 const crypto = require("crypto");
 const { loadDb, saveDb, addNotification, addActivity } = require("./_lib/store");
 const { getSessionUser, readBody, sendJson } = require("./_lib/auth");
+const {
+  checkRateLimit,
+  validateOrigin,
+  sanitizePlainText,
+  sanitizeUrl,
+} = require("./_lib/security");
 
 const VALID_STATUSES = new Set([
   "Draft",
@@ -28,11 +34,10 @@ function estimateReadingTime(content) {
 }
 
 function sanitizeImage(img) {
-  const s = String(img || "").trim();
-  if (!s) return "/assets/images/banner-cad.jpg";
-  if (s.startsWith("/assets/") || s.startsWith("https://") || s.startsWith("http://")) return s;
-  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(s) && s.length <= 2 * 1024 * 1024) {
-    return s;
+  const safe = sanitizeUrl(img, { allowRelative: true, allowDataImage: true, maxLen: 2 * 1024 * 1024 });
+  if (!safe) return "/assets/images/banner-cad.jpg";
+  if (safe.startsWith("/assets/") || safe.startsWith("https://") || safe.startsWith("http://") || safe.startsWith("data:image/")) {
+    return safe;
   }
   return "/assets/images/banner-cad.jpg";
 }
@@ -55,19 +60,19 @@ module.exports = async function handler(req, res) {
 
       if (all) {
         if (!user || user.role !== "admin") {
-          return sendJson(res, 403, { error: "Administrator access required." });
+          return sendJson(res, 403, { error: "Administrator access required." }, req);
         }
       } else if (mine) {
-        if (!user) return sendJson(res, 401, { error: "Authentication required." });
+        if (!user) return sendJson(res, 401, { error: "Authentication required." }, req);
         list = list.filter((b) => b.authorId === user.id);
       } else if (slug) {
         const found = list.find((b) => b.slug === slug);
-        if (!found) return sendJson(res, 404, { error: "Article not found." });
+        if (!found) return sendJson(res, 404, { error: "Article not found." }, req);
         const canView =
           found.status === "Published" ||
           (user && (user.role === "admin" || found.authorId === user.id));
-        if (!canView) return sendJson(res, 404, { error: "Article not found." });
-        return sendJson(res, 200, { article: found, categories: db.categories || [] });
+        if (!canView) return sendJson(res, 404, { error: "Article not found." }, req);
+        return sendJson(res, 200, { article: found, categories: db.categories || [] }, req);
       } else {
         // Public view: ONLY Published articles
         list = list.filter((b) => b.status === "Published");
@@ -89,42 +94,59 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, {
         blogs: list,
         categories: db.categories || [],
-      });
+      }, req);
+    }
+
+    const originCheck = validateOrigin(req);
+    if (!originCheck.ok) {
+      return sendJson(res, 403, { error: originCheck.error }, req);
+    }
+
+    const rl = checkRateLimit(req, res, "blogs-write", { max: 40, windowMs: 5 * 60 * 1000 });
+    if (!rl.allowed) {
+      return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
     }
 
     if (!user) {
-      return sendJson(res, 401, { error: "Please log in to manage or submit articles." });
+      return sendJson(res, 401, { error: "Please log in to manage or submit articles." }, req);
     }
 
     if (req.method === "POST") {
-      const body = await readBody(req);
-      const title = String(body.title || "").trim();
-      const excerpt = String(body.excerpt || "").trim();
-      const content = String(body.content || "").trim();
-      const category = String(body.category || "Engineering and Technology").trim();
-      const tags = Array.isArray(body.tags)
-        ? body.tags.map((t) => String(t).trim()).filter(Boolean)
+      let body;
+      try {
+        body = await readBody(req, 3 * 1024 * 1024);
+      } catch (parseErr) {
+        return sendJson(res, parseErr.message === "Payload too large" ? 413 : 400, { error: parseErr.message }, req);
+      }
+      const title = sanitizePlainText(body.title, 200);
+      const excerpt = sanitizePlainText(body.excerpt, 500);
+      const content = sanitizePlainText(body.content, 50000);
+      const category = sanitizePlainText(body.category || "Engineering and Technology", 100) || "Engineering and Technology";
+      const tags = (Array.isArray(body.tags)
+        ? body.tags.map((t) => sanitizePlainText(t, 40)).filter(Boolean)
         : String(body.tags || "")
             .split(",")
-            .map((t) => t.trim())
-            .filter(Boolean);
-      const authorName = String(body.authorName || user.name).trim() || user.name;
-      const authorRole = String(body.authorRole || user.role).trim() || user.role;
-      const sourceLinks = Array.isArray(body.sourceLinks)
-        ? body.sourceLinks.map((l) => String(l).trim()).filter(Boolean)
-        : String(body.sourceLinks || "")
-            .split(/[\n,]+/)
-            .map((l) => l.trim())
-            .filter(Boolean);
+            .map((t) => sanitizePlainText(t, 40))
+            .filter(Boolean)
+      ).slice(0, 15);
+      const authorName = sanitizePlainText(body.authorName || user.name, 100) || user.name;
+      const authorRole = sanitizePlainText(body.authorRole || user.role, 40) || user.role;
+      const sourceLinks = (Array.isArray(body.sourceLinks)
+        ? body.sourceLinks
+        : String(body.sourceLinks || "").split(/[\n,]+/)
+      )
+        .map((l) => sanitizeUrl(l, { allowRelative: false, allowDataImage: false }))
+        .filter(Boolean)
+        .slice(0, 10);
       const intent = body.status === "Draft" ? "Draft" : "Pending Review";
       const ownershipConfirmed = Boolean(body.ownershipConfirmed);
 
-      if (title.length < 4) return sendJson(res, 400, { error: "Article title must be at least 4 characters." });
+      if (title.length < 4) return sendJson(res, 400, { error: "Article title must be at least 4 characters." }, req);
       if (intent === "Pending Review") {
-        if (excerpt.length < 15) return sendJson(res, 400, { error: "Please add a short description (at least 15 characters)." });
-        if (content.length < 60) return sendJson(res, 400, { error: "Main article content must be at least 60 characters." });
+        if (excerpt.length < 15) return sendJson(res, 400, { error: "Please add a short description (at least 15 characters)." }, req);
+        if (content.length < 60) return sendJson(res, 400, { error: "Main article content must be at least 60 characters." }, req);
         if (!ownershipConfirmed) {
-          return sendJson(res, 400, { error: "Please confirm content ownership and permission before submitting." });
+          return sendJson(res, 400, { error: "Please confirm content ownership and permission before submitting." }, req);
         }
       }
 
@@ -175,33 +197,43 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === "PATCH") {
-      const body = await readBody(req);
+      let body;
+      try {
+        body = await readBody(req, 3 * 1024 * 1024);
+      } catch (parseErr) {
+        return sendJson(res, parseErr.message === "Payload too large" ? 413 : 400, { error: parseErr.message }, req);
+      }
       const id = String(body.id || "").trim();
       const article = db.blogs.find((b) => b.id === id);
-      if (!article) return sendJson(res, 404, { error: "Article not found." });
+      if (!article) return sendJson(res, 404, { error: "Article not found." }, req);
 
       const isAdmin = user.role === "admin";
       const isAuthor = article.authorId === user.id;
       if (!isAdmin && !isAuthor) {
-        return sendJson(res, 403, { error: "You do not have permission to modify this article." });
+        return sendJson(res, 403, { error: "You do not have permission to modify this article." }, req);
       }
 
       // Content edits (allowed for Admin anytime, or Author when Draft / Revision Requested / Rejected)
       if (isAdmin || ["Draft", "Revision Requested", "Rejected"].includes(article.status)) {
-        if (typeof body.title === "string" && body.title.trim().length >= 4) article.title = body.title.trim();
-        if (typeof body.excerpt === "string") article.excerpt = body.excerpt.trim();
+        if (typeof body.title === "string" && sanitizePlainText(body.title, 200).length >= 4) {
+          article.title = sanitizePlainText(body.title, 200);
+        }
+        if (typeof body.excerpt === "string") article.excerpt = sanitizePlainText(body.excerpt, 500);
         if (typeof body.content === "string") {
-          article.content = body.content.trim();
+          article.content = sanitizePlainText(body.content, 50000);
           article.readingTime = estimateReadingTime(article.content);
         }
-        if (typeof body.category === "string" && body.category.trim()) article.category = body.category.trim();
+        if (typeof body.category === "string" && sanitizePlainText(body.category, 100)) {
+          article.category = sanitizePlainText(body.category, 100);
+        }
         if (body.tags !== undefined) {
-          article.tags = Array.isArray(body.tags)
-            ? body.tags.map((t) => String(t).trim()).filter(Boolean)
+          article.tags = (Array.isArray(body.tags)
+            ? body.tags.map((t) => sanitizePlainText(t, 40)).filter(Boolean)
             : String(body.tags)
                 .split(",")
-                .map((t) => t.trim())
-                .filter(Boolean);
+                .map((t) => sanitizePlainText(t, 40))
+                .filter(Boolean)
+          ).slice(0, 15);
         }
         if (body.featuredImage !== undefined) article.featuredImage = sanitizeImage(body.featuredImage);
       }
@@ -211,7 +243,7 @@ module.exports = async function handler(req, res) {
         if (isAdmin) {
           article.status = body.status;
           if (typeof body.moderationNote === "string") {
-            article.moderationNote = body.moderationNote.trim();
+            article.moderationNote = sanitizePlainText(body.moderationNote, 500);
           }
           if (body.status === "Published" && !article.publishedAt) {
             article.publishedAt = new Date().toISOString();
@@ -225,39 +257,39 @@ module.exports = async function handler(req, res) {
           addActivity(db, user, `Blog marked ${body.status}`, article.title);
         } else if (isAuthor && (body.status === "Draft" || body.status === "Pending Review")) {
           if (body.status === "Pending Review" && !body.ownershipConfirmed) {
-            return sendJson(res, 400, { error: "Please confirm content ownership before submitting." });
+            return sendJson(res, 400, { error: "Please confirm content ownership before submitting." }, req);
           }
           article.status = body.status;
           addActivity(db, user, `Updated submission (${body.status})`, article.title);
         } else {
-          return sendJson(res, 403, { error: "Only administrators can approve, reject or publish articles." });
+          return sendJson(res, 403, { error: "Only administrators can approve, reject or publish articles." }, req);
         }
       }
 
       article.updatedAt = new Date().toISOString();
       await saveDb(db);
-      return sendJson(res, 200, { article, message: "Article updated." });
+      return sendJson(res, 200, { article, message: "Article updated." }, req);
     }
 
     if (req.method === "DELETE") {
-      const id = params.get("id") || (await readBody(req).catch(() => ({}))).id;
+      const id = params.get("id") || (await readBody(req, 16 * 1024).catch(() => ({}))).id;
       const idx = db.blogs.findIndex((b) => b.id === id);
-      if (idx < 0) return sendJson(res, 404, { error: "Article not found." });
+      if (idx < 0) return sendJson(res, 404, { error: "Article not found." }, req);
 
       const article = db.blogs[idx];
       if (user.role !== "admin" && article.authorId !== user.id) {
-        return sendJson(res, 403, { error: "You do not have permission to delete this article." });
+        return sendJson(res, 403, { error: "You do not have permission to delete this article." }, req);
       }
 
       db.blogs.splice(idx, 1);
       addActivity(db, user, "Deleted article", article.title);
       await saveDb(db);
-      return sendJson(res, 200, { ok: true, message: "Article deleted." });
+      return sendJson(res, 200, { ok: true, message: "Article deleted." }, req);
     }
 
-    return sendJson(res, 405, { error: "Method not allowed" });
+    return sendJson(res, 405, { error: "Method not allowed" }, req);
   } catch (err) {
     console.error("Blogs API error:", err);
-    return sendJson(res, 500, { error: "Internal server error." });
+    return sendJson(res, 500, { error: "Internal server error." }, req);
   }
 };

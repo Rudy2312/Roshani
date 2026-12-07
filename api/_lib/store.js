@@ -1177,12 +1177,13 @@ async function kvFetch(command, ...args) {
 }
 
 function getWritableFilePath() {
+  if (process.env.ROSHANI_DB_PATH) return process.env.ROSHANI_DB_PATH;
   if (process.env.VERCEL) return TMP_DB_PATH;
   return LOCAL_DB_PATH;
 }
 
 async function loadDb() {
-  if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
     try {
       const existing = await supabaseGet();
       if (existing) return existing;
@@ -1194,7 +1195,7 @@ async function loadDb() {
     }
   }
 
-  if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
     try {
       const raw = await kvFetch("GET", KV_KEY);
       if (raw) return JSON.parse(raw);
@@ -1221,7 +1222,7 @@ async function loadDb() {
 }
 
 async function saveDb(db) {
-  if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
     try {
       await supabaseSet(db);
       return;
@@ -1230,7 +1231,7 @@ async function saveDb(db) {
     }
   }
 
-  if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
     try {
       await kvFetch("SET", KV_KEY, JSON.stringify(db));
       return;
