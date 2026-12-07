@@ -21,6 +21,22 @@
     const waveBack = $("#ldWaveBack");
     if (!ld || !lp) return;
 
+    const path = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
+    let alreadyShown = false;
+    try {
+      alreadyShown = sessionStorage.getItem("rt_loader_shown") === "1";
+    } catch {}
+
+    if (alreadyShown || path !== "/") {
+      document.body.classList.remove("ld");
+      ld.remove();
+      return;
+    }
+
+    try {
+      sessionStorage.setItem("rt_loader_shown", "1");
+    } catch {}
+
     let loaded = document.readyState === "complete";
     window.addEventListener("load", () => {
       loaded = true;
