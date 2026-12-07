@@ -2215,6 +2215,7 @@ header#hd .logo {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+  gap: 10px;
 }
 
 header#hd .logo img {

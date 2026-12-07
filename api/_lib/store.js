@@ -75,7 +75,7 @@ const DEFAULT_COURSES = [
     ],
   },
   {
-    slug: "revit-architecture-structure-mep",
+    slug: "revit",
     name: "Revit Architecture / Structure / MEP",
     category: "AEC",
     description: "BIM modelling across architecture, structure and MEP disciplines.",
