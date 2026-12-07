@@ -12,6 +12,7 @@
   const CY = VIEW_H / 2;
   const EDGE_PAD = 6;
   const FADE_STEPS = 8;
+  const PATH_SAMPLE_STEP = 4;
   const MAX_FLING = 2600;
   const MAX_BOOST = 1600;
 
@@ -375,6 +376,20 @@
       let step = 0;
       let pathLen = 0;
       let sig = "";
+      let pathSamples = [];
+      let sampledPathLen = 0;
+
+      function pointAt(distance, point) {
+        const clampedDistance = clamp(distance, 0, pathLen);
+        const index = Math.min(pathSamples.length - 2, Math.floor(clampedDistance / PATH_SAMPLE_STEP));
+        const startDistance = index * PATH_SAMPLE_STEP;
+        const endDistance = Math.min(pathLen, startDistance + PATH_SAMPLE_STEP);
+        const start = pathSamples[index];
+        const end = pathSamples[index + 1];
+        const ratio = endDistance > startDistance ? (clampedDistance - startDistance) / (endDistance - startDistance) : 0;
+        point.x = start.x + (end.x - start.x) * ratio;
+        point.y = start.y + (end.y - start.y) * ratio;
+      }
 
       function dims(it) {
         if (it.logo && it.aspect) {
@@ -412,6 +427,15 @@
       function measure() {
         try {
           pathLen = pathElement.getTotalLength();
+          if (pathLen !== sampledPathLen || pathSamples.length < 2) {
+            const samples = [];
+            for (let distance = 0; distance < pathLen; distance += PATH_SAMPLE_STEP) {
+              samples.push(pathElement.getPointAtLength(distance));
+            }
+            samples.push(pathElement.getPointAtLength(pathLen));
+            pathSamples = samples;
+            sampledPathLen = pathLen;
+          }
         } catch {
           return;
         }
@@ -461,23 +485,20 @@
               if (e.it.name && e.it.name !== e.it.label) el.appendChild(svgEl("title", null, e.it.name));
               g.appendChild(el);
             }
+            const separator = svgEl("text", {
+              class: "text-loop-text",
+              style: textCss,
+              "text-anchor": "middle",
+              "dominant-baseline": "central",
+              dy: "0.04em",
+              fill: ink,
+              "fill-opacity": 0.75,
+              transform: `translate(${e.w / 2 + props.itemPad + sepW / 2} 0)`,
+              "aria-hidden": "true",
+            }, props.separator || "·");
+            g.appendChild(separator);
             layer.appendChild(g);
-            nodes.push({ g, start: cum, len: e.w });
-
-            const sg = svgEl("g", { "aria-hidden": "true" });
-            sg.appendChild(
-              svgEl("text", {
-                class: "text-loop-text",
-                style: textCss,
-                "text-anchor": "middle",
-                "dominant-baseline": "central",
-                dy: "0.04em",
-                fill: ink,
-                "fill-opacity": 0.75,
-              }, props.separator || "·")
-            );
-            layer.appendChild(sg);
-            nodes.push({ g: sg, start: cum + e.w + props.itemPad, len: sepW });
+            nodes.push({ g, start: cum, len: e.w, occupied: e.w + gap, height: e.h });
             cum += e.w + gap;
           });
         }
@@ -485,10 +506,13 @@
 
       function apply(offset) {
         if (!step || !pathLen) return;
+        const a = { x: 0, y: 0 };
+        const b = { x: 0, y: 0 };
+        const c = { x: 0, y: 0 };
         for (let i = 0; i < nodes.length; i++) {
           const n = nodes[i];
           const pos = wrap(offset + n.start, step);
-          if (pos + n.len > pathLen) {
+          if (pos + n.occupied > pathLen) {
             if (!n.hidden) {
               n.g.setAttribute("display", "none");
               n.hidden = true;
@@ -496,9 +520,23 @@
             continue;
           }
           const s = pos + n.len / 2;
-          const a = pathElement.getPointAtLength(Math.max(0, s - 5));
-          const b = pathElement.getPointAtLength(Math.min(pathLen, s + 5));
-          const c = pathElement.getPointAtLength(s);
+          pointAt(s, c);
+          const xPad = n.occupied / 2 + 8;
+          const yPad = Math.max(n.height, props.itemHeight) / 2 + 8;
+          if (
+            c.x + xPad < (VIEW_W - viewW) / 2 ||
+            c.x - xPad > (VIEW_W + viewW) / 2 ||
+            c.y + yPad < vbY ||
+            c.y - yPad > vbY + vbH
+          ) {
+            if (!n.hidden) {
+              n.g.setAttribute("display", "none");
+              n.hidden = true;
+            }
+            continue;
+          }
+          pointAt(Math.max(0, s - 5), a);
+          pointAt(Math.min(pathLen, s + 5), b);
           const deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
           n.g.setAttribute("transform", `translate(${c.x.toFixed(2)} ${c.y.toFixed(2)}) rotate(${deg.toFixed(2)})`);
           if (n.hidden) {
@@ -605,12 +643,12 @@
     const sign = props.direction === "reverse" ? -1 : 1;
     const baseSpeed = reduced ? 0 : Math.max(0, props.speed) * sign;
     const angle = (mainAngle * Math.PI) / 180;
-    const circular = !custom && props.shape === "circle";
+    const circular = !custom && props.shape === "wave";
     const radius = circleRadius(props.curviness, props.ribbonWidth);
     const boosting = props.scrollBoost > 0 && !reduced;
 
     let hoverScale = 1;
-    let hoverTarget = 1;
+    let hoverTarget = 1;  
     let fling = 0;
     let boost = 0;
     let scrollVelocity = 0;
@@ -655,7 +693,7 @@
     }
 
     function start() {
-      if (rafId !== null || reduced) return;
+      if (rafId !== null || reduced || document.hidden) return;
       lastFrame = performance.now();
       rafId = requestAnimationFrame(tick);
     }
@@ -752,14 +790,22 @@
       );
     }
 
+    let isIntersecting = true;
     if (typeof IntersectionObserver !== "undefined") {
+      isIntersecting = false;
       new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting) start();
+        isIntersecting = entry.isIntersecting;
+        if (isIntersecting) start();
         else stop();
       }).observe(root);
     } else {
       start();
     }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stop();
+      else if (isIntersecting) start();
+    });
 
     return { start, stop, measure };
   };

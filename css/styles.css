@@ -605,16 +605,39 @@ nav {
 }
 
 .tl-wrap {
+  position: relative;
   border-block: 1px solid var(--ln);
   background: linear-gradient(180deg, var(--bg), var(--bg2) 50%, var(--bg));
   padding: 6px 0;
   overflow: hidden;
 }
 
+.tl-wrap::before,
+.tl-wrap::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: clamp(28px, 6vw, 120px);
+  pointer-events: none;
+}
+
+.tl-wrap::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--bg), transparent);
+}
+
+.tl-wrap::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--bg), transparent);
+}
+
 .text-loop {
   position: relative;
   width: 100%;
   overflow: hidden;
+  contain: layout paint;
 }
 
 .text-loop--draggable {
@@ -1201,8 +1224,13 @@ nav {
 }
 
 .sv {
-  overflow: hidden;
+  overflow-x: auto;
   margin-top: 50px;
+  scrollbar-width: none;
+}
+
+.sv::-webkit-scrollbar {
+  display: none;
 }
 
 .sv-track {
@@ -1274,13 +1302,6 @@ nav {
   transform: translateX(10px);
 }
 
-@media (max-width: 700px) {
-  .sv .service-card {
-    flex-basis: min(82vw, 320px);
-    min-height: 210px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sv {
     overflow-x: auto;
@@ -1292,6 +1313,13 @@ nav {
 
   .sv-group[aria-hidden="true"] {
     display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .sv .service-card {
+    flex-basis: min(82vw, 320px);
+    min-height: 210px;
   }
 }
 
@@ -2187,6 +2215,7 @@ header#hd .logo {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+  gap: 10px;
 }
 
 header#hd .logo img {

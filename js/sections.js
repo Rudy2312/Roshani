@@ -4,7 +4,7 @@
   const faq = document.getElementById("faq");
   if (!faq) return;
   const T = [
-    ["Architect &amp; BIM Modeller", "From drafting to coordinated BIM models.", ["AutoCAD", "Revit", "SketchUp Pro"], "revit-architecture-structure-mep"],
+    ["Architect &amp; BIM Modeller", "From drafting to coordinated BIM models.", ["AutoCAD", "Revit", "SketchUp Pro"], "revitp"],
     ["Structural Detailer", "Steel and concrete modelling, drawings and reports.", ["AutoCAD", "Tekla Structures", "Revit"], "tekla-structures"],
     ["Computational Designer", "Free-form and parametric design for façades and forms.", ["Rhinoceros", "Grasshopper"], "grasshopper"],
     ["Mechanical &amp; Product Designer", "Parts, assemblies, automation and product design.", ["CATIA", "Inventor", "iLogic", "Fusion 360"], "catia"],

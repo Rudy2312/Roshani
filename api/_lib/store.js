@@ -75,7 +75,7 @@ const DEFAULT_COURSES = [
     ],
   },
   {
-    slug: "revit-architecture-structure-mep",
+    slug: "revit",
     name: "Revit Architecture / Structure / MEP",
     category: "AEC",
     description: "BIM modelling across architecture, structure and MEP disciplines.",
@@ -1141,7 +1141,7 @@ async function supabaseSet(db) {
     name: (e.data && (e.data.name || e.data.company || e.data.person)) || "",
     email: (e.data && e.data.email) || "",
     phone: (e.data && e.data.phone) || "",
-    subject: (e.data && (e.data.course || e.data.req)) || "",
+    subject: (e.data && (e.data.course || e.data.service || e.data.req)) || "",
     mode: (e.data && e.data.mode) || "",
     message: (e.data && e.data.msg) || "",
     status: e.status || "New",
@@ -1182,11 +1182,31 @@ function getWritableFilePath() {
   return LOCAL_DB_PATH;
 }
 
+function ensureDemoAccounts(db) {
+  if (!Array.isArray(db.users)) db.users = [];
+
+  const demoEmails = new Set([
+    (process.env.ADMIN_EMAIL || "admin@roshani.net").trim().toLowerCase(),
+    "faculty@roshani.net",
+    "student@roshani.net",
+  ]);
+  const existingEmails = new Set(db.users.map((user) => String(user.email || "").trim().toLowerCase()));
+  const missingEmails = [...demoEmails].filter((email) => !existingEmails.has(email));
+  if (!missingEmails.length) return false;
+
+  const demoUsers = createSeedData().users.filter((user) => missingEmails.includes(user.email));
+  db.users.push(...demoUsers);
+  return demoUsers.length > 0;
+}
+
 async function loadDb() {
   if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
     try {
       const existing = await supabaseGet();
-      if (existing) return existing;
+      if (existing) {
+        if (ensureDemoAccounts(existing)) await saveDb(existing);
+        return existing;
+      }
       const seeded = createSeedData();
       await supabaseSet(seeded);
       return seeded;
@@ -1198,7 +1218,11 @@ async function loadDb() {
   if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
     try {
       const raw = await kvFetch("GET", KV_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const existing = JSON.parse(raw);
+        if (ensureDemoAccounts(existing)) await saveDb(existing);
+        return existing;
+      }
       const seeded = createSeedData();
       await kvFetch("SET", KV_KEY, JSON.stringify(seeded));
       return seeded;
@@ -1209,10 +1233,16 @@ async function loadDb() {
 
   const filePath = getWritableFilePath();
   if (fs.existsSync(filePath)) {
+    let existing;
     try {
-      return JSON.parse(fs.readFileSync(filePath, "utf8"));
+      existing = JSON.parse(fs.readFileSync(filePath, "utf8"));
     } catch {
-      // Corrupted file fallback
+      existing = null;
+    }
+
+    if (existing) {
+      if (ensureDemoAccounts(existing)) await saveDb(existing);
+      return existing;
     }
   }
 

@@ -738,7 +738,7 @@ body.gate-on {
 }
 
 .home-service-tools span,
-.software-name-list span {
+.software-name-list a {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
@@ -771,13 +771,14 @@ body.gate-on {
   gap: 9px;
 }
 
-.software-name-list span {
+.software-name-list a {
   min-height: 34px;
   padding: 7px 12px;
   background: var(--card);
   color: var(--te);
   font-size: 0.84rem;
   font-weight: 600;
+  text-decoration: none;
 }
 
 .software-strip > p {
