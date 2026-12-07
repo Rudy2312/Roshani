@@ -2284,12 +2284,9 @@ body.website-loaded .whatsapp-chat-button {
 }
 
 .ft-logo {
-  height: 76px;
-  width: 156px;
-  object-fit: cover;
-  border-radius: 50%;
-  background: #FFFFFF;
-  padding: 6px 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  height: 70px;
+  width: auto;
+  object-fit: contain;
+  border-radius: 999px;
   display: block;
 }
