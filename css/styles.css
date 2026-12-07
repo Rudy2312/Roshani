@@ -605,16 +605,39 @@ nav {
 }
 
 .tl-wrap {
+  position: relative;
   border-block: 1px solid var(--ln);
   background: linear-gradient(180deg, var(--bg), var(--bg2) 50%, var(--bg));
   padding: 6px 0;
   overflow: hidden;
 }
 
+.tl-wrap::before,
+.tl-wrap::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: clamp(28px, 6vw, 120px);
+  pointer-events: none;
+}
+
+.tl-wrap::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--bg), transparent);
+}
+
+.tl-wrap::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--bg), transparent);
+}
+
 .text-loop {
   position: relative;
   width: 100%;
   overflow: hidden;
+  contain: layout paint;
 }
 
 .text-loop--draggable {
