@@ -114,6 +114,24 @@ fs.copyFileSync(
   path.join(DIST, "index.html")
 );
 
+const rootAssets = [
+  "all-pages.css", "all-pages.js", "brand.css", "theme.js",
+  "autocad.html", "autocad.css", "autocad.js",
+  "revit.html", "revit.css", "revit.js",
+  "grasshopper.html", "grasshopper.css", "grasshopper.js",
+  "rhino.html", "rhino.css", "rhino.js",
+  "sketchup.html", "sketchup.css", "sketchup.js",
+  "ilogic.html", "ilogic.css", "ilogic.js",
+  "catia.html", "catia.css", "catia.js",
+  "more-tools.html", "more-tools.css", "more-tools.js",
+];
+for (const asset of rootAssets) {
+  const srcAsset = path.join(ROOT, asset);
+  if (fs.existsSync(srcAsset)) {
+    fs.copyFileSync(srcAsset, path.join(DIST, asset));
+  }
+}
+
 copyRecursive(path.join(ROOT, "css"), path.join(DIST, "css"));
 copyRecursive(path.join(ROOT, "js"), path.join(DIST, "js"));
 copyRecursive(path.join(ROOT, "assets"), path.join(DIST, "assets"));

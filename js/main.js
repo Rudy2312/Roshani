@@ -879,10 +879,85 @@
   }
 
   /* --------------------------------------------------------------------------
+     Tools That Build Careers — Horizontal Scroll Showcase
+     -------------------------------------------------------------------------- */
+  function initToolsShowcase() {
+    const pin = $("#tools-pin");
+    const hole = $("#tools-hole");
+    const track = $("#tools-track");
+    const bar = $("#tools-bar");
+    if (!pin || !hole || !track || !bar) return;
+
+    const visEls = Array.from(pin.querySelectorAll(".vis"));
+    if ("IntersectionObserver" in window) {
+      const visObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            visEls.forEach((v) => v.classList.toggle("off", !entry.isIntersecting));
+          });
+        },
+        { threshold: 0.02 }
+      );
+      visObserver.observe(pin);
+    }
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let cur = 0;
+
+    // Save scroll position when opening any software card, and restore it on return
+    pin.querySelectorAll("a.sw").forEach((card) => {
+      card.addEventListener("click", () => {
+        try {
+          sessionStorage.setItem("rt_return_scroll", String(window.scrollY || 0));
+        } catch {}
+      });
+    });
+
+    try {
+      const savedY = sessionStorage.getItem("rt_return_scroll");
+      if (savedY !== null) {
+        sessionStorage.removeItem("rt_return_scroll");
+        const y = parseFloat(savedY);
+        if (!Number.isNaN(y) && y > 0) {
+          window.scrollTo(0, y);
+          const r = pin.getBoundingClientRect();
+          const span = Math.max(1, r.height - (window.innerHeight || 1));
+          cur = Math.min(Math.max(-r.top / span, 0), 1);
+        }
+      }
+    } catch {}
+
+    function frame() {
+      const r = pin.getBoundingClientRect();
+      const h = window.innerHeight || 1;
+      const w = window.innerWidth || 1;
+      const span = Math.max(1, r.height - h);
+      const tgt = Math.min(Math.max(-r.top / span, 0), 1);
+
+      cur = reducedMotion ? tgt : cur + (tgt - cur) * 0.1;
+
+      const hp = Math.min(cur / 0.2, 1);
+      const R = Math.pow(hp, 2) * Math.hypot(w, h) * 0.55;
+      hole.style.clipPath = `circle(${R.toFixed(1)}px at 50% 50%)`;
+
+      const hp2 = Math.max((cur - 0.18) / 0.82, 0);
+      const dist = Math.max(0, track.scrollWidth - w);
+      const tx = w * (1 - Math.min(cur / 0.2, 1)) - hp2 * dist;
+      track.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
+      bar.style.width = `${(hp2 * 100).toFixed(2)}%`;
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  /* --------------------------------------------------------------------------
      Bootstrap
      -------------------------------------------------------------------------- */
   initMarquee();
   initHomeServiceTicker();
+  initToolsShowcase();
   initCourses();
   initSections();
   initForms();

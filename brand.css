@@ -1,0 +1,93 @@
+/* Roshani brand: the logo is inline vector (SVG), not an image file. */
+.rt-sprite{position:absolute;width:0;height:0;overflow:hidden}
+.rt-brand{display:inline-block;line-height:0;border-radius:999px;flex:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),filter .3s}
+.rt-brand svg{display:block;height:54px;width:193px}
+.rt-brand:hover{transform:translateY(-1px) scale(1.04)}
+.rt-brand:focus-visible{outline:3px solid #e3b142;outline-offset:3px}
+
+/* Home: logo sits above the colour-inverting nav so its brand colours stay true */
+.rt-brand.rt-fixed{position:fixed;z-index:60;left:5vw;top:calc(env(safe-area-inset-top,0px) + 10px);filter:drop-shadow(0 6px 18px rgba(0,0,0,.35))}
+.rt-brand.rt-fixed:hover{filter:drop-shadow(0 8px 22px rgba(0,0,0,.45))}
+body[data-page="home"] nav{justify-content:flex-end}
+
+/* Loader + footer lockups */
+body #loader{display:grid!important;place-items:center}
+body #loader .ld{width:min(540px,84vw);display:flex;flex-direction:column;gap:26px}
+body #loader .rt-loader-logo{position:static!important;transform:none!important;width:100%!important;height:auto;aspect-ratio:1216/454;filter:drop-shadow(0 18px 36px rgba(0,0,0,.28));animation:rt-pop .9s cubic-bezier(.2,.8,.2,1) both}
+body #loader .ld-bar{height:4px;border-radius:4px;background:rgba(7,8,12,.18);overflow:hidden}
+body #loader .ld-bar i{display:block;height:100%;width:0;background:#07080c;border-radius:4px;transition:width .08s linear}
+body #loader .ld-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+body #loader .ld-row small{position:static!important;letter-spacing:.3em;font-size:.72rem;font-weight:600}
+body #loader .ld-row .n{font-size:1.1rem!important;letter-spacing:0!important;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+body #loader .ld-row .n::after{content:"%"}
+@keyframes rt-pop{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+footer .rt-foot-logo{display:block;width:min(300px,78vw);height:auto;aspect-ratio:1216/454;margin:0 0 26px}
+
+/* Inner pages: logo + back link travel together */
+.rt-bl{display:inline-flex;align-items:center;gap:16px;flex-wrap:wrap;pointer-events:auto}
+.rt-bl .rt-brand svg{height:38px;width:136px}
+.rt-bl a{pointer-events:auto}
+
+@media (max-width:700px){
+  .rt-brand svg{height:42px;width:150px}
+  .rt-bl .rt-brand svg{height:32px;width:114px}
+  .rt-bl{gap:10px}
+}
+@media (prefers-reduced-motion:reduce){.rt-brand,.rt-brand:hover{transition:none;transform:none}}
+
+/* Footer social buttons */
+.rt-social{margin:0 0 28px}
+.rt-social p{font-size:.7rem;letter-spacing:.25em;text-transform:uppercase;margin:0 0 12px;color:var(--mut)}
+.rt-social div{display:flex;flex-wrap:wrap;gap:10px}
+.rt-social a{display:inline-flex;align-items:center;gap:10px;padding:10px 18px 10px 14px;border:1px solid #ffffff2e;border-radius:99px;color:var(--fg,#f2f0ea);font-size:.85rem;font-weight:600;transition:background .25s,color .25s,border-color .25s,transform .25s}
+.rt-social svg{width:20px;height:20px;flex:none}
+.rt-social a:hover,.rt-social a:focus-visible{background:#ff5b1f;border-color:#ff5b1f;color:#07080c;transform:translateY(-2px)}
+.rt-social a:focus-visible{outline:2px solid #e3b142;outline-offset:3px}
+
+/* ===== Portal theme toggle + light mode (student & faculty) ===== */
+#rt-theme{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:70;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#d7ff3a;color:#07080c;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:transform .25s}
+#rt-theme:hover{transform:scale(1.08) rotate(12deg)}
+#rt-theme svg{width:24px;height:24px;grid-area:1/1}
+#rt-theme .i-sun{display:none}
+body[data-theme="light"] #rt-theme{background:#12141d;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+body[data-theme="light"] #rt-theme .i-sun{display:block}
+body[data-theme="light"] #rt-theme .i-moon{display:none}
+
+body[data-theme="light"][data-page="student"],body[data-theme="light"][data-page="faculty"]{
+  --ink2:#ffffff;--ink3:#eeede5;--cream:#fbfaf6;--tx:#12141d;--mute:#5d6173;color-scheme:light;
+  background:#e6e4da;color:#12141d}
+:is(body[data-theme="light"][data-page="student"],body[data-theme="light"][data-page="faculty"]){
+  & :focus-visible{outline-color:#3b4bff}
+  & .brand i{background:#3b4bff;box-shadow:0 0 0 5px rgba(59,75,255,.18)}
+  & .lv h1 span+span{-webkit-text-stroke-color:#3b4bff}
+  & .side nav,& .dk,& .t.dk{border-color:#0000001a}
+  & .side nav{border:1px solid #0000001a}
+  & .dk{box-shadow:0 1px 0 #0000000f}
+  & .bar{background:#0000001a}
+  & .bar i{background:#3b4bff}
+  & .lime .bar i,& .blue .bar i{background:#07080c}
+  & .ringw .bg{stroke:#00000022}
+  & .ringw .fg{stroke:#3b4bff}
+  & .dk .kv{border-color:#00000018}
+  & .item.un{box-shadow:inset 4px 0 0 #3b4bff}
+  & .blue,& .tag.b{color:#fff}
+  & .blue small,& .blue .row2 small{color:#ffffffcc}
+  & .blue .ses,& .blue .ses b{color:#12141d}
+  & .blue .ses small{color:#666a7b}
+  & .ses.now{background:#12141d;color:#f4f5f8}
+  & .item.cr,& .cream{box-shadow:0 1px 0 #0000000f}
+  & #toast{background:#12141d;color:#fff}
+  & .menu{background:#e6e4da}
+  & .dk .cn,& .cream .cn{color:#3b4bff}
+  & svg [stroke="#d7ff3a"]{stroke:#3b4bff}
+  & svg [fill="#d7ff3a"]{fill:#3b4bff}
+  & [style*="background:#d7ff3a"]{background:#3b4bff!important}
+  & svg text[style*="fill:#f4f5f8"]{fill:#12141d!important}
+  & .blue .ringw .fg{stroke:#fff}
+  & .blue .ringw .bg{stroke:#ffffff44}
+}
+body[data-theme="light"][data-page="student"] .av{color:#fff}
+body[data-theme="light"][data-page="faculty"] .av{color:#07080c}
+body[data-theme="light"][data-page="faculty"] .tg button:not([aria-pressed=true]){color:#b4b8c8}
+body[data-theme="light"][data-page="student"] :is(.tag.r,.cal .A),body[data-theme="light"][data-page="faculty"] :is(.tag.r,.cal .A){background:#d6381a;color:#fff}
+

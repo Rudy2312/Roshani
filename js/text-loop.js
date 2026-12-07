@@ -579,12 +579,18 @@
       }
       if (!stepLength) return;
       const offset = wrap(travel, stepLength);
+      const waveDy = (Math.sin(travel * 0.035) * 4.5).toFixed(2);
       head.setAttribute("startOffset", String(offset));
       tail.setAttribute("startOffset", String(offset - stepLength));
+      if (head.parentElement) head.parentElement.setAttribute("dy", waveDy);
+      if (tail.parentElement) tail.parentElement.setAttribute("dy", waveDy);
       if (crossHead && crossTail && crossStepLength > 0) {
-        const crossOffset = wrap(-travel, crossStepLength);
+        const crossOffset = wrap(travel, crossStepLength);
+        const crossDy = (Math.cos(travel * 0.035) * 4.5).toFixed(2);
         crossHead.setAttribute("startOffset", String(crossOffset));
         crossTail.setAttribute("startOffset", String(crossOffset - crossStepLength));
+        if (crossHead.parentElement) crossHead.parentElement.setAttribute("dy", crossDy);
+        if (crossTail.parentElement) crossTail.parentElement.setAttribute("dy", crossDy);
       }
     }
 
