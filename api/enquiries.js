@@ -5,17 +5,26 @@ const { checkRateLimit, validateOrigin, sanitizePlainText } = require("./_lib/se
 
 const ALLOWED_ENQUIRY_FIELDS = [
   "name",
+  "person",
   "email",
   "phone",
   "company",
   "course",
+  "courseSlug",
+  "courseCategory",
+  "service",
+  "serviceSlug",
   "category",
+  "enquiryType",
+  "req",
   "mode",
   "subject",
   "message",
+  "msg",
   "notes",
   "preferredDate",
   "participants",
+  "consent",
 ];
 
 module.exports = async function handler(req, res) {
@@ -54,7 +63,10 @@ module.exports = async function handler(req, res) {
     for (const field of ALLOWED_ENQUIRY_FIELDS) {
       if (field === "email") continue;
       if (rawData[field] !== undefined && rawData[field] !== null) {
-        cleanData[field] = sanitizePlainText(rawData[field], field === "message" || field === "notes" ? 2000 : 200);
+        cleanData[field] = sanitizePlainText(
+          rawData[field],
+          field === "message" || field === "msg" || field === "notes" ? 2000 : 200
+        );
       }
     }
 

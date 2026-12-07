@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   AdminProfileData,
   AnnouncementItem,
@@ -90,12 +90,16 @@ const LmsContext = createContext<LmsContextValue | null>(null);
 export function LmsProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<LmsState>(EMPTY_STATE);
   const [hydrated, setHydrated] = useState(false);
+  const backendReadyRef = useRef(false);
+  const skipNextSyncRef = useRef(false);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<LmsState>;
+        skipNextSyncRef.current = true;
         setState({
           ...EMPTY_STATE,
           ...parsed,
@@ -111,8 +115,31 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
       setHydrated(true);
     }
 
+    // Load authoritative LMS state from Node.js / Supabase backend
+    fetch("/api/lms", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((lmsPayload) => {
+        if (lmsPayload && lmsPayload.lms) {
+          const remote = lmsPayload.lms as Partial<LmsState>;
+          skipNextSyncRef.current = true;
+          setState((prev) => ({
+            ...EMPTY_STATE,
+            ...prev,
+            ...remote,
+            portalControls: { ...DEFAULT_PORTAL_CONTROLS, ...prev.portalControls, ...remote.portalControls },
+            studentProfile: { ...EMPTY_STUDENT_PROFILE, ...prev.studentProfile, ...remote.studentProfile },
+            facultyProfile: { ...EMPTY_FACULTY_PROFILE, ...prev.facultyProfile, ...remote.facultyProfile },
+            adminProfile: { ...EMPTY_ADMIN_PROFILE, ...prev.adminProfile, ...remote.adminProfile },
+          }));
+        }
+        backendReadyRef.current = true;
+      })
+      .catch(() => {
+        // Offline / standalone fallback
+      });
+
     // Sync authenticated main-website user session if present
-    fetch("/api/auth")
+    fetch("/api/auth", { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data || !data.authenticated || !data.user) return;
@@ -167,6 +194,28 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore quota errors
     }
+
+    if (!backendReadyRef.current) return;
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
+
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      fetch("/api/lms", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lms: state }),
+      }).catch(() => {
+        // Offline fallback — localStorage still retains state
+      });
+    }, 300);
+
+    return () => {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
   }, [state, hydrated]);
 
   const logAudit = (action: string, detail: string, actor?: string) => {
@@ -202,12 +251,24 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
   };
 
   const resetAllData = () => {
+    skipNextSyncRef.current = true;
     setState(EMPTY_STATE);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Ignore
     }
+    fetch("/api/lms", { method: "DELETE", credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload && payload.lms) {
+          skipNextSyncRef.current = true;
+          setState({ ...EMPTY_STATE, ...payload.lms });
+        }
+      })
+      .catch(() => {
+        // Ignore
+      });
   };
 
   return (

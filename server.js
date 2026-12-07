@@ -41,6 +41,7 @@ const API_HANDLERS = {
   admin: require("./api/admin"),
   enquiries: require("./api/enquiries"),
   health: require("./api/health"),
+  lms: require("./api/lms"),
 };
 
 const BLOCKED_STATIC_PREFIXES = [

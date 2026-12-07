@@ -340,4 +340,131 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     assert.equal(badCallback.status, 302);
     assert.equal(badCallback.headers.get("location"), "/login?oauth_error=invalid_state");
   });
+
+  it("enforces /api/lms RBAC, sanitizes meetUrl, syncs enquiries, and persists cross-role workflows", async () => {
+    // Unauthenticated rejected
+    const unauthLms = await request("/api/lms");
+    assert.equal(unauthLms.status, 401);
+
+    // Submit website enquiry with new main-branch fields
+    const enqRes = await request("/api/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "course",
+        data: {
+          name: "Rohan Mehta",
+          email: "rohan@example.com",
+          phone: "9876543210",
+          course: "Revit Architecture / Structure / MEP",
+          courseSlug: "revit",
+          courseCategory: "AEC",
+          mode: "Online",
+          msg: "Interested in weekend batch",
+        },
+      }),
+    });
+    assert.equal(enqRes.status, 201);
+    assert.equal(enqRes.json.enquiry.data.courseSlug, "revit");
+    assert.equal(enqRes.json.enquiry.data.msg, "Interested in weekend batch");
+
+    // Sign up a fresh student (since student@roshani.net was locked in an earlier test)
+    const stuSignup = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "signup",
+        name: "LMS Student",
+        email: "lms.student@example.com",
+        role: "student",
+        password: "Password123!",
+        confirmPassword: "Password123!",
+        agreed: true,
+      }),
+    });
+    assert.equal(stuSignup.status, 201);
+    const stuCookie = extractCookie(stuSignup.headers, "rt_session");
+
+    // Student reads /api/lms
+    const stuGet = await request("/api/lms", { headers: { Cookie: stuCookie } });
+    assert.equal(stuGet.status, 200);
+    assert.ok(Array.isArray(stuGet.json.lms.courses) && stuGet.json.lms.courses.length > 0);
+    assert.deepEqual(stuGet.json.enquiries, []); // Student cannot see all website enquiries
+
+    // Student attempts to tamper with portalControls and submit an enrolment
+    const stuPut = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({
+        lms: {
+          portalControls: { studentPortalEnabled: false }, // Must be ignored for student
+          enrolments: [
+            {
+              id: "enr-test-1",
+              studentName: "LMS Student",
+              email: "lms.student@example.com",
+              course: "Revit Architecture / Structure / MEP",
+              requestedAt: "Today",
+              status: "Pending",
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(stuPut.status, 200);
+    assert.equal(stuPut.json.lms.portalControls.studentPortalEnabled, true);
+    assert.equal(stuPut.json.lms.enrolments.length, 1);
+
+    // Student cannot DELETE /api/lms
+    const stuDel = await request("/api/lms", { method: "DELETE", headers: { Cookie: stuCookie } });
+    assert.equal(stuDel.status, 403);
+
+    // Admin logs in and sees both the website enquiry and the student's enrolment
+    const admLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "admin@roshani.net",
+        password: process.env.ADMIN_PASSWORD || "Roshani@Admin2026",
+      }),
+    });
+    assert.equal(admLogin.status, 200);
+    const admCookie = extractCookie(admLogin.headers, "rt_session");
+
+    const admGet = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.equal(admGet.status, 200);
+    assert.ok(admGet.json.enquiries.some((e) => e.data && e.data.email === "rohan@example.com"));
+    assert.ok(admGet.json.lms.enrolments.some((e) => e.id === "enr-test-1"));
+
+    // Admin approves enrolment and tests meetUrl sanitization on lectures
+    const admPut = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        lms: {
+          enrolments: [{ ...admGet.json.lms.enrolments[0], status: "Approved" }],
+          lectures: [
+            {
+              id: "lec-1",
+              title: "Revit Intro",
+              mode: "Online",
+              course: "Revit",
+              instructor: "Faculty",
+              date: "2026-12-10",
+              time: "10:00",
+              meetUrl: "javascript:alert(1)",
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(admPut.status, 200);
+    assert.equal(admPut.json.lms.lectures[0].meetUrl, "");
+
+    // Student sees approved enrolment
+    const stuAfter = await request("/api/lms", { headers: { Cookie: stuCookie } });
+    assert.equal(stuAfter.status, 200);
+    assert.equal(stuAfter.json.lms.enrolments[0].status, "Approved");
+  });
 });
