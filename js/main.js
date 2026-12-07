@@ -732,14 +732,10 @@
     var hd = $("#hd"); if (hd) hd.style.display = "";
     var ft = $("footer"); if (ft) ft.style.display = "";
     var wa = $(".whatsapp-chat-button"); if (wa) wa.style.display = "";
-    $("#main").style.display = "none";
-    $("#page-services").style.display = "none";
-    $("#page-blogs").style.display = "none";
-    $("#page-faq").style.display = "none";
-    $("#page-contact").style.display = "none";
-    $("#det").style.display = "none";
-    $("#blog-det").style.display = "none";
-    $("#pt").style.display = "none";
+    ["#main", "#page-services", "#page-blogs", "#page-faq", "#page-contact", "#det", "#blog-det", "#pt"].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.style.display = "none";
+    });
   }
 
   function route() {

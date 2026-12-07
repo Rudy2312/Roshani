@@ -9,3 +9,5 @@ dashboard-src/node_modules/
 dashboard-src/.next/
 dashboard-src/out/
 *.tsbuildinfo
+.vercel
+.env*

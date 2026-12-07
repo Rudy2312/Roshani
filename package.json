@@ -1,7 +1,7 @@
 {
   "name": "roshani-technologies",
   "version": "1.0.0",
-  "description": "Roshani Technologies \u2013 CAD, BIM & Product Design Training website",
+  "description": "Roshani Technologies – CAD, BIM & Product Design Training website",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -14,6 +14,7 @@
   },
   "private": true,
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "nodemailer": "^10.6.3",
     "three": "^0.187.0"
   }
