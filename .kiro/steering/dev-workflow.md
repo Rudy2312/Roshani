@@ -26,6 +26,11 @@ git push origin main
 
 Pushing to `origin main` triggers Vercel auto-deploy.
 
+**Dashboard changes:** after editing anything in `dashboard-src/`, run `npm run build:dashboard`
+and commit the WHOLE `dashboard/` folder (`git add dashboard dashboard-src`). A rebuild creates
+new hashed files in `dashboard/_next/`; committing only the changed HTML leaves the live
+dashboard with no CSS/JS. `npm run verify:dashboard` checks this before you push.
+
 **Never use `git add -A` or `git add .` — always stage specific files.**
 
 ## Stack

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import DashboardShell, { NavSection } from "@/components/DashboardShell";
 import KpiCard from "@/components/KpiCard";
 import {
@@ -2562,7 +2562,7 @@ export default function AdminDashboardPage() {
                 <input
                   type="tel"
                   inputMode="numeric"
-                  maxLength={10}
+                  maxLength={10}  
                   pattern="[0-9]{10}"
                   title="Enter a 10-digit phone number (digits only)"
                   value={ctrlSupportPhone}

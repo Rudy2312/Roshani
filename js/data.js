@@ -34,7 +34,7 @@ window.RT = window.RT || {};
       ],
     ],
     [
-      "revit-architecture-structure-mep",
+      "revit",
       "Revit Architecture / Structure / MEP",
       AEC,
       "BIM modelling across architecture, structure and MEP disciplines.",
@@ -861,7 +861,7 @@ window.RT = window.RT || {};
      (e.g. fusion-360.jpg). It is used automatically; the drawn .svg is the fallback. */
   RT.COURSE_IMAGES = {
     "autocad": "autocad.jpg",
-    "revit-architecture-structure-mep": "revit-architecture-structure-mep.jpg",
+    "revit": "revit-architecture-structure-mep.jpg",
     "tekla-structures": "tekla-structures.jpg",
     "sketchup-pro": "sketchup-pro.jpg",
     "rhinoceros": "rhinoceros.jpg",

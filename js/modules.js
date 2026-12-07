@@ -3,7 +3,7 @@
   "use strict";
   const A = {
     autocad: ["Set up a template with layers, units and a title block", "Draft the plan of a 2BHK flat using draw and modify tools", "Dimension and annotate the plan to drafting standards", "Create blocks and a plotted A3 layout sheet", "Model a simple 3D object and plot its views"],
-    "revit-architecture-structure-mep": ["Set up levels, grids and a BIM project template", "Model walls, doors, windows and floors of a small house", "Model columns, beams and a slab for the same building", "Add a basic MEP layout: ducts, pipes and lights", "Produce sheets and a door schedule"],
+    "revit": ["Set up levels, grids and a BIM project template", "Model walls, doors, windows and floors of a small house", "Model columns, beams and a slab for the same building", "Add a basic MEP layout: ducts, pipes and lights", "Produce sheets and a door schedule"],
     "tekla-structures": ["Create a grid and place steel columns and beams", "Model a portal frame with bolted connections", "Model a reinforced concrete beam and column", "Generate numbered general-arrangement and assembly drawings", "Export a material report and an IFC file"],
     "sketchup-pro": ["Model a one-room building using push/pull", "Convert the model into groups and components", "Apply materials and set up scenes for a walkthrough", "Add furniture and landscape components", "Send the model to LayOut and make a presentation sheet"],
     rhinoceros: ["Draw curves of a free-form shape and edit control points", "Build surfaces with loft, sweep and revolve", "Create a solid product using booleans and fillets", "Analyse the model and fix surface continuity", "Render and export a presentation view"],
