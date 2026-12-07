@@ -321,6 +321,34 @@
           <div class="sv-group">${renderServiceCards(false)}</div>
           <div class="sv-group" aria-hidden="true">${renderServiceCards(true)}</div>
         </div>`;
+
+      let svDragging = false;
+      let svStartX = 0;
+      let svStartScroll = 0;
+      sv.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        svDragging = true;
+        svStartX = e.clientX;
+        svStartScroll = sv.scrollLeft;
+        sv.classList.add("is-dragging");
+        if (sv.setPointerCapture) {
+          try { sv.setPointerCapture(e.pointerId); } catch {}
+        }
+      });
+      sv.addEventListener("pointermove", (e) => {
+        if (!svDragging) return;
+        sv.scrollLeft = svStartScroll - (e.clientX - svStartX);
+      });
+      const endSvDrag = (e) => {
+        if (!svDragging) return;
+        svDragging = false;
+        sv.classList.remove("is-dragging");
+        if (e && sv.releasePointerCapture) {
+          try { sv.releasePointerCapture(e.pointerId); } catch {}
+        }
+      };
+      sv.addEventListener("pointerup", endSvDrag);
+      sv.addEventListener("pointercancel", endSvDrag);
     }
 
     const pch = $("#pch");

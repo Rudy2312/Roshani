@@ -1201,14 +1201,26 @@ nav {
 }
 
 .sv {
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
   margin-top: 50px;
+}
+
+.sv.is-dragging {
+  cursor: grabbing;
+}
+
+.sv::-webkit-scrollbar {
+  display: none;
 }
 
 .sv-track {
   display: flex;
   width: max-content;
-  animation: services-scroll 38s linear infinite;
 }
 
 .sv-group {
@@ -2272,8 +2284,12 @@ body.website-loaded .whatsapp-chat-button {
 }
 
 .ft-logo {
-  height: 70px;
-  width: auto;
-  object-fit: contain;
+  height: 76px;
+  width: 156px;
+  object-fit: cover;
+  border-radius: 50%;
+  background: #FFFFFF;
+  padding: 6px 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
   display: block;
 }
