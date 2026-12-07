@@ -1241,6 +1241,7 @@ export default function FacultyDashboardClient() {
             className="mt-5 grid max-w-2xl gap-4 sm:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
+              if (draftPhone && !/^\d{10}$/.test(draftPhone)) return;
               setState((prev) => ({
                 ...prev,
                 facultyProfile: {
@@ -1300,18 +1301,28 @@ export default function FacultyDashboardClient() {
               <input
                 type="tel"
                 inputMode="numeric"
-                maxLength={10}
                 pattern="[0-9]{10}"
-                title="Enter a 10-digit phone number (digits only)"
+                title="number invalid"
                 value={draftPhone}
                 placeholder="10-digit phone number"
+                aria-invalid={draftPhone.length > 0 && draftPhone.length !== 10}
+                aria-describedby={
+                  draftPhone.length > 0 && draftPhone.length !== 10
+                    ? "faculty-phone-error"
+                    : undefined
+                }
                 onChange={(e) => {
-                  const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
+                  const digitsOnly = e.target.value.replace(/\D/g, "");
                   setDraftPhone(digitsOnly);
                   setProfileSavedAt(null);
                 }}
                 className="w-full rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-2 text-xs text-[#003B3B] focus:border-[#244C3A] focus:outline-none"
               />
+              {draftPhone.length > 0 && draftPhone.length !== 10 && (
+                <p id="faculty-phone-error" className="mt-1 text-xs font-semibold text-red-600">
+                  number invalid
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#003B3B]">

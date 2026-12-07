@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>More Tools — Roshani Technologies</title>
+<meta name="description" content="Explore 15+ industry-standard engineering, simulation, visualization, programming, and project management tools at Roshani Technologies.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand.css">
+<link rel="stylesheet" href="all-pages.css">
+<link rel="stylesheet" href="more-tools.css">
+<script src="theme.js"></script>
+</head>
+<body data-page="more-tools">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="mt-topbar">
+  <a class="mt-brand" href="index.html" aria-label="Roshani Technologies Home">
+    <img src="assets/images/roshani-logo.jpg" alt="Roshani Technologies Pvt. Ltd." onerror="this.style.display='none'">
+    <span>Roshani Technologies</span>
+  </a>
+  <a class="back-home" href="index.html">&larr; Back to Home</a>
+</header>
+
+<main id="main" class="mt-wrap">
+  <section class="mt-hero">
+    <div class="mt-eyebrow">08 / MORE TOOLS</div>
+    <h1>One institute.<br>A complete toolkit.</h1>
+    <p class="mt-sub">Filter by discipline, search any software, and expand any card to inspect what you will build and master at Roshani Technologies.</p>
+
+    <div class="mt-controls" role="region" aria-label="Filter and search tools">
+      <div class="mt-search-wrap">
+        <svg class="mt-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="mtSearch" type="search" placeholder="Search SolidWorks, ANSYS, Python, Civil 3D..." aria-label="Search software tools">
+      </div>
+      <div class="mt-filters" id="mtFilters" role="tablist" aria-label="Software categories">
+        <button type="button" class="mt-filter is-active" data-cat="All">All (15)</button>
+        <button type="button" class="mt-filter" data-cat="Mechanical Design">Mechanical Design</button>
+        <button type="button" class="mt-filter" data-cat="Simulation">Simulation</button>
+        <button type="button" class="mt-filter" data-cat="Visualization">Visualization</button>
+        <button type="button" class="mt-filter" data-cat="Programming">Programming</button>
+        <button type="button" class="mt-filter" data-cat="Project Management">Project Management</button>
+        <button type="button" class="mt-filter" data-cat="Civil Engineering">Civil Engineering</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="mt-grid" id="mtGrid" aria-live="polite"></section>
+  <p class="mt-empty" id="mtEmpty" hidden>No matching software found. Try clearing your search or selecting &ldquo;All&rdquo;.</p>
+</main>
+
+<script src="all-pages.js"></script>
+<script src="more-tools.js"></script>
+</body>
+</html>

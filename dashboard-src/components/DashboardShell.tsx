@@ -149,10 +149,13 @@ export default function DashboardShell({
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-[#003B3B] text-[#FFFFFF] select-none">
       <div className="overflow-x-hidden overflow-y-auto px-3 py-4">
-        {/* Brand */}
-        <Link
-          href={getRoleHref(role)}
-          className={`mb-4 flex items-center gap-3 px-2 py-1 transition hover:opacity-95 ${
+        {/* Brand (click logo to collapse/expand sidebar) */}
+        <button
+          type="button"
+          onClick={() => setCollapsed((v) => !v)}
+          aria-label="Toggle sidebar"
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className={`mb-4 flex w-full cursor-pointer items-center gap-3 px-2 py-1 text-left transition hover:opacity-95 ${
             collapsed ? "justify-center" : ""
           }`}
         >
@@ -173,7 +176,7 @@ export default function DashboardShell({
               </div>
             </div>
           )}
-        </Link>
+        </button>
 
         {/* Dashboard navigation */}
         <RubberSegment
@@ -259,16 +262,6 @@ export default function DashboardShell({
             >
               &#9776;
             </button>
-            {/* Desktop collapse button */}
-            <button
-              type="button"
-              onClick={() => setCollapsed((v) => !v)}
-              aria-label="Toggle sidebar"
-              className="hidden h-7 w-7 items-center justify-center rounded-full border border-[#C9C4BA] bg-[#FFFFFF] text-xs text-[#244C3A] transition hover:bg-[#F6F0E4] hover:text-[#003B3B] lg:flex"
-            >
-              {collapsed ? ">" : "<"}
-            </button>
-
             {/* Search */}
             <div className="relative w-full max-w-sm">
               <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#244C3A]/70">
