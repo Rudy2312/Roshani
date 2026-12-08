@@ -11,6 +11,8 @@ const TEMP_DB = path.join(os.tmpdir(), `roshani-sec-test-${process.pid}.json`);
 process.env.ROSHANI_LOCAL_ONLY = "1";
 process.env.ROSHANI_DB_PATH = TEMP_DB;
 process.env.AUTH_SECRET = "test-only-auth-secret-32-chars-minimum!!";
+process.env.GOOGLE_CLIENT_ID = "test-google-client-id";
+process.env.GOOGLE_CLIENT_SECRET = "test-google-client-secret";
 delete process.env.EMAIL_USER;
 delete process.env.EMAIL_PASS;
 

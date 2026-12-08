@@ -90,4 +90,3 @@ body[data-theme="light"][data-page="student"] .av{color:#fff}
 body[data-theme="light"][data-page="faculty"] .av{color:#07080c}
 body[data-theme="light"][data-page="faculty"] .tg button:not([aria-pressed=true]){color:#b4b8c8}
 body[data-theme="light"][data-page="student"] :is(.tag.r,.cal .A),body[data-theme="light"][data-page="faculty"] :is(.tag.r,.cal .A){background:#d6381a;color:#fff}
-

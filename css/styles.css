@@ -2222,7 +2222,11 @@ header#hd .logo {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+<<<<<<< HEAD
    gap: 12px;
+=======
+  gap: 12px;
+>>>>>>> 923b404 (arranged files)
 }
 
 header#hd .logo img {
@@ -2231,6 +2235,7 @@ header#hd .logo img {
   max-width: 190px;
   object-fit: contain;
   display: block;
+  
 }
 .logo img {
   height: 44px;

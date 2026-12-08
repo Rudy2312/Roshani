@@ -17,7 +17,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|css/|js/|assets/|dashboard).*)",
+      "source": "/((?!api/|css/|js/|assets/|courses/|dashboard).*)",
       "destination": "/index.html"
     }
   ]

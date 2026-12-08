@@ -128,20 +128,19 @@ describe('RT.StorageAdapter', function () {
     assertEqual(adapter2.load('key'), 'v2_value', 'Should use version 2');
   });
 
-  it('should clean up expired entries', function () {
-    const adapter = new RT.StorageAdapter({ namespace: 'test_' });
-    
+  it('should clean up expired entries', async function () {
+    const adapter = new RT.StorageAdapter({ namespace: 'test_exp_' });
+
     // Save multiple entries, some expired
-    adapter.save('key1', 'value1', 100);
+    adapter.save('key1', 'value1', 50);
     adapter.save('key2', 'value2'); // No expiration
-    
+
     // Wait for first to expire
-    setTimeout(function () {
-      const deleted = adapter.deleteExpired();
-      assertTrue(deleted >= 1, 'Should delete expired entries');
-      assertUndefined(adapter.load('key1'), 'Expired entry should be removed');
-      assertEqual(adapter.load('key2'), 'value2', 'Non-expired entry should persist');
-    }, 150);
+    await new Promise(resolve => setTimeout(resolve, 80));
+    const deleted = adapter.deleteExpired();
+    assertTrue(deleted >= 1, 'Should delete expired entries');
+    assertUndefined(adapter.load('key1'), 'Expired entry should be removed');
+    assertEqual(adapter.load('key2'), 'value2', 'Non-expired entry should persist');
   });
 });
 

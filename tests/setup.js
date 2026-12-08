@@ -169,10 +169,18 @@
    * @param {string} suiteName - Name of the test suite
    * @param {Function} suiteFunction - Function containing test cases
    */
-  global.describe = function (suiteName, suiteFunction) {
+  let testQueue = Promise.resolve();
+
+  /**
+   * Define a test suite
+   * @param {string} suiteName - Name of the test suite
+   * @param {Function} suiteFunction - Function containing test cases
+   */
+  global.describe = async function (suiteName, suiteFunction) {
     Tests.currentSuite = suiteName;
     console.log(`\n📋 ${suiteName}`);
-    suiteFunction();
+    await suiteFunction();
+    await testQueue;
   };
 
   /**
@@ -181,13 +189,16 @@
    * @param {Function} testFunction - Test implementation
    */
   global.it = function (testName, testFunction) {
-    try {
-      testFunction();
-      console.log(`  ✓ ${testName}`);
-    } catch (err) {
-      console.error(`  ✗ ${testName}`);
-      console.error(`    Error: ${err.message}`);
-    }
+    testQueue = testQueue.then(async () => {
+      try {
+        await testFunction();
+        console.log(`  ✓ ${testName}`);
+      } catch (err) {
+        console.error(`  ✗ ${testName}`);
+        console.error(`    Error: ${err.message}`);
+      }
+    });
+    return testQueue;
   };
 
   /**
@@ -234,7 +245,8 @@
   /**
    * Print test summary
    */
-  global.printTestSummary = function () {
+  global.printTestSummary = async function () {
+    await testQueue;
     console.log('\n' + '='.repeat(50));
     console.log(`Tests: ${Tests.total} | Passed: ${Tests.passed} | Failed: ${Tests.failed}`);
     console.log('='.repeat(50));
