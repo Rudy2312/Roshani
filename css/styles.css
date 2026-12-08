@@ -86,11 +86,9 @@ h3 {
 
 h2 {
   font-size: clamp(2.2rem, 6vw, 5rem);
-  background: linear-gradient(
-    90deg,
-    var(--tx) var(--m, 100%),
-    color-mix(in srgb, var(--tx) 32%, transparent) var(--m, 100%)
-  );
+  background: linear-gradient(90deg,
+      var(--tx) var(--m, 100%),
+      color-mix(in srgb, var(--tx) 32%, transparent) var(--m, 100%));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -536,12 +534,10 @@ nav {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-      95deg,
+  background: linear-gradient(95deg,
       rgba(233, 220, 203, 0.62) 0%,
       rgba(233, 220, 203, 0.42) 52%,
-      rgba(205, 187, 165, 0.36) 100%
-    ),
+      rgba(205, 187, 165, 0.36) 100%),
     linear-gradient(180deg, rgba(233, 220, 203, 0.32) 0%, rgba(233, 220, 203, 0.72) 100%);
 }
 
@@ -846,7 +842,7 @@ nav {
   }
 }
 
-.tools > * {
+.tools>* {
   background: var(--card);
   border: 1px solid var(--ln);
   border-radius: 14px;
@@ -2218,15 +2214,12 @@ footer .ft-social-links a:focus-visible .ft-social-icon rect:first-of-type {
     transform: none !important;
   }
 }
+
 header#hd .logo {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-<<<<<<< HEAD
-   gap: 12px;
-=======
   gap: 12px;
->>>>>>> 923b404 (arranged files)
 }
 
 header#hd .logo img {
@@ -2235,8 +2228,9 @@ header#hd .logo img {
   max-width: 190px;
   object-fit: contain;
   display: block;
-  
+
 }
+
 .logo img {
   height: 44px;
   width: auto;
@@ -2300,9 +2294,11 @@ body.ld .whatsapp-chat-button {
     font-size: 14px;
   }
 }
+
 body.website-loaded .whatsapp-chat-button {
   visibility: visible;
 }
+
 /* Footer Logo & Brand Alignment */
 .ft-logo-wrap {
   display: inline-flex;

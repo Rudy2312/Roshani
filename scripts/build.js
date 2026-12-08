@@ -118,6 +118,9 @@ copyRecursive(path.join(ROOT, "css"), path.join(DIST, "css"));
 copyRecursive(path.join(ROOT, "js"), path.join(DIST, "js"));
 copyRecursive(path.join(ROOT, "courses"), path.join(DIST, "courses"));
 copyRecursive(path.join(ROOT, "assets"), path.join(DIST, "assets"));
+if (fs.existsSync(path.join(ROOT, "courses"))) {
+  copyRecursive(path.join(ROOT, "courses"), path.join(DIST, "courses"));
+}
 
 // Dashboard: on Vercel (or BUILD_DASHBOARD=1) build a fresh export from
 // dashboard-src/ so the deployed dashboard can never be out of sync with the
