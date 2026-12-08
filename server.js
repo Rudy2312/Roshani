@@ -3,17 +3,19 @@ const fs = require("fs");
 const path = require("path");
 const { applySecurityHeaders } = require("./api/_lib/security");
 
-// Load local .env if present (Vercel injects env vars automatically)
-const envPath = path.join(__dirname, ".env");
-if (fs.existsSync(envPath)) {
-  fs.readFileSync(envPath, "utf8")
-    .split(/\r?\n/)
-    .forEach((line) => {
-      const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
-      if (m && !process.env[m[1]]) {
-        process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
-      }
-    });
+// Load local .env and .env.local if present (Vercel injects env vars automatically)
+for (const envFile of [".env", ".env.local"]) {
+  const envPath = path.join(__dirname, envFile);
+  if (fs.existsSync(envPath)) {
+    fs.readFileSync(envPath, "utf8")
+      .split(/\r?\n/)
+      .forEach((line) => {
+        const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+        if (m && !process.env[m[1]]) {
+          process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
+        }
+      });
+  }
 }
 
 const PORT = Number(process.env.PORT) || 4000;

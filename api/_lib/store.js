@@ -1045,9 +1045,14 @@ function createSeedData() {
   };
 }
 
+function getSupabaseConfig() {
+  const baseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, "");
+  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  return { baseUrl, secret };
+}
+
 async function supabaseGet() {
-  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const { baseUrl, secret } = getSupabaseConfig();
   if (!baseUrl || !secret) return null;
 
   const res = await fetch(`${baseUrl}/rest/v1/roshani_store?id=eq.${encodeURIComponent(KV_KEY)}&select=data`, {
@@ -1062,8 +1067,7 @@ async function supabaseGet() {
 }
 
 async function supabaseUpsert(table, rows, conflictCol = "id") {
-  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const { baseUrl, secret } = getSupabaseConfig();
   if (!baseUrl || !secret || !rows || !rows.length) return;
 
   const res = await fetch(`${baseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
@@ -1083,8 +1087,7 @@ async function supabaseUpsert(table, rows, conflictCol = "id") {
 }
 
 async function supabaseSet(db) {
-  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const { baseUrl, secret } = getSupabaseConfig();
   if (!baseUrl || !secret) return false;
 
   const res = await fetch(`${baseUrl}/rest/v1/roshani_store?on_conflict=id`, {
@@ -1200,7 +1203,8 @@ function ensureDemoAccounts(db) {
 }
 
 async function loadDb() {
-  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+  const { baseUrl: supaUrl, secret: supaSecret } = getSupabaseConfig();
+  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && supaUrl && supaSecret) {
     try {
       const existing = await supabaseGet();
       if (existing) {
@@ -1252,7 +1256,8 @@ async function loadDb() {
 }
 
 async function saveDb(db) {
-  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+  const { baseUrl: supaUrl, secret: supaSecret } = getSupabaseConfig();
+  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && supaUrl && supaSecret) {
     try {
       await supabaseSet(db);
       return;

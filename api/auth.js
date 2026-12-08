@@ -35,6 +35,27 @@ function maskEmail(email) {
 
 const ALLOWED_SIGNUP_ROLES = new Set(["student", "faculty", "trainer", "guest"]);
 
+function syncUserToLmsDirectory(db, user) {
+  if (!db.lms || typeof db.lms !== "object" || !Array.isArray(db.lms.users)) return;
+  const email = String(user.email || "").toLowerCase();
+  if (!email) return;
+  if (db.lms.users.some((u) => String(u.email || "").toLowerCase() === email)) return;
+  db.lms.users.push({
+    id: user.id,
+    name: user.name,
+    role:
+      user.role === "admin"
+        ? "Admin"
+        : user.role === "faculty" || user.role === "trainer"
+          ? "Faculty"
+          : "Student",
+    batch: "2026",
+    email: user.email,
+    phone: user.phone || "",
+    status: user.status === "suspended" ? "Blocked" : user.verified ? "Verified" : "Active",
+  });
+}
+
 module.exports = async function handler(req, res) {
   try {
     const db = await loadDb();
@@ -133,6 +154,7 @@ module.exports = async function handler(req, res) {
             createdAt: new Date().toISOString(),
           };
           db.users.push(user);
+          syncUserToLmsDirectory(db, user);
           addActivity(db, user, "Account created", "Registered via Google OAuth");
         } else if (user.status === "suspended") {
           res.statusCode = 302;
@@ -267,6 +289,7 @@ module.exports = async function handler(req, res) {
       };
 
       db.users.push(newUser);
+      syncUserToLmsDirectory(db, newUser);
       addNotification(
         db,
         newUser.id,

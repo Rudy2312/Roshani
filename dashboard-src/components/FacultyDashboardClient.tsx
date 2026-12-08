@@ -35,8 +35,9 @@ export default function FacultyDashboardClient() {
   const [startedLectureId, setStartedLectureId] = useState<string | null>(null);
   const [copiedMeetLink, setCopiedMeetLink] = useState(false);
 
-  // Grading modal
+  // Grading & viewing submission modals
   const [gradingItem, setGradingItem] = useState<SubmissionItem | null>(null);
+  const [viewingSubmission, setViewingSubmission] = useState<SubmissionItem | null>(null);
   const [gradeValue, setGradeValue] = useState("");
   const [gradeFeedback, setGradeFeedback] = useState("");
 
@@ -191,6 +192,15 @@ export default function FacultyDashboardClient() {
   );
 
   const studentDirectory = state.users.filter((u) => u.role === "Student");
+
+  const hasSubmissionOrGrade = (item: SubmissionItem) =>
+    Boolean(item.fileName?.trim() || item.submittedAt?.trim()) || item.score !== null;
+
+  const openGradingModal = (item: SubmissionItem) => {
+    setGradingItem(item);
+    setGradeValue(item.score !== null ? String(item.score) : "");
+    setGradeFeedback(item.feedback ?? "");
+  };
 
   const handleSaveGrade = (e: React.FormEvent) => {
     e.preventDefault();
@@ -657,31 +667,34 @@ export default function FacultyDashboardClient() {
                         </div>
                       </div>
 
-                      {item.score !== null ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGradingItem(item);
-                            setGradeValue(String(item.score));
-                            setGradeFeedback(item.feedback ?? "");
-                          }}
-                          className="shrink-0 rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
-                        >
-                          Score: {item.score}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGradingItem(item);
-                            setGradeValue("");
-                            setGradeFeedback("");
-                          }}
-                          className="shrink-0 rounded-full border border-[#C96B50] bg-[#FFFFFF] px-3.5 py-1 text-[11px] font-semibold text-[#C96B50] transition hover:bg-[#C96B50] hover:text-[#FFFFFF]"
-                        >
-                          Grade
-                        </button>
-                      )}
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {hasSubmissionOrGrade(item) && (
+                          <button
+                            type="button"
+                            onClick={() => setViewingSubmission(item)}
+                            className="rounded-full border border-[#244C3A]/30 bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#003B3B] transition hover:bg-[#F6F0E4]"
+                          >
+                            View
+                          </button>
+                        )}
+                        {item.score !== null ? (
+                          <button
+                            type="button"
+                            onClick={() => openGradingModal(item)}
+                            className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                          >
+                            Score: {item.score}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openGradingModal(item)}
+                            className="rounded-full border border-[#C96B50] bg-[#FFFFFF] px-3.5 py-1 text-[11px] font-semibold text-[#C96B50] transition hover:bg-[#C96B50] hover:text-[#FFFFFF]"
+                          >
+                            Grade
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -942,31 +955,34 @@ export default function FacultyDashboardClient() {
                       </div>
                     )}
                   </div>
-                  {item.score !== null ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGradingItem(item);
-                        setGradeValue(String(item.score));
-                        setGradeFeedback(item.feedback ?? "");
-                      }}
-                      className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3.5 py-1 text-[11px] font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
-                    >
-                      Score: {item.score} (Edit)
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGradingItem(item);
-                        setGradeValue("");
-                        setGradeFeedback("");
-                      }}
-                      className="rounded-full bg-[#C96B50] px-4 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:opacity-90"
-                    >
-                      Grade Now
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasSubmissionOrGrade(item) && (
+                      <button
+                        type="button"
+                        onClick={() => setViewingSubmission(item)}
+                        className="rounded-full border border-[#244C3A]/30 bg-[#FFFFFF] px-3.5 py-1 text-[11px] font-semibold text-[#003B3B] transition hover:bg-[#F6F0E4]"
+                      >
+                        View
+                      </button>
+                    )}
+                    {item.score !== null ? (
+                      <button
+                        type="button"
+                        onClick={() => openGradingModal(item)}
+                        className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3.5 py-1 text-[11px] font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                      >
+                        Score: {item.score} (Edit)
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openGradingModal(item)}
+                        className="rounded-full bg-[#C96B50] px-4 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:opacity-90"
+                      >
+                        Grade Now
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -1382,6 +1398,93 @@ export default function FacultyDashboardClient() {
       {activeTab === "help" && <HelpSupportPanel role="faculty" />}
 
       {/* Interactive Grading Modal */}
+      {viewingSubmission && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
+          onClick={() => setViewingSubmission(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#C9C4BA]/50 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-[#003B3B]">Submission &amp; Grade</h3>
+                <p className="mt-0.5 text-xs text-[#244C3A]/75">{viewingSubmission.student}</p>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  viewingSubmission.score !== null
+                    ? "bg-[#244C3A]/15 text-[#244C3A]"
+                    : "bg-[#C96B50]/15 text-[#C96B50]"
+                }`}
+              >
+                {viewingSubmission.score !== null ? "Graded" : "Pending Review"}
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs">
+              <div className="rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/65 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#244C3A]/75">Assignment</span>
+                  <span className="font-bold text-[#003B3B] text-right">{viewingSubmission.assignment}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#244C3A]/75">Submitted File</span>
+                  <span className="font-medium text-[#003B3B] text-right">
+                    {viewingSubmission.fileName?.trim() || "No file uploaded"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#244C3A]/75">Submitted At</span>
+                  <span className="font-medium text-[#003B3B]">
+                    {viewingSubmission.submittedAt?.trim() || "—"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/40 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#003B3B]">Grade / Score</span>
+                  <span className="text-sm font-bold text-[#003B3B]">
+                    {viewingSubmission.score !== null
+                      ? `${viewingSubmission.score} / 100 (${viewingSubmission.score}%)`
+                      : "Not graded yet"}
+                  </span>
+                </div>
+                <div className="mt-2.5 border-t border-[#C9C4BA]/40 pt-2.5">
+                  <div className="font-semibold text-[#003B3B]">Evaluation Feedback</div>
+                  <p className="mt-1 text-[#244C3A]/85">
+                    {viewingSubmission.feedback?.trim() || "No feedback provided yet."}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setViewingSubmission(null)}
+                className="rounded-full border border-[#C9C4BA] px-4 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewingSubmission;
+                  setViewingSubmission(null);
+                  openGradingModal(target);
+                }}
+                className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+              >
+                {viewingSubmission.score !== null ? "Edit Grade" : "Grade Now"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {gradingItem && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"

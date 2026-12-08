@@ -156,7 +156,7 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
               ...prev,
               adminProfile: {
                 ...prev.adminProfile,
-                name: prev.adminProfile.name || authUser.name || "",
+                name: authUser.name || prev.adminProfile.name || "",
               },
             };
           }
@@ -165,9 +165,9 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
               ...prev,
               facultyProfile: {
                 ...prev.facultyProfile,
-                name: prev.facultyProfile.name || authUser.name || "",
-                email: prev.facultyProfile.email || authUser.email || "",
-                phone: prev.facultyProfile.phone || authUser.phone || "",
+                name: authUser.name || prev.facultyProfile.name || "",
+                email: authUser.email || prev.facultyProfile.email || "",
+                phone: authUser.phone || prev.facultyProfile.phone || "",
               },
             };
           }
@@ -175,9 +175,9 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
             ...prev,
             studentProfile: {
               ...prev.studentProfile,
-              name: prev.studentProfile.name || authUser.name || "",
-              email: prev.studentProfile.email || authUser.email || "",
-              phone: prev.studentProfile.phone || authUser.phone || "",
+              name: authUser.name || prev.studentProfile.name || "",
+              email: authUser.email || prev.studentProfile.email || "",
+              phone: authUser.phone || prev.studentProfile.phone || "",
             },
           };
         });
