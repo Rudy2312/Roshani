@@ -33,6 +33,7 @@ import {
 } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import useDashboardTab from "@/lib/use-dashboard-tab";
+import { FilePreviewModal, PreviewFileItem } from "@/components/FilePreviewModal";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
 
 function getInitials(fullName: string) {
@@ -96,7 +97,7 @@ export default function AdminDashboardPage() {
   const [subAsgTitle, setSubAsgTitle] = useState("");
   const [subFileName, setSubFileName] = useState("");
   const [gradingItem, setGradingItem] = useState<SubmissionItem | null>(null);
-  const [previewFile, setPreviewFile] = useState<{ name: string; dataUrl: string } | null>(null);
+  const [previewFile, setPreviewFile] = useState<PreviewFileItem | null>(null);
   const [gradeValue, setGradeValue] = useState("");
   const [gradeFeedback, setGradeFeedback] = useState("");
 
@@ -1772,6 +1773,9 @@ export default function AdminDashboardPage() {
                           setState((prev) => ({
                             ...prev,
                             assignments: prev.assignments.filter((item) => item.id !== a.id),
+                            submissions: prev.submissions.filter((s) =>
+                              s.assignmentId ? s.assignmentId !== a.id : s.assignment !== a.title
+                            ),
                           }));
                           logAudit("ASSIGNMENT_DELETED", a.title, adminDisplayName);
                         }}
@@ -3292,56 +3296,10 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {previewFile && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
-          onClick={() => setPreviewFile(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex h-[80vh] w-full max-w-3xl flex-col rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-[#C9C4BA]/50 pb-3">
-              <div className="min-w-0">
-                <h3 className="truncate text-sm font-bold text-[#003B3B]">
-                  {previewFile.name}
-                </h3>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <a
-                  href={previewFile.dataUrl}
-                  download={previewFile.name}
-                  className="rounded-full bg-[#244C3A] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-                >
-                  Download
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewFile(null)}
-                  className="rounded-full border border-[#C9C4BA] px-3.5 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-            <div className="mt-3 flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/40 p-2">
-              {previewFile.dataUrl.startsWith("data:image/") ? (
-                <img
-                  src={previewFile.dataUrl}
-                  alt={previewFile.name}
-                  className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain"
-                />
-              ) : (
-                <iframe
-                  src={previewFile.dataUrl}
-                  title={previewFile.name}
-                  className="h-full w-full rounded-lg bg-[#FFFFFF]"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <FilePreviewModal
+        file={previewFile}
+        onClose={() => setPreviewFile(null)}
+      />
 
       {/* Create Assignment Modal */}
       {createAsgOpen && (

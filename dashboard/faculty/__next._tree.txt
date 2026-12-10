@@ -1,6 +1,6 @@
-:HL["/dashboard/_next/static/chunks/452r2-ns3mwja.css","style"]
+:HL["/dashboard/_next/static/chunks/36gr_faewi3aq.css","style"]
 :HL["/dashboard/_next/static/chunks/0diui06fs15zx.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"faculty","h":96,"c":"$Q2"}]]
-0:{"b":"ay144eVgb7AkN8BNHQbSI","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"9RFquTvLVy2y1JRgmMyR-","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

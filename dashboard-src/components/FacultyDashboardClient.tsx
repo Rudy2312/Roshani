@@ -19,6 +19,7 @@ import { QuizQuestion, SubmissionItem } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
+import { FilePreviewModal } from "@/components/FilePreviewModal";
 
 function getInitials(fullName: string) {
   const cleaned = fullName.replace(/^(Mr\.|Ms\.|Mrs\.|Prof\.|Dr\.)\s+/i, "");
@@ -979,6 +980,9 @@ export default function FacultyDashboardClient() {
                         setState((prev) => ({
                           ...prev,
                           assignments: prev.assignments.filter((item) => item.id !== a.id),
+                          submissions: prev.submissions.filter((s) =>
+                            s.assignmentId ? s.assignmentId !== a.id : s.assignment !== a.title
+                          ),
                         }))
                       }
                       className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-[11px] font-semibold text-[#C96B50]"
@@ -1521,15 +1525,23 @@ export default function FacultyDashboardClient() {
                     <span className="font-medium text-[#003B3B]">
                       {viewingSubmission.fileName?.trim() || "No file uploaded"}
                     </span>
-                    {viewingSubmission.fileDataUrl && (
+                    {(viewingSubmission.fileDataUrl || viewingSubmission.fileName?.trim()) && (
                       <button
                         type="button"
-                        onClick={() =>
-                          setPreviewSubmissionFile({
-                            name: viewingSubmission.fileName || "Submission",
-                            dataUrl: viewingSubmission.fileDataUrl || "",
-                          })
-                        }
+                        onClick={() => {
+                          if (viewingSubmission.fileDataUrl) {
+                            setPreviewSubmissionFile({
+                              name: viewingSubmission.fileName || "Submission",
+                              dataUrl: viewingSubmission.fileDataUrl,
+                            });
+                          } else {
+                            const summary = `Student: ${viewingSubmission.student}\nAssignment: ${viewingSubmission.assignment}\nFile: ${viewingSubmission.fileName}\nSubmitted At: ${viewingSubmission.submittedAt}\n\nFile preview is unavailable because the file data was not stored (for example, file exceeded 2 MB).`;
+                            setPreviewSubmissionFile({
+                              name: viewingSubmission.fileName || "Submission",
+                              dataUrl: `data:text/plain;charset=utf-8,${encodeURIComponent(summary)}`,
+                            });
+                          }
+                        }}
                         className="rounded-full border border-[#244C3A]/30 bg-[#FFFFFF] px-2.5 py-0.5 text-[11px] font-semibold text-[#003B3B] hover:bg-[#F6F0E4]"
                       >
                         View
@@ -1587,56 +1599,10 @@ export default function FacultyDashboardClient() {
         </div>
       )}
 
-      {previewSubmissionFile && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
-          onClick={() => setPreviewSubmissionFile(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex h-[80vh] w-full max-w-3xl flex-col rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-[#C9C4BA]/50 pb-3">
-              <div className="min-w-0">
-                <h3 className="truncate text-sm font-bold text-[#003B3B]">
-                  {previewSubmissionFile.name}
-                </h3>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <a
-                  href={previewSubmissionFile.dataUrl}
-                  download={previewSubmissionFile.name}
-                  className="rounded-full bg-[#244C3A] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-                >
-                  Download
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewSubmissionFile(null)}
-                  className="rounded-full border border-[#C9C4BA] px-3.5 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-            <div className="mt-3 flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/40 p-2">
-              {previewSubmissionFile.dataUrl.startsWith("data:image/") ? (
-                <img
-                  src={previewSubmissionFile.dataUrl}
-                  alt={previewSubmissionFile.name}
-                  className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain"
-                />
-              ) : (
-                <iframe
-                  src={previewSubmissionFile.dataUrl}
-                  title={previewSubmissionFile.name}
-                  className="h-full w-full rounded-lg bg-[#FFFFFF]"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <FilePreviewModal
+        file={previewSubmissionFile}
+        onClose={() => setPreviewSubmissionFile(null)}
+      />
 
       {gradingItem && (
         <div

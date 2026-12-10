@@ -64,6 +64,8 @@ function applySecurityHeaders(req, res, options = {}) {
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: https: blob:",
+        "frame-src 'self' data: blob:",
+        "object-src 'self' data: blob:",
         "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com",
         "frame-ancestors 'none'",
         "base-uri 'self'",

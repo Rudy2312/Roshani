@@ -71,6 +71,17 @@ function createInitialLmsState(db) {
   };
 }
 
+function sanitizeFileDataUrl(input) {
+  if (typeof input !== "string") return "";
+  const s = sanitizePlainText(input, 4 * 1024 * 1024);
+  if (!s || !s.startsWith("data:")) return "";
+  const lower = s.slice(0, 64).toLowerCase();
+  if (lower.startsWith("data:text/html") || lower.startsWith("data:application/xhtml")) {
+    return "";
+  }
+  return s;
+}
+
 function sanitizeDeep(val, depth = 0) {
   if (depth > 8 || val === null || val === undefined) return val;
   if (typeof val === "string") return sanitizePlainText(val, 4000);
@@ -82,6 +93,8 @@ function sanitizeDeep(val, depth = 0) {
       if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
       if (k === "meetUrl" || k === "publicWebsiteUrl") {
         out[k] = sanitizeUrl(val[k], { allowRelative: true, allowDataImage: false }) || "";
+      } else if (k === "fileDataUrl" || k === "attachmentDataUrl") {
+        out[k] = sanitizeFileDataUrl(val[k]);
       } else {
         out[k] = sanitizeDeep(val[k], depth + 1);
       }
@@ -246,7 +259,7 @@ module.exports = async function handler(req, res) {
     if (req.method === "PUT") {
       let body;
       try {
-        body = await readBody(req, 512 * 1024);
+        body = await readBody(req, 6 * 1024 * 1024);
       } catch (parseErr) {
         return sendJson(
           res,
