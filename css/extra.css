@@ -1918,8 +1918,10 @@ h2.mh-gradient {
   font-weight: 600;
   padding: 6px 12px;
   border-radius: 99px;
-  border: 1px solid rgba(255, 253, 247, 0.24);
-  color: #FFFDF7;
+  border: 1px solid #C96B50 !important;
+  background: #C96B50 !important;
+  color: #FFFFFF !important;
+  opacity: 1 !important;
 }
 
 .sw.big {
@@ -1943,8 +1945,10 @@ h2.mh-gradient {
 }
 
 .sw.big .pill {
-  color: var(--te);
-  border-color: var(--ln);
+  color: #FFFFFF !important;
+  background: #C96B50 !important;
+  border-color: #C96B50 !important;
+  opacity: 1 !important;
 }
 
 .sw .vis {

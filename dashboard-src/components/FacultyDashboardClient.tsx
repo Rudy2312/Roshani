@@ -38,6 +38,7 @@ export default function FacultyDashboardClient() {
   // Grading & viewing submission modals
   const [gradingItem, setGradingItem] = useState<SubmissionItem | null>(null);
   const [viewingSubmission, setViewingSubmission] = useState<SubmissionItem | null>(null);
+  const [previewSubmissionFile, setPreviewSubmissionFile] = useState<{ name: string; dataUrl: string } | null>(null);
   const [gradeValue, setGradeValue] = useState("");
   const [gradeFeedback, setGradeFeedback] = useState("");
 
@@ -74,10 +75,15 @@ export default function FacultyDashboardClient() {
 
   // Create Assignment modal
   const [createAsgOpen, setCreateAsgOpen] = useState(false);
+  const [editingAsgId, setEditingAsgId] = useState<string | null>(null);
   const [asgTitle, setAsgTitle] = useState("");
   const [asgCourse, setAsgCourse] = useState("");
   const [asgDueDate, setAsgDueDate] = useState("");
+  const [asgDueTime, setAsgDueTime] = useState("");
+  const [asgDueMeridiem, setAsgDueMeridiem] = useState<"AM" | "PM">("PM");
   const [asgStatus, setAsgStatus] = useState<"Pending" | "Urgent" | "">("");
+  const [asgFileName, setAsgFileName] = useState("");
+  const [asgFileDataUrl, setAsgFileDataUrl] = useState("");
 
   // Create Quiz modal (with user-entered questions)
   const [createQuizOpen, setCreateQuizOpen] = useState(false);
@@ -350,28 +356,81 @@ export default function FacultyDashboardClient() {
     setUploadMatOpen(false);
   };
 
+  const to24HourTime = (time12: string, meridiem: "AM" | "PM") => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(time12.trim());
+    if (!m) return "";
+    let h = Number(m[1]);
+    const min = m[2];
+    if (!Number.isFinite(h) || h < 1 || h > 12) return "";
+    if (meridiem === "AM") {
+      h = h === 12 ? 0 : h;
+    } else {
+      h = h === 12 ? 12 : h + 12;
+    }
+    return `${String(h).padStart(2, "0")}:${min}`;
+  };
+
+  const from24HourTime = (time24?: string): { time12: string; meridiem: "AM" | "PM" } => {
+    const m = /^(\d{2}):(\d{2})$/.exec((time24 || "").trim());
+    if (!m) return { time12: "", meridiem: "PM" };
+    const h24 = Number(m[1]);
+    const min = m[2];
+    const meridiem: "AM" | "PM" = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return { time12: `${String(h12).padStart(2, "0")}:${min}`, meridiem };
+  };
+
   const handleCreateAssignment = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!asgTitle.trim() || !asgCourse.trim() || !asgDueDate.trim() || !asgStatus) return;
-    setState((prev) => ({
-      ...prev,
-      assignments: [
-        {
-          id: `asg-${Date.now()}`,
-          title: asgTitle.trim(),
-          course: asgCourse.trim(),
-          dueDate: asgDueDate.trim(),
-          status: asgStatus,
-        },
-        ...prev.assignments,
-      ],
-    }));
-    pushNotification("student", `New assignment posted: ${asgTitle.trim()}`, `Due ${asgDueDate.trim()}`);
-    logAudit("ASSIGNMENT_CREATED", `${asgTitle.trim()} • ${asgCourse.trim()}`, facultyDisplayName);
+    if (!asgTitle.trim() || !asgCourse.trim() || !asgDueDate.trim()) return;
+    const normalizedDueTime = to24HourTime(asgDueTime, asgDueMeridiem);
+    if (editingAsgId) {
+      setState((prev) => ({
+        ...prev,
+        assignments: prev.assignments.map((item) =>
+          item.id === editingAsgId
+            ? {
+                ...item,
+                title: asgTitle.trim(),
+                course: asgCourse.trim(),
+                dueDate: asgDueDate.trim(),
+                dueTime: normalizedDueTime || undefined,
+                attachmentName: asgFileName.trim() || undefined,
+                attachmentDataUrl: asgFileDataUrl || undefined,
+              }
+            : item
+        ),
+      }));
+      logAudit("ASSIGNMENT_UPDATED", `${asgTitle.trim()} • ${asgCourse.trim()}`, facultyDisplayName);
+    } else {
+      setState((prev) => ({
+        ...prev,
+        assignments: [
+          {
+            id: `asg-${Date.now()}`,
+            title: asgTitle.trim(),
+            course: asgCourse.trim(),
+            dueDate: asgDueDate.trim(),
+            ...(normalizedDueTime ? { dueTime: normalizedDueTime } : {}),
+            status: "Pending",
+            ...(asgFileName.trim() ? { attachmentName: asgFileName.trim() } : {}),
+            ...(asgFileDataUrl ? { attachmentDataUrl: asgFileDataUrl } : {}),
+          },
+          ...prev.assignments,
+        ],
+      }));
+      pushNotification("student", `New assignment posted: ${asgTitle.trim()}`, `Due ${asgDueDate.trim()}`);
+      logAudit("ASSIGNMENT_CREATED", `${asgTitle.trim()} • ${asgCourse.trim()}`, facultyDisplayName);
+    }
+    setEditingAsgId(null);
     setAsgTitle("");
     setAsgCourse("");
     setAsgDueDate("");
+    setAsgDueTime("");
+    setAsgDueMeridiem("PM");
     setAsgStatus("");
+    setAsgFileName("");
+    setAsgFileDataUrl("");
     setCreateAsgOpen(false);
   };
 
@@ -898,6 +957,24 @@ export default function FacultyDashboardClient() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => {
+                        setEditingAsgId(a.id);
+                        setAsgTitle(a.title);
+                        setAsgCourse(a.course);
+                        setAsgDueDate(a.dueDate);
+                        const parsed = from24HourTime(a.dueTime);
+                        setAsgDueTime(parsed.time12);
+                        setAsgDueMeridiem(parsed.meridiem);
+                        setAsgFileName(a.attachmentName ?? "");
+                        setAsgFileDataUrl(a.attachmentDataUrl ?? "");
+                        setCreateAsgOpen(true);
+                      }}
+                      className="rounded-full border border-[#244C3A]/30 bg-[#FFFFFF] px-3 py-1.5 text-[11px] font-semibold text-[#003B3B] hover:bg-[#F6F0E4]"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
                       onClick={() =>
                         setState((prev) => ({
                           ...prev,
@@ -942,10 +1019,19 @@ export default function FacultyDashboardClient() {
               {filteredQueue.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 px-4 py-3"
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-[#F6F0E4]/75 px-4 py-3 ${
+                    item.isLate ? "border-red-500" : "border-[#C9C4BA]/60"
+                  }`}
                 >
                   <div>
-                    <div className="text-xs font-bold text-[#003B3B]">{item.student}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-[#003B3B]">{item.student}</span>
+                      {item.isLate && (
+                        <span className="rounded-full border border-red-500 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-600">
+                          Submitted Late
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[11px] text-[#244C3A]/80">
                       {item.assignment} &middot; {item.fileName} &middot; {item.submittedAt}
                     </div>
@@ -1431,9 +1517,25 @@ export default function FacultyDashboardClient() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-[#244C3A]/75">Submitted File</span>
-                  <span className="font-medium text-[#003B3B] text-right">
-                    {viewingSubmission.fileName?.trim() || "No file uploaded"}
-                  </span>
+                  <div className="flex items-center gap-2 text-right">
+                    <span className="font-medium text-[#003B3B]">
+                      {viewingSubmission.fileName?.trim() || "No file uploaded"}
+                    </span>
+                    {viewingSubmission.fileDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewSubmissionFile({
+                            name: viewingSubmission.fileName || "Submission",
+                            dataUrl: viewingSubmission.fileDataUrl || "",
+                          })
+                        }
+                        className="rounded-full border border-[#244C3A]/30 bg-[#FFFFFF] px-2.5 py-0.5 text-[11px] font-semibold text-[#003B3B] hover:bg-[#F6F0E4]"
+                      >
+                        View
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-[#244C3A]/75">Submitted At</span>
@@ -1480,6 +1582,57 @@ export default function FacultyDashboardClient() {
               >
                 {viewingSubmission.score !== null ? "Edit Grade" : "Grade Now"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewSubmissionFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
+          onClick={() => setPreviewSubmissionFile(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-[80vh] w-full max-w-3xl flex-col rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[#C9C4BA]/50 pb-3">
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-bold text-[#003B3B]">
+                  {previewSubmissionFile.name}
+                </h3>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <a
+                  href={previewSubmissionFile.dataUrl}
+                  download={previewSubmissionFile.name}
+                  className="rounded-full bg-[#244C3A] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewSubmissionFile(null)}
+                  className="rounded-full border border-[#C9C4BA] px-3.5 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/40 p-2">
+              {previewSubmissionFile.dataUrl.startsWith("data:image/") ? (
+                <img
+                  src={previewSubmissionFile.dataUrl}
+                  alt={previewSubmissionFile.name}
+                  className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain"
+                />
+              ) : (
+                <iframe
+                  src={previewSubmissionFile.dataUrl}
+                  title={previewSubmissionFile.name}
+                  className="h-full w-full rounded-lg bg-[#FFFFFF]"
+                />
+              )}
             </div>
           </div>
         </div>
@@ -1920,7 +2073,9 @@ export default function FacultyDashboardClient() {
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
           >
-            <h3 className="text-base font-bold text-[#003B3B]">Create Batch Assignment</h3>
+            <h3 className="text-base font-bold text-[#003B3B]">
+              {editingAsgId ? "Edit Batch Assignment" : "Create Batch Assignment"}
+            </h3>
             <div className="mt-4 space-y-3 text-xs">
               <div>
                 <label className="mb-1 block font-semibold text-[#003B3B]">Assignment Title</label>
@@ -1970,18 +2125,58 @@ export default function FacultyDashboardClient() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-[#003B3B]">Priority</label>
-                  <select
-                    required
-                    value={asgStatus}
-                    onChange={(e) => setAsgStatus(e.target.value as "Pending" | "Urgent" | "")}
-                    className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
-                  >
-                    <option value="">Select priority...</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Urgent">Urgent</option>
-                  </select>
+                  <label className="mb-1 block font-semibold text-[#003B3B]">Due Time</label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="time"
+                      value={asgDueTime}
+                      onChange={(e) => setAsgDueTime(e.target.value)}
+                      className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                    />
+                    <select
+                      aria-label="AM or PM"
+                      value={asgDueMeridiem}
+                      onChange={(e) => setAsgDueMeridiem(e.target.value as "AM" | "PM")}
+                      className="rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-2.5 py-2 font-semibold text-[#003B3B]"
+                    >
+                      <option value="AM">AM</option>
+                      <option value="PM">PM</option>
+                    </select>
+                  </div>
                 </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">
+                  Attachment (PDF, Photo, or File)
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,image/*,.doc,.docx,.dwg,.dxf,.step,.stp,.zip"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) {
+                      setAsgFileName("");
+                      setAsgFileDataUrl("");
+                      return;
+                    }
+                    setAsgFileName(file.name);
+                    if (file.size <= 2 * 1024 * 1024) {
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setAsgFileDataUrl(typeof reader.result === "string" ? reader.result : "");
+                      };
+                      reader.readAsDataURL(file);
+                    } else {
+                      setAsgFileDataUrl("");
+                    }
+                  }}
+                  className="block w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 p-2 text-[#003B3B]"
+                />
+                {asgFileName && (
+                  <p className="mt-1 text-[11px] font-medium text-[#244C3A]">
+                    Selected: {asgFileName}
+                  </p>
+                )}
               </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
@@ -1996,7 +2191,7 @@ export default function FacultyDashboardClient() {
                 type="submit"
                 className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
               >
-                Create Assignment
+                {editingAsgId ? "Save Changes" : "Create Assignment"}
               </button>
             </div>
           </form>
@@ -2126,6 +2321,39 @@ export default function FacultyDashboardClient() {
                     <option value={3}>Option 4</option>
                   </select>
                 </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">
+                  Attachment (PDF, Photo, or File)
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,image/*,.doc,.docx,.dwg,.dxf,.step,.stp,.zip"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) {
+                      setAsgFileName("");
+                      setAsgFileDataUrl("");
+                      return;
+                    }
+                    setAsgFileName(file.name);
+                    if (file.size <= 2 * 1024 * 1024) {
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setAsgFileDataUrl(typeof reader.result === "string" ? reader.result : "");
+                      };
+                      reader.readAsDataURL(file);
+                    } else {
+                      setAsgFileDataUrl("");
+                    }
+                  }}
+                  className="block w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 p-2 text-[#003B3B]"
+                />
+                {asgFileName && (
+                  <p className="mt-1 text-[11px] font-medium text-[#244C3A]">
+                    Selected: {asgFileName}
+                  </p>
+                )}
               </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">

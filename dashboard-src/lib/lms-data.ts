@@ -30,7 +30,10 @@ export interface AssignmentItem {
   title: string;
   course: string;
   dueDate: string;
+  dueTime?: string;
   status: "Urgent" | "Pending";
+  attachmentName?: string;
+  attachmentDataUrl?: string;
 }
 
 export interface SubmissionItem {
@@ -39,7 +42,9 @@ export interface SubmissionItem {
   student: string;
   assignment: string;
   fileName: string;
+  fileDataUrl?: string;
   submittedAt: string;
+  isLate?: boolean;
   score: number | null;
   feedback?: string;
 }

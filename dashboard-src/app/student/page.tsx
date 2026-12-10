@@ -38,6 +38,8 @@ export default function StudentDashboardPage() {
 
   const [uploadingAssignmentId, setUploadingAssignmentId] = useState<string | null>(null);
   const [selectedFileName, setSelectedFileName] = useState("");
+  const [selectedFileDataUrl, setSelectedFileDataUrl] = useState("");
+  const [previewAttachment, setPreviewAttachment] = useState<{ name: string; dataUrl: string } | null>(null);
 
   const [requestModalCourse, setRequestModalCourse] = useState<{
     id?: string;
@@ -221,7 +223,15 @@ export default function StudentDashboardPage() {
     if (!uploadingAssignmentId || !selectedFileName.trim()) return;
     const asg = state.assignments.find((a) => a.id === uploadingAssignmentId);
     if (!asg) return;
-    const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const now = new Date();
+    const nowTime = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const isLate = Boolean(
+      asg.dueDate &&
+        /^\d{4}-\d{2}-\d{2}$/.test(asg.dueDate) &&
+        (todayIso > asg.dueDate || (todayIso === asg.dueDate && asg.dueTime && nowHm > asg.dueTime))
+    );
     const submitter = studentProfile.name.trim() || "Student";
 
     setState((prev) => ({
@@ -233,7 +243,9 @@ export default function StudentDashboardPage() {
           student: submitter,
           assignment: asg.title,
           fileName: selectedFileName.trim(),
+          ...(selectedFileDataUrl ? { fileDataUrl: selectedFileDataUrl } : {}),
           submittedAt: nowTime,
+          isLate,
           score: null,
         },
         ...prev.submissions.filter(
@@ -249,6 +261,7 @@ export default function StudentDashboardPage() {
     logAudit("ASSIGNMENT_SUBMITTED", `${asg.title} • ${selectedFileName.trim()}`, submitter);
     setUploadingAssignmentId(null);
     setSelectedFileName("");
+    setSelectedFileDataUrl("");
   };
 
   const handleRemoveSubmission = (asgId: string, asgTitle: string) => {
@@ -942,9 +955,32 @@ export default function StudentDashboardPage() {
                       {m.course} &middot; Updated {m.updated}
                     </div>
                   </div>
-                  <span className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#244C3A]">
-                    {m.format} &middot; {m.size}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#244C3A]">
+                      {m.format} &middot; {m.size}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const item = m as typeof m & { fileDataUrl?: string; fileName?: string };
+                        if (item.fileDataUrl) {
+                          setPreviewAttachment({
+                            name: item.fileName || item.title,
+                            dataUrl: item.fileDataUrl,
+                          });
+                        } else {
+                          const summary = `${m.title}\nCourse: ${m.course}\nFormat: ${m.format}\nSize: ${m.size}\nUpdated: ${m.updated}`;
+                          setPreviewAttachment({
+                            name: m.title,
+                            dataUrl: `data:text/plain;charset=utf-8,${encodeURIComponent(summary)}`,
+                          });
+                        }
+                      }}
+                      className="rounded-full bg-[#244C3A] px-3.5 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                    >
+                      View
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -975,7 +1011,28 @@ export default function StudentDashboardPage() {
                       <div className="text-sm font-bold text-[#003B3B]">{a.title}</div>
                       <div className="mt-0.5 text-xs text-[#244C3A]/75">
                         {a.course} &middot; Due {a.dueDate}
+                        {a.dueTime ? ` at ${a.dueTime}` : ""}
                       </div>
+                      {a.attachmentName && (
+                        <div className="mt-1 text-[11px] font-semibold text-[#003B3B]">
+                          {a.attachmentDataUrl ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewAttachment({
+                                  name: a.attachmentName || "Attachment",
+                                  dataUrl: a.attachmentDataUrl || "",
+                                })
+                              }
+                              className="inline-flex items-center gap-1 text-[#C96B50] underline hover:opacity-80"
+                            >
+                              Attachment: {a.attachmentName} (Open)
+                            </button>
+                          ) : (
+                            <span>Attachment: {a.attachmentName}</span>
+                          )}
+                        </div>
+                      )}
                       {sub && (
                         <div className="mt-1 text-[11px] font-semibold text-[#244C3A]">
                           Uploaded: {sub.fileName} ({sub.submittedAt})
@@ -988,13 +1045,23 @@ export default function StudentDashboardPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           sub
-                            ? "bg-[#244C3A]/15 text-[#244C3A]"
+                            ? sub.isLate
+                              ? "border border-red-500 bg-red-50 text-red-600"
+                              : "bg-[#244C3A]/15 text-[#244C3A]"
                             : a.status === "Urgent"
                               ? "bg-[#C96B50]/15 text-[#C96B50]"
                               : "border border-[#C9C4BA] bg-[#FFFFFF] text-[#003B3B]"
                         }`}
                       >
-                        {sub ? (sub.score !== null ? `Graded (${sub.score}%)` : "Submitted") : a.status}
+                        {sub
+                          ? sub.score !== null
+                            ? sub.isLate
+                              ? `Submitted Late (${sub.score}%)`
+                              : `Graded (${sub.score}%)`
+                            : sub.isLate
+                              ? "Submitted Late"
+                              : "Submitted"
+                          : a.status}
                       </span>
                       {sub ? (
                         <button
@@ -1362,6 +1429,57 @@ export default function StudentDashboardPage() {
       {activeTab === "help" && <HelpSupportPanel role="student" />}
 
       {/* Assignment Upload Modal */}
+      {previewAttachment && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
+          onClick={() => setPreviewAttachment(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-[80vh] w-full max-w-3xl flex-col rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[#C9C4BA]/50 pb-3">
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-bold text-[#003B3B]">
+                  {previewAttachment.name}
+                </h3>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <a
+                  href={previewAttachment.dataUrl}
+                  download={previewAttachment.name}
+                  className="rounded-full bg-[#244C3A] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewAttachment(null)}
+                  className="rounded-full border border-[#C9C4BA] px-3.5 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/40 p-2">
+              {previewAttachment.dataUrl.startsWith("data:image/") ? (
+                <img
+                  src={previewAttachment.dataUrl}
+                  alt={previewAttachment.name}
+                  className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain"
+                />
+              ) : (
+                <iframe
+                  src={previewAttachment.dataUrl}
+                  title={previewAttachment.name}
+                  className="h-full w-full rounded-lg bg-[#FFFFFF]"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {uploadingAssignmentId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
@@ -1380,7 +1498,21 @@ export default function StudentDashboardPage() {
                 required
                 onChange={(e) => {
                   const file = e.target.files?.[0];
-                  setSelectedFileName(file ? file.name : "");
+                  if (!file) {
+                    setSelectedFileName("");
+                    setSelectedFileDataUrl("");
+                    return;
+                  }
+                  setSelectedFileName(file.name);
+                  if (file.size <= 2 * 1024 * 1024) {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      setSelectedFileDataUrl(typeof reader.result === "string" ? reader.result : "");
+                    };
+                    reader.readAsDataURL(file);
+                  } else {
+                    setSelectedFileDataUrl("");
+                  }
                 }}
                 className="block w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 p-2 text-xs text-[#003B3B]"
               />

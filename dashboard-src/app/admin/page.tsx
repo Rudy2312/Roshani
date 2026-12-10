@@ -96,6 +96,7 @@ export default function AdminDashboardPage() {
   const [subAsgTitle, setSubAsgTitle] = useState("");
   const [subFileName, setSubFileName] = useState("");
   const [gradingItem, setGradingItem] = useState<SubmissionItem | null>(null);
+  const [previewFile, setPreviewFile] = useState<{ name: string; dataUrl: string } | null>(null);
   const [gradeValue, setGradeValue] = useState("");
   const [gradeFeedback, setGradeFeedback] = useState("");
 
@@ -1721,15 +1722,8 @@ export default function AdminDashboardPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9C4BA]/50 pb-4">
               <div>
                 <h1 className="text-lg font-bold text-[#003B3B]">Assignments Control</h1>
-                <p className="text-xs text-[#244C3A]/75">Create or remove batch assignments</p>
+                <p className="text-xs text-[#244C3A]/75">Review or remove batch assignments</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setCreateAsgOpen(true)}
-                className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-              >
-                + Create Assignment
-              </button>
             </div>
             {state.assignments.length === 0 ? (
               <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
@@ -1749,6 +1743,26 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (a.attachmentDataUrl) {
+                            setPreviewFile({
+                              name: a.attachmentName || a.title,
+                              dataUrl: a.attachmentDataUrl,
+                            });
+                          } else {
+                            const summary = `${a.title}\nCourse: ${a.course}\nDue: ${a.dueDate}${a.dueTime ? ` at ${a.dueTime}` : ""}\nStatus: ${a.status}${a.attachmentName ? `\nAttachment: ${a.attachmentName}` : ""}`;
+                            setPreviewFile({
+                              name: a.attachmentName || a.title,
+                              dataUrl: `data:text/plain;charset=utf-8,${encodeURIComponent(summary)}`,
+                            });
+                          }
+                        }}
+                        className="rounded-full border border-[#244C3A]/30 bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#003B3B] hover:bg-[#F6F0E4]"
+                      >
+                        View
+                      </button>
                       <span className="rounded-full bg-[#C96B50]/15 px-3 py-1 text-[11px] font-semibold text-[#C96B50]">
                         {a.status}
                       </span>
@@ -1779,16 +1793,9 @@ export default function AdminDashboardPage() {
                   Student Submissions &amp; Grading ({pendingSubCount} Pending)
                 </h2>
                 <p className="text-xs text-[#244C3A]/75">
-                  Grade, add feedback, log offline submissions, or remove entries
+                  Grade, add feedback, view uploaded files, or remove entries
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setAddSubOpen(true)}
-                className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-              >
-                + Log Submission
-              </button>
             </div>
             {state.submissions.length === 0 ? (
               <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
@@ -1813,6 +1820,26 @@ export default function AdminDashboardPage() {
                       )}
                     </div>
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (item.fileDataUrl) {
+                            setPreviewFile({
+                              name: item.fileName || item.assignment,
+                              dataUrl: item.fileDataUrl,
+                            });
+                          } else {
+                            const summary = `Student: ${item.student}\nAssignment: ${item.assignment}\nFile: ${item.fileName}\nSubmitted At: ${item.submittedAt}\nScore: ${item.score !== null ? `${item.score}/100` : "Not graded yet"}${item.feedback ? `\nFeedback: ${item.feedback}` : ""}`;
+                            setPreviewFile({
+                              name: item.fileName || item.assignment,
+                              dataUrl: `data:text/plain;charset=utf-8,${encodeURIComponent(summary)}`,
+                            });
+                          }
+                        }}
+                        className="rounded-full border border-[#244C3A]/30 bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#003B3B] hover:bg-[#F6F0E4]"
+                      >
+                        View
+                      </button>
                       {item.score !== null ? (
                         <button
                           type="button"
@@ -3262,6 +3289,57 @@ export default function AdminDashboardPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
+          onClick={() => setPreviewFile(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-[80vh] w-full max-w-3xl flex-col rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[#C9C4BA]/50 pb-3">
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-bold text-[#003B3B]">
+                  {previewFile.name}
+                </h3>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <a
+                  href={previewFile.dataUrl}
+                  download={previewFile.name}
+                  className="rounded-full bg-[#244C3A] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewFile(null)}
+                  className="rounded-full border border-[#C9C4BA] px-3.5 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/40 p-2">
+              {previewFile.dataUrl.startsWith("data:image/") ? (
+                <img
+                  src={previewFile.dataUrl}
+                  alt={previewFile.name}
+                  className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain"
+                />
+              ) : (
+                <iframe
+                  src={previewFile.dataUrl}
+                  title={previewFile.name}
+                  className="h-full w-full rounded-lg bg-[#FFFFFF]"
+                />
+              )}
+            </div>
+          </div>
         </div>
       )}
 

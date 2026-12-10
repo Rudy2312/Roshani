@@ -35,7 +35,9 @@ export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
   const visibleTickets =
     role === "admin"
       ? state.supportTickets
-      : state.supportTickets.filter((t) => t.role === role);
+      : role === "faculty"
+        ? state.supportTickets.filter((t) => t.role === "faculty" || t.role === "student")
+        : state.supportTickets.filter((t) => t.role === role);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +56,9 @@ export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
       supportTickets: [newTicket, ...prev.supportTickets],
     }));
     pushNotification("admin", `Support ticket: ${newTicket.subject}`, `${senderName} (${role})`);
+    if (role === "student") {
+      pushNotification("faculty", `Student support ticket: ${newTicket.subject}`, senderName);
+    }
     logAudit("SUPPORT_TICKET_OPENED", `${newTicket.id} • ${newTicket.subject}`, senderName);
     setSubject("");
     setMessage("");
