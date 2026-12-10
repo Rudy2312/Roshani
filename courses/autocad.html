@@ -55,9 +55,10 @@
 <div class="sheet"><div class="bar"><span>SHEET 02</span><span>YOUR TURN</span></div><div class="in">
   <h2>Your turn to draft.</h2>
   <p style="max-width:60ch;color:#a9cdf5;margin-top:0">Choose a tool and drag on the board. Points snap to the grid, exactly as in professional drafting.</p>
-  <div class="tools" role="group" aria-label="Drawing tools"><button data-t="LINE" aria-pressed="true">LINE</button><button data-t="RECT" aria-pressed="false">RECTANGLE</button><button data-t="CIRCLE" aria-pressed="false">CIRCLE</button><button id="un">UNDO</button><button id="cx">CLEAR</button></div>
+  <div class="tools" role="group" aria-label="Drawing tools"><button data-t="LINE" aria-pressed="true">LINE</button><button data-t="RECT" aria-pressed="false">RECTANGLE</button><button data-t="CIRCLE" aria-pressed="false">CIRCLE</button><button data-t="POLYGON" aria-pressed="false">POLYGON</button><button data-t="FREEHAND" aria-pressed="false">FREE HAND</button><button data-t="DIM" aria-pressed="false">DIMENSION</button><button data-t="ROTATE" aria-pressed="false">ROTATE</button><button id="un">UNDO</button><button id="cx">CLEAR</button><button id="dl" style="display:none;background:var(--ac);color:#06204a;border-color:var(--ac);font-weight:700">DOWNLOAD IMAGE</button></div>
   <svg id="bd" viewBox="0 0 800 400" aria-label="Drawing board"><defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#ffffff1c"/></pattern></defs><rect width="800" height="400" fill="url(#g)"/><g id="sh"></g><g id="pv"></g></svg>
   <div id="st" role="status">Command: LINE. Specify first point.</div>
+  <div id="auth-warn" role="alert" style="display:none;margin-top:10px;padding:12px 16px;border:1px solid var(--ac);background:#0a2c61;color:#fff;font-size:14px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span><strong>Guest limit reached:</strong> You have used 2 free components. Please log in to continue drawing and download your image.</span><a href="/login" style="background:var(--ac);color:#06204a;padding:8px 16px;text-decoration:none;font-weight:700">Log In to Continue</a></div>
 </div></div>
 
 <div class="sheet"><div class="bar"><span>SHEET 03</span><span>WHAT AUTOCAD IS FOR</span></div><div class="in">
