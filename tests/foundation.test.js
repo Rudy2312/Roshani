@@ -70,6 +70,16 @@ describe('RT.DataStore', function () {
     store.set('key', 'updated');
     assertEqual(store.get('key'), 'updated', 'Should overwrite value');
   });
+
+  it('should return a shallow copy from getAll without mutating internal state', function () {
+    const store = new RT.DataStore();
+    store.set('a', 1);
+    const snapshot = store.getAll();
+    snapshot.a = 999;
+    snapshot.injected = true;
+    assertEqual(store.get('a'), 1, 'Internal value should remain untouched');
+    assertFalse(store.exists('injected'), 'Internal store should not gain keys from snapshot');
+  });
 });
 
 describe('RT.StorageAdapter', function () {
@@ -104,17 +114,38 @@ describe('RT.StorageAdapter', function () {
     assertUndefined(adapter.load('key1'), 'Should delete value');
   });
 
-  it('should handle TTL expiration', function (done) {
+  it('should handle TTL expiration', async function () {
     const adapter = new RT.StorageAdapter({ namespace: 'test_' });
     // Save with 100ms TTL
     adapter.save('temp', 'value', 100);
     assertEqual(adapter.load('temp'), 'value', 'Should load before expiration');
-    
+
     // Check after expiration
-    setTimeout(function () {
-      assertUndefined(adapter.load('temp'), 'Should be expired after TTL');
-      done && done();
-    }, 150);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assertUndefined(adapter.load('temp'), 'Should be expired after TTL');
+  });
+
+  it('should expire zero-TTL entries immediately', function () {
+    const adapter = new RT.StorageAdapter({ namespace: 'test_zero_' });
+    adapter.save('instant', 'val', 0);
+    assertUndefined(adapter.load('instant'), 'Entry with 0ms TTL should be expired immediately');
+  });
+
+  it('should isolate deleteExpired strictly by exact version prefix', async function () {
+    const v1 = new RT.StorageAdapter({ namespace: 'ver_', version: 1 });
+    const v10 = new RT.StorageAdapter({ namespace: 'ver_', version: 10 });
+    v1.save('old', 'v1', 20);
+    v10.save('future', 'v10', 20);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const removed = v1.deleteExpired();
+    assertEqual(removed, 1, 'Should only count and delete v1 expired key');
+    assertNotNull(localStorage.getItem('ver_v10_future'), 'Should not delete v10 key during v1 cleanup');
+  });
+
+  it('should return undefined on corrupted storage JSON', function () {
+    const adapter = new RT.StorageAdapter({ namespace: 'corrupt_' });
+    localStorage.setItem('corrupt_v1_bad', '{not-valid-json');
+    assertUndefined(adapter.load('bad'), 'Should safely return undefined for invalid JSON');
   });
 
   it('should support versioning for cache busting', function () {
@@ -233,8 +264,8 @@ describe('RT.StateManager', function () {
   });
 });
 
-// Run summary after all tests
-if (typeof printTestSummary !== 'undefined') {
+// Run summary after all tests in standalone browser context
+if (typeof printTestSummary !== 'undefined' && typeof module === 'undefined' && !(typeof window !== 'undefined' && window.__TESTS_DEFER_SUMMARY__)) {
   console.log('\n');
   printTestSummary();
 }

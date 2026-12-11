@@ -15,6 +15,7 @@
   let otpTtlSeconds = 300;    // countdown seed from server
   let infoBanner = "";
   let oauthConfig = { google: false, apple: false };
+  let otpCountdownTimer = null;
 
   const ICON_EMAIL = `<svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="16" cy="16" r="4"/><path d="M20 16v1.5a2.5 2.5 0 0 0 5 0V16a9 9 0 1 0-3.5 7.1"/></svg>`;
   const ICON_LOCK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
@@ -123,6 +124,10 @@
   }
 
   function closeGate(navigateHome) {
+    if (otpCountdownTimer) {
+      clearInterval(otpCountdownTimer);
+      otpCountdownTimer = null;
+    }
     if (!gateEl) return;
     gateEl.classList.add("out");
     document.body.classList.remove("gate-on");
@@ -155,6 +160,10 @@
   }
 
   function renderAuthBox() {
+    if (otpCountdownTimer) {
+      clearInterval(otpCountdownTimer);
+      otpCountdownTimer = null;
+    }
     const box = $("#gBox");
     if (!box) return;
 
@@ -453,20 +462,20 @@
 
     // OTP screen: countdown timer
     if (currentView === "otp") {
-      let _countdownTimer = null;
       const startCountdown = (seconds) => {
-        clearInterval(_countdownTimer);
+        if (otpCountdownTimer) clearInterval(otpCountdownTimer);
         const countEl = $("#gOtpCountdown");
         const timerEl = $("#gOtpTimer");
         const verifyBtn = $("#gOtpVerifyBtn");
         let remaining = seconds;
         const tick = () => {
-          if (!countEl) { clearInterval(_countdownTimer); return; }
+          if (!countEl) { clearInterval(otpCountdownTimer); otpCountdownTimer = null; return; }
           const m = String(Math.floor(remaining / 60)).padStart(2, "0");
           const s = String(remaining % 60).padStart(2, "0");
           countEl.textContent = `${m}:${s}`;
           if (remaining <= 0) {
-            clearInterval(_countdownTimer);
+            clearInterval(otpCountdownTimer);
+            otpCountdownTimer = null;
             if (timerEl) timerEl.textContent = "This code has expired. Please request a new one.";
             if (verifyBtn) {
               verifyBtn.disabled = true;
@@ -476,7 +485,7 @@
           remaining--;
         };
         tick();
-        _countdownTimer = setInterval(tick, 1000);
+        otpCountdownTimer = setInterval(tick, 1000);
       };
       startCountdown(otpTtlSeconds);
 
@@ -718,14 +727,25 @@
       pendingToken = params.get("pt") || "";
       maskedEmail = params.get("em") || "";
       otpTtlSeconds = 300;
-      infoBanner = `A verification code has been sent to ${escapeHtml(maskedEmail)}.`;
       // Clean query params from URL without page reload
       history.replaceState({}, "", window.location.pathname);
-      openAuthScreen("otp", "");
+      openAuthScreen("otp", `A verification code has been sent to ${maskedEmail}.`);
     }
 
     if (params.get("otp_error")) {
       openAuthScreen("login", "Verification failed. Please try signing in again.");
+      history.replaceState({}, "", window.location.pathname);
+    }
+
+    const oauthError = params.get("oauth_error");
+    if (oauthError) {
+      const oauthMessages = {
+        invalid_state: "Google sign-in session expired or invalid. Please try again.",
+        google_token_failed: "Could not complete Google authentication. Please try again.",
+        google_no_email: "Google account did not provide an email address.",
+        account_suspended: "This account has been suspended. Contact an administrator.",
+      };
+      openAuthScreen("login", oauthMessages[oauthError] || "Sign-in failed. Please try again.");
       history.replaceState({}, "", window.location.pathname);
     }
 

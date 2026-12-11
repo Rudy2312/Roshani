@@ -17,6 +17,15 @@ const VALID_STATUSES = new Set([
   "Published",
 ]);
 
+const ALLOWED_AUTHOR_ROLES = new Map([
+  ["student", "Student"],
+  ["faculty", "Faculty"],
+  ["trainer", "Trainer"],
+  ["professional", "Professional"],
+  ["guest", "Guest"],
+  ["guest author", "Guest Author"],
+]);
+
 function slugify(str) {
   return (
     String(str || "article")
@@ -130,7 +139,12 @@ module.exports = async function handler(req, res) {
             .filter(Boolean)
       ).slice(0, 15);
       const authorName = sanitizePlainText(body.authorName || user.name, 100) || user.name;
-      const authorRole = sanitizePlainText(body.authorRole || user.role, 40) || user.role;
+      const requestedAuthorRole = sanitizePlainText(body.authorRole || user.role, 40).toLowerCase();
+      const authorRole =
+        user.role === "admin"
+          ? sanitizePlainText(body.authorRole || user.role, 40) || "Admin"
+          : ALLOWED_AUTHOR_ROLES.get(requestedAuthorRole) ||
+            (user.role.charAt(0).toUpperCase() + user.role.slice(1));
       const sourceLinks = (Array.isArray(body.sourceLinks)
         ? body.sourceLinks
         : String(body.sourceLinks || "").split(/[\n,]+/)
@@ -193,7 +207,7 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 201, {
         article,
         message: intent === "Draft" ? "Draft saved." : "Article submitted for editorial review.",
-      });
+      }, req);
     }
 
     if (req.method === "PATCH") {
@@ -236,6 +250,15 @@ module.exports = async function handler(req, res) {
           ).slice(0, 15);
         }
         if (body.featuredImage !== undefined) article.featuredImage = sanitizeImage(body.featuredImage);
+        if (body.sourceLinks !== undefined) {
+          article.sourceLinks = (Array.isArray(body.sourceLinks)
+            ? body.sourceLinks
+            : String(body.sourceLinks || "").split(/[\n,]+/)
+          )
+            .map((l) => sanitizeUrl(l, { allowRelative: false, allowDataImage: false }))
+            .filter(Boolean)
+            .slice(0, 10);
+        }
       }
 
       // Status transitions
@@ -256,6 +279,9 @@ module.exports = async function handler(req, res) {
           );
           addActivity(db, user, `Blog marked ${body.status}`, article.title);
         } else if (isAuthor && (body.status === "Draft" || body.status === "Pending Review")) {
+          if (article.status === "Published" || article.status === "Approved") {
+            return sendJson(res, 403, { error: "Published or approved articles cannot be reverted by the author." }, req);
+          }
           if (body.status === "Pending Review" && !body.ownershipConfirmed) {
             return sendJson(res, 400, { error: "Please confirm content ownership before submitting." }, req);
           }
@@ -272,7 +298,15 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === "DELETE") {
-      const id = params.get("id") || (await readBody(req, 16 * 1024).catch(() => ({}))).id;
+      let id = params.get("id");
+      if (!id) {
+        try {
+          const body = await readBody(req, 16 * 1024);
+          id = body && body.id;
+        } catch (parseErr) {
+          return sendJson(res, parseErr.message === "Payload too large" ? 413 : 400, { error: parseErr.message }, req);
+        }
+      }
       const idx = db.blogs.findIndex((b) => b.id === id);
       if (idx < 0) return sendJson(res, 404, { error: "Article not found." }, req);
 

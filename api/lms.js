@@ -75,8 +75,14 @@ function sanitizeFileDataUrl(input) {
   if (typeof input !== "string") return "";
   const s = sanitizePlainText(input, 4 * 1024 * 1024);
   if (!s || !s.startsWith("data:")) return "";
-  const lower = s.slice(0, 64).toLowerCase();
-  if (lower.startsWith("data:text/html") || lower.startsWith("data:application/xhtml")) {
+  const commaIdx = s.indexOf(",");
+  if (commaIdx === -1) return "";
+  const header = s.slice(0, commaIdx).toLowerCase();
+  const mime = header.slice(5).split(";")[0].trim();
+  if (/(html|svg|xml|javascript|ecmascript|vbscript)/i.test(mime)) {
+    return "";
+  }
+  if (!/^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?(?:;[a-z0-9=._-]+)*$/.test(header)) {
     return "";
   }
   return s;
@@ -128,6 +134,24 @@ function ensureLms(db) {
   return db.lms;
 }
 
+function isStudentOwned(item, user, ...nameKeys) {
+  if (!item || typeof item !== "object") return false;
+  if (item.ownerId) {
+    return item.ownerId === user.id;
+  }
+  const userEmail = String(user.email || "").toLowerCase();
+  const itemEmail = String(item.email || item.studentEmail || "").toLowerCase();
+  if (itemEmail) {
+    return itemEmail === userEmail;
+  }
+  const userName = String(user.name || "").toLowerCase();
+  for (const k of nameKeys) {
+    const v = String(item[k] || "").toLowerCase();
+    if (v && (v === userName || v === userEmail)) return true;
+  }
+  return false;
+}
+
 function filterLmsForRole(lms, user) {
   const role = String(user.role || "student").toLowerCase();
   if (role === "admin") {
@@ -140,33 +164,33 @@ function filterLmsForRole(lms, user) {
       adminProfile: { name: "", title: "" },
     };
   }
-  // Student / guest: only see own enrolments, submissions, certificates, payments, tickets, and notifications
+  // Student / guest: only see own directory entry, enrolments, submissions, certificates, payments, tickets, and notifications
   const userEmail = String(user.email || "").toLowerCase();
-  const userName = String(user.name || "").toLowerCase();
-  const profileName = String((lms.studentProfile && lms.studentProfile.name) || "").toLowerCase();
-  const isMine = (item, ...nameKeys) => {
-    if (!item || typeof item !== "object") return false;
-    if (item.ownerId && item.ownerId === user.id) return true;
-    const itemEmail = String(item.email || item.studentEmail || "").toLowerCase();
-    if (itemEmail && itemEmail === userEmail) return true;
-    for (const k of nameKeys) {
-      const v = String(item[k] || "").toLowerCase();
-      if (v && (v === userName || v === userEmail || (profileName && v === profileName))) return true;
-    }
-    return false;
-  };
+  const scopedStudentProfile =
+    (lms.studentProfiles && lms.studentProfiles[user.id]) || {
+      name: user.name || "",
+      email: user.email || "",
+      phone: user.phone || "",
+      city: "",
+      batch: "",
+    };
   return {
     ...lms,
-    enrolments: (lms.enrolments || []).filter((e) => isMine(e, "studentName")),
-    submissions: (lms.submissions || []).filter((s) => isMine(s, "student")),
-    payments: (lms.payments || []).filter((p) => isMine(p, "studentName")),
-    supportTickets: (lms.supportTickets || []).filter(
-      (t) => t.role === "student" || isMine(t, "submittedBy")
+    users: (lms.users || []).filter(
+      (u) => u.id === user.id || String(u.email || "").toLowerCase() === userEmail
+    ),
+    enrolments: (lms.enrolments || []).filter((e) => isStudentOwned(e, user, "studentName")),
+    submissions: (lms.submissions || []).filter((s) => isStudentOwned(s, user, "student")),
+    certificates: (lms.certificates || []).filter((c) => isStudentOwned(c, user, "studentName")),
+    payments: (lms.payments || []).filter((p) => isStudentOwned(p, user, "studentName")),
+    supportTickets: (lms.supportTickets || []).filter((t) =>
+      isStudentOwned(t, user, "submittedBy")
     ),
     notifications: (lms.notifications || []).filter(
       (n) => n.role === "all" || n.role === "student"
     ),
     auditEvents: [],
+    studentProfile: scopedStudentProfile,
     facultyProfile: { name: "", email: "", phone: "", designation: "", specializations: "", officeHours: "", campusLab: "" },
     adminProfile: { name: "", title: "" },
   };
@@ -283,24 +307,120 @@ module.exports = async function handler(req, res) {
             continue;
           }
           const sanitizedVal = sanitizeDeep(incoming[key]);
-          if ((role === "student" || role === "guest") && STUDENT_SCOPED_ARRAYS.has(key) && Array.isArray(sanitizedVal)) {
-            const userEmail = String(user.email || "").toLowerCase();
-            const userName = String(user.name || "").toLowerCase();
-            const isOwned = (item) => {
-              if (!item || typeof item !== "object") return false;
-              if (item.ownerId && item.ownerId === user.id) return true;
-              const em = String(item.email || item.studentEmail || "").toLowerCase();
-              if (em && em === userEmail) return true;
-              const nm = String(item.student || item.studentName || "").toLowerCase();
-              return Boolean(nm && (nm === userName || nm === userEmail));
-            };
-            const othersItems = (lms[key] || []).filter((item) => !isOwned(item));
-            const taggedMine = sanitizedVal.map((item) =>
-              item && typeof item === "object"
-                ? { ...item, ownerId: item.ownerId || user.id, studentEmail: item.studentEmail || user.email }
-                : item
-            );
-            lms[key] = [...taggedMine, ...othersItems];
+
+          if (key === "auditEvents" && role !== "admin" && Array.isArray(sanitizedVal)) {
+            const existingIds = new Set((lms.auditEvents || []).map((ev) => ev && ev.id).filter(Boolean));
+            const newEvents = sanitizedVal
+              .filter((ev) => ev && typeof ev === "object" && ev.id && !existingIds.has(ev.id))
+              .map((ev) => ({ ...ev, actor: user.name }));
+            lms.auditEvents = [...newEvents, ...(lms.auditEvents || [])].slice(0, 500);
+            continue;
+          }
+
+          if (role === "student" || role === "guest") {
+            if (key === "studentProfile" && sanitizedVal && typeof sanitizedVal === "object" && !Array.isArray(sanitizedVal)) {
+              lms.studentProfiles = lms.studentProfiles || {};
+              lms.studentProfiles[user.id] = {
+                name: String(sanitizedVal.name || user.name || ""),
+                email: user.email || "",
+                phone: String(sanitizedVal.phone || ""),
+                city: String(sanitizedVal.city || ""),
+                batch: String(sanitizedVal.batch || ""),
+              };
+            } else if (STUDENT_SCOPED_ARRAYS.has(key) && Array.isArray(sanitizedVal)) {
+              const nameKeys = key === "submissions" ? ["student"] : ["studentName"];
+              const existingList = lms[key] || [];
+              const existingById = new Map();
+              existingList.forEach((item) => {
+                if (item && item.id && isStudentOwned(item, user, ...nameKeys)) {
+                  existingById.set(item.id, item);
+                }
+              });
+              const othersItems = existingList.filter((item) => !isStudentOwned(item, user, ...nameKeys));
+              const taggedMine = sanitizedVal
+                .filter((item) => item && typeof item === "object")
+                .map((item) => {
+                  const prev = item.id ? existingById.get(item.id) : null;
+                  const base = {
+                    ...item,
+                    ownerId: user.id,
+                    studentEmail: user.email,
+                  };
+                  if (key === "enrolments") {
+                    base.status = prev ? prev.status : "Pending";
+                  } else if (key === "submissions") {
+                    base.score = prev ? prev.score : null;
+                    if (prev && prev.feedback !== undefined) base.feedback = prev.feedback;
+                    else delete base.feedback;
+                  } else if (key === "payments") {
+                    base.status = prev ? prev.status : "Pending";
+                  }
+                  return base;
+                });
+              lms[key] = [...taggedMine, ...othersItems];
+            } else if (key === "supportTickets" && Array.isArray(sanitizedVal)) {
+              const existingList = lms.supportTickets || [];
+              const existingById = new Map();
+              existingList.forEach((item) => {
+                if (item && item.id && isStudentOwned(item, user, "submittedBy")) {
+                  existingById.set(item.id, item);
+                }
+              });
+              const othersTickets = existingList.filter((item) => !isStudentOwned(item, user, "submittedBy"));
+              const taggedMine = sanitizedVal
+                .filter((item) => item && typeof item === "object")
+                .map((item) => {
+                  const prev = item.id ? existingById.get(item.id) : null;
+                  const ticket = {
+                    ...item,
+                    role: "student",
+                    ownerId: user.id,
+                    studentEmail: user.email,
+                    status: prev ? prev.status : "Open",
+                  };
+                  if (prev && prev.adminNote !== undefined) ticket.adminNote = prev.adminNote;
+                  else delete ticket.adminNote;
+                  return ticket;
+                });
+              lms.supportTickets = [...taggedMine, ...othersTickets];
+            } else if (key === "quizzes" && Array.isArray(sanitizedVal)) {
+              const incomingById = new Map();
+              sanitizedVal.forEach((qz) => {
+                if (qz && typeof qz === "object" && qz.id) incomingById.set(qz.id, qz);
+              });
+              lms.quizzes = (lms.quizzes || []).map((existingQz) => {
+                const upd = incomingById.get(existingQz.id);
+                if (!upd) return existingQz;
+                return {
+                  ...existingQz,
+                  ...(upd.score !== undefined ? { score: upd.score } : {}),
+                  ...(upd.status === "Completed" ? { status: "Completed" } : {}),
+                };
+              });
+            } else if (key === "notifications" && Array.isArray(sanitizedVal)) {
+              const nonStudent = (lms.notifications || []).filter(
+                (n) => n && n.role !== "student" && n.role !== "all"
+              );
+              const existingStudentIds = new Set(
+                (lms.notifications || [])
+                  .filter((n) => n && (n.role === "student" || n.role === "all"))
+                  .map((n) => n.id)
+              );
+              const readMap = new Map();
+              const pushedForOthers = [];
+              sanitizedVal.forEach((n) => {
+                if (!n || typeof n !== "object" || !n.id) return;
+                if (n.role === "student" || n.role === "all") {
+                  if (existingStudentIds.has(n.id)) readMap.set(n.id, Boolean(n.unread));
+                } else if ((n.role === "faculty" || n.role === "admin") && !nonStudent.some((x) => x.id === n.id)) {
+                  pushedForOthers.push(n);
+                }
+              });
+              const updatedStudent = (lms.notifications || [])
+                .filter((n) => n && (n.role === "student" || n.role === "all"))
+                .map((n) => (readMap.has(n.id) ? { ...n, unread: readMap.get(n.id) } : n));
+              lms.notifications = [...pushedForOthers, ...updatedStudent, ...nonStudent].slice(0, 300);
+            }
           } else {
             lms[key] = sanitizedVal;
           }

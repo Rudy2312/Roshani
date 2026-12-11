@@ -67,13 +67,14 @@ const BLOCKED_STATIC_EXACT = new Set([
 ]);
 
 function isBlockedStaticPath(urlPath) {
-  const lower = urlPath.toLowerCase();
+  const slashNormalized = String(urlPath || "").replace(/\\/g, "/");
+  const canonical = path.posix.normalize(slashNormalized.startsWith("/") ? slashNormalized : "/" + slashNormalized).toLowerCase();
   // Block dotfiles / dotdirs (/.env, /.git, etc.) anywhere in path
-  if (lower.split("/").some((seg) => seg.startsWith(".") && seg.length > 1)) {
+  if (canonical.split("/").some((seg) => seg.startsWith(".") && seg.length > 1)) {
     return true;
   }
-  if (BLOCKED_STATIC_EXACT.has(lower)) return true;
-  return BLOCKED_STATIC_PREFIXES.some((prefix) => lower === prefix.slice(0, -1) || lower.startsWith(prefix));
+  if (BLOCKED_STATIC_EXACT.has(canonical)) return true;
+  return BLOCKED_STATIC_PREFIXES.some((prefix) => canonical === prefix.slice(0, -1) || canonical.startsWith(prefix));
 }
 
 const server = http.createServer(async (req, res) => {

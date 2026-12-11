@@ -49,6 +49,7 @@ module.exports = async function handler(req, res) {
       const target = (db.users || []).find((u) => u.id === targetId);
       if (!target) return sendJson(res, 404, { error: "User not found." }, req);
 
+      let updated = false;
       if (body.role && VALID_ROLES.has(body.role)) {
         if (target.id === user.id && body.role !== "admin") {
           return sendJson(res, 400, { error: "You cannot demote your own administrator account." }, req);
@@ -57,6 +58,7 @@ module.exports = async function handler(req, res) {
         target.tokenVersion = (target.tokenVersion || 0) + 1;
         addNotification(db, target.id, "Role updated", `An administrator updated your role to ${body.role}.`);
         addActivity(db, user, "Updated user role", `${target.email} -> ${body.role}`);
+        updated = true;
       }
 
       if (body.status && (body.status === "active" || body.status === "suspended")) {
@@ -68,6 +70,26 @@ module.exports = async function handler(req, res) {
           target.tokenVersion = (target.tokenVersion || 0) + 1;
         }
         addActivity(db, user, "Updated user status", `${target.email} -> ${body.status}`);
+        updated = true;
+      }
+
+      if (!updated) {
+        return sendJson(res, 400, { error: "Provide a valid role or status update." }, req);
+      }
+
+      if (db.lms && Array.isArray(db.lms.users)) {
+        const lmsUser = db.lms.users.find(
+          (u) => u.id === target.id || String(u.email || "").toLowerCase() === String(target.email || "").toLowerCase()
+        );
+        if (lmsUser) {
+          lmsUser.role =
+            target.role === "admin"
+              ? "Admin"
+              : target.role === "faculty" || target.role === "trainer"
+                ? "Faculty"
+                : "Student";
+          lmsUser.status = target.status === "suspended" ? "Blocked" : target.verified ? "Verified" : "Active";
+        }
       }
 
       await saveDb(db);
@@ -76,7 +98,15 @@ module.exports = async function handler(req, res) {
 
     if (req.method === "DELETE") {
       const url = new URL(req.url || "/", "http://localhost");
-      const targetId = url.searchParams.get("userId") || (await readBody(req, 16 * 1024).catch(() => ({}))).userId;
+      let targetId = url.searchParams.get("userId");
+      if (!targetId) {
+        try {
+          const body = await readBody(req, 16 * 1024);
+          targetId = body && body.userId;
+        } catch (parseErr) {
+          return sendJson(res, parseErr.message === "Payload too large" ? 413 : 400, { error: parseErr.message }, req);
+        }
+      }
       if (!targetId) return sendJson(res, 400, { error: "User ID required." }, req);
       if (targetId === user.id) return sendJson(res, 400, { error: "You cannot delete your own account." }, req);
 
@@ -84,6 +114,11 @@ module.exports = async function handler(req, res) {
       if (idx < 0) return sendJson(res, 404, { error: "User not found." }, req);
 
       const removed = db.users.splice(idx, 1)[0];
+      if (db.lms && Array.isArray(db.lms.users)) {
+        db.lms.users = db.lms.users.filter(
+          (u) => u.id !== removed.id && String(u.email || "").toLowerCase() !== String(removed.email || "").toLowerCase()
+        );
+      }
       addActivity(db, user, "Deleted user", removed.email);
       await saveDb(db);
       return sendJson(res, 200, { ok: true, message: "User deleted." }, req);

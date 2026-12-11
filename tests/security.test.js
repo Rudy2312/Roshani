@@ -17,7 +17,8 @@ delete process.env.EMAIL_USER;
 delete process.env.EMAIL_PASS;
 
 const server = require("../server");
-const { signToken } = require("../api/_lib/auth");
+const crypto = require("node:crypto");
+const { signToken, verifyToken } = require("../api/_lib/auth");
 const { resetRateLimits } = require("../api/_lib/security");
 
 let baseUrl = "";
@@ -93,6 +94,12 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
       "/supabase/schema.sql",
       "/..%2F..%2Fetc%2Fpasswd",
       "/assets/..%2F.env",
+      "/data%5cdb.json",
+      "/%5c.env",
+      "/api%5c_lib%5cauth.js",
+      "/./data/db.json",
+      "/./package.json",
+      "//package.json",
     ];
     for (const p of blockedStaticPaths) {
       const res = await request(p);
@@ -152,6 +159,14 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
       headers: { Authorization: `Bearer ${pendingToken}` },
     });
     assert.equal(profileCheck.status, 401);
+
+    // Token verification edge cases: extra dot segments and missing exp
+    const validSession = signToken({ uid: "usr-admin-1", role: "admin", type: "session" }, 60);
+    assert.equal(verifyToken(`${validSession}.extra`), null);
+
+    const noExpPayload = Buffer.from(JSON.stringify({ uid: "usr-admin-1", type: "session" })).toString("base64url");
+    const noExpSig = crypto.createHmac("sha256", process.env.AUTH_SECRET).update(noExpPayload).digest("base64url");
+    assert.equal(verifyToken(`${noExpPayload}.${noExpSig}`), null);
   });
 
   it("does not leak resetCode in forgot-password response", async () => {
@@ -468,5 +483,99 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     const stuAfter = await request("/api/lms", { headers: { Cookie: stuCookie } });
     assert.equal(stuAfter.status, 200);
     assert.equal(stuAfter.json.lms.enrolments[0].status, "Approved");
+
+    // Cross-student IDOR & tampering protections in /api/lms
+    const stu2Signup = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "signup",
+        name: "Other Student",
+        email: "lms.student2@example.com",
+        role: "student",
+        password: "Password123!",
+        confirmPassword: "Password123!",
+        agreed: true,
+      }),
+    });
+    assert.equal(stu2Signup.status, 201);
+    const stu2Cookie = extractCookie(stu2Signup.headers, "rt_session");
+
+    const stu2Put = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: stu2Cookie },
+      body: JSON.stringify({
+        lms: {
+          studentProfile: { name: "LMS Student", email: "lms.student@example.com" },
+          auditEvents: [],
+          quizzes: [],
+          enrolments: [
+            {
+              id: "enr-spoof-1",
+              ownerId: "usr-admin-1",
+              studentName: "LMS Student",
+              email: "lms.student@example.com",
+              studentEmail: "lms.student@example.com",
+              course: "Revit Architecture / Structure / MEP",
+              status: "Approved",
+            },
+          ],
+          submissions: [
+            {
+              id: "sub-spoof-1",
+              student: "Other Student",
+              assignment: "A1",
+              fileName: "evil.pdf",
+              fileDataUrl: "data:image/svg+xml;base64,PHN2Zy8+",
+              score: 100,
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(stu2Put.status, 200);
+    assert.equal(stu2Put.json.lms.enrolments.length, 1);
+    assert.equal(stu2Put.json.lms.enrolments[0].id, "enr-spoof-1");
+    assert.equal(stu2Put.json.lms.enrolments[0].status, "Pending");
+    assert.equal(stu2Put.json.lms.enrolments[0].studentEmail, "lms.student2@example.com");
+    assert.notEqual(stu2Put.json.lms.enrolments[0].ownerId, "usr-admin-1");
+    assert.equal(stu2Put.json.lms.submissions[0].score, null);
+    assert.equal(stu2Put.json.lms.submissions[0].fileDataUrl, "");
+    assert.ok(stu2Put.json.lms.users.every((u) => u.email === "lms.student2@example.com"));
+
+    // Verify Student 1's enrolment is intact
+    const stu1Check = await request("/api/lms", { headers: { Cookie: stuCookie } });
+    assert.equal(stu1Check.status, 200);
+    assert.equal(stu1Check.json.lms.enrolments.length, 1);
+    assert.equal(stu1Check.json.lms.enrolments[0].id, "enr-test-1");
+
+    // Verify blog authorRole spoofing and reverting Published articles are blocked
+    const spoofBlog = await request("/api/blogs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({
+        title: "Role Spoof Attempt Article",
+        excerpt: "Testing that non-admin cannot claim Admin authorRole.",
+        content: "Sufficiently long engineering content body for testing blog authorization rules and transitions.",
+        authorRole: "Admin",
+        ownershipConfirmed: true,
+      }),
+    });
+    assert.equal(spoofBlog.status, 201);
+    assert.notEqual(spoofBlog.json.article.authorRole, "Admin");
+
+    const pubBlog = await request("/api/blogs", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({ id: spoofBlog.json.article.id, status: "Published" }),
+    });
+    assert.equal(pubBlog.status, 200);
+
+    const revertAttempt = await request("/api/blogs", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({ id: spoofBlog.json.article.id, status: "Draft" }),
+    });
+    assert.equal(revertAttempt.status, 403);
   });
 });

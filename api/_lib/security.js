@@ -27,13 +27,20 @@ const ACCOUNT_LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
  * Extract client IP from forwarded headers or socket.
  */
 function getClientIp(req) {
-  const xff = req && req.headers && req.headers["x-forwarded-for"];
-  if (typeof xff === "string" && xff.trim()) {
-    return xff.split(",")[0].trim().slice(0, 64);
-  }
-  const realIp = req && req.headers && req.headers["x-real-ip"];
-  if (typeof realIp === "string" && realIp.trim()) {
-    return realIp.trim().slice(0, 64);
+  const trustProxy = Boolean(process.env.VERCEL || process.env.TRUST_PROXY === "1");
+  if (trustProxy) {
+    const vercelIp = req && req.headers && req.headers["x-vercel-forwarded-for"];
+    if (typeof vercelIp === "string" && vercelIp.trim()) {
+      return vercelIp.split(",")[0].trim().slice(0, 64);
+    }
+    const xff = req && req.headers && req.headers["x-forwarded-for"];
+    if (typeof xff === "string" && xff.trim()) {
+      return xff.split(",")[0].trim().slice(0, 64);
+    }
+    const realIp = req && req.headers && req.headers["x-real-ip"];
+    if (typeof realIp === "string" && realIp.trim()) {
+      return realIp.trim().slice(0, 64);
+    }
   }
   return (req && req.socket && req.socket.remoteAddress) || "127.0.0.1";
 }

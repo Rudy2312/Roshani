@@ -1042,6 +1042,7 @@ function createSeedData() {
         createdAt: now,
       },
     ],
+    _demoSeeded: true,
   };
 }
 
@@ -1187,6 +1188,7 @@ function getWritableFilePath() {
 
 function ensureDemoAccounts(db) {
   if (!Array.isArray(db.users)) db.users = [];
+  if (db._demoSeeded) return false;
 
   const demoEmails = new Set([
     (process.env.ADMIN_EMAIL || "admin@roshani.net").trim().toLowerCase(),
@@ -1195,11 +1197,12 @@ function ensureDemoAccounts(db) {
   ]);
   const existingEmails = new Set(db.users.map((user) => String(user.email || "").trim().toLowerCase()));
   const missingEmails = [...demoEmails].filter((email) => !existingEmails.has(email));
-  if (!missingEmails.length) return false;
+  db._demoSeeded = true;
+  if (!missingEmails.length) return true;
 
   const demoUsers = createSeedData().users.filter((user) => missingEmails.includes(user.email));
   db.users.push(...demoUsers);
-  return demoUsers.length > 0;
+  return true;
 }
 
 async function loadDb() {
@@ -1251,7 +1254,7 @@ async function loadDb() {
   }
 
   const seeded = createSeedData();
-  saveDb(seeded);
+  await saveDb(seeded);
   return seeded;
 }
 

@@ -76,12 +76,26 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 200, { message: "Password updated." }, req);
       }
 
-      if (typeof body.name === "string" && sanitizePlainText(body.name, 100).length >= 2) {
-        user.name = sanitizePlainText(body.name, 100);
+      if (body.name !== undefined) {
+        const cleanName = sanitizePlainText(body.name, 100);
+        if (cleanName.length < 2) {
+          return sendJson(res, 400, { error: "Full name must be at least 2 characters." }, req);
+        }
+        user.name = cleanName;
       }
       if (typeof body.bio === "string") user.bio = sanitizePlainText(body.bio, 400);
       if (typeof body.phone === "string") user.phone = sanitizePlainText(body.phone, 30);
       if (typeof body.organization === "string") user.organization = sanitizePlainText(body.organization, 120);
+
+      if (db.lms && Array.isArray(db.lms.users)) {
+        const lmsUser = db.lms.users.find(
+          (u) => u.id === user.id || String(u.email || "").toLowerCase() === String(user.email || "").toLowerCase()
+        );
+        if (lmsUser) {
+          lmsUser.name = user.name;
+          lmsUser.phone = user.phone || "";
+        }
+      }
 
       addActivity(db, user, "Updated profile", "Saved profile details");
       await saveDb(db);

@@ -84,24 +84,8 @@
   <div class="console" id="console"></div>
   <div class="status ready" id="status">Ready to run tests...</div>
 
-  <!-- Load RT namespace and data -->
   <script>
-    window.RT = window.RT || {};
-  </script>
-
-  <!-- Load test framework -->
-  <script src="../tests/setup.js"></script>
-
-  <!-- Load implementations -->
-  <script src="../js/lib/datastore.js"></script>
-  <script src="../js/lib/storage-adapter.js"></script>
-  <script src="../js/lib/state-manager.js"></script>
-
-  <!-- Load tests -->
-  <script src="../tests/foundation.test.js"></script>
-
-  <script>
-    // Capture console output and display in DOM
+    // Capture console output BEFORE loading and running tests
     const consoleEl = document.getElementById('console');
     const statusEl = document.getElementById('status');
     const originalLog = console.log;
@@ -117,34 +101,54 @@
     }
 
     console.log = function (...args) {
-      formatOutput(args.map(arg => 
+      formatOutput(args.map(arg =>
         typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
       ).join(' '), 'info');
       originalLog.apply(console, args);
     };
 
     console.error = function (...args) {
-      formatOutput(args.map(arg => 
+      formatOutput(args.map(arg =>
         typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
       ).join(' '), 'error');
       originalError.apply(console, args);
     };
 
     console.warn = function (...args) {
-      formatOutput(args.map(arg => 
+      formatOutput(args.map(arg =>
         typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
       ).join(' '), 'info');
       originalWarn.apply(console, args);
     };
+  </script>
 
-    // Update status
-    window.addEventListener('DOMContentLoaded', function () {
-      setTimeout(function () {
-        const results = getTestResults();
-        const status = results.failed === 0 ? 'ready' : 'error';
-        statusEl.className = `status ${status}`;
-        statusEl.innerHTML = `Tests: ${results.total} | Passed: ${results.passed} | Failed: ${results.failed}`;
-      }, 500);
+  <!-- Load RT namespace and data -->
+  <script>
+    window.RT = window.RT || {};
+    window.__TESTS_DEFER_SUMMARY__ = true;
+  </script>
+
+  <!-- Load test framework -->
+  <script src="../tests/setup.js"></script>
+
+  <!-- Load implementations -->
+  <script src="../js/lib/datastore.js"></script>
+  <script src="../js/lib/storage-adapter.js"></script>
+  <script src="../js/lib/state-manager.js"></script>
+
+  <!-- Load tests -->
+  <script src="../tests/foundation.test.js"></script>
+
+  <script>
+    // Update status after async test queue finishes
+    window.addEventListener('DOMContentLoaded', async function () {
+      if (typeof printTestSummary === 'function') {
+        await printTestSummary();
+      }
+      const results = getTestResults();
+      const status = results.failed === 0 ? 'ready' : 'error';
+      statusEl.className = `status ${status}`;
+      statusEl.textContent = `Tests: ${results.total} | Passed: ${results.passed} | Failed: ${results.failed}`;
     });
   </script>
 </body>

@@ -150,6 +150,7 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
           role?: string;
         };
         const uRole = String(authUser.role || "student").toLowerCase();
+        skipNextSyncRef.current = true;
         setState((prev) => {
           if (uRole === "admin") {
             return {

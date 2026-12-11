@@ -15,6 +15,7 @@
     KEY_FEATURES,
     generateArtSvg,
   } = RT;
+  const esc = RT.escapeHtml || ((s) => String(s));
 
   const { PDM, AEC, SPECIAL } = CATEGORIES;
   let activeCategory = "All";
@@ -136,17 +137,17 @@
             ? RT.COURSE_IMAGES[c[0]]
             : c[0]
           ).replace(/\.[^.]+$/, "");
-          const thumbSrc = `/assets/images/courses/${imgBase}.jpg`;
+          const thumbSrc = `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
           return `<article class="cc rv in">
-            <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${c[1]} course details"></a>
-            <div class="th"><img src="${thumbSrc}" data-b="${imgBase}" data-n="0" onerror="RT.courseImgFallback(this)" alt="${c[1]}" loading="lazy"></div>
+            <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${esc(c[1])} course details"></a>
+            <div class="th"><img src="${thumbSrc}" data-b="${esc(imgBase)}" data-n="0" onerror="RT.courseImgFallback(this)" alt="${esc(c[1])}" loading="lazy"></div>
             <div class="cb">
-              <small>${c[2]}</small>
-              <h3>${c[1]}</h3>
-              <p>${c[3]}</p>
-              <div class="tp">${c[4].map((t) => `<span>${t}</span>`).join("")}</div>
+              <small>${esc(c[2])}</small>
+              <h3>${esc(c[1])}</h3>
+              <p>${esc(c[3])}</p>
+              <div class="tp">${c[4].map((t) => `<span>${esc(t)}</span>`).join("")}</div>
               <div class="ac">
-                <a class="btn" href="/contact?enquiry=course&course=${c[0]}" data-route="/contact" data-course-slug="${c[0]}">Enquire Now</a>
+                <a class="btn" href="/contact?enquiry=course&course=${encodeURIComponent(c[0])}" data-route="/contact" data-course-slug="${esc(c[0])}">Enquire Now</a>
               </div>
             </div>
           </article>`;
@@ -457,15 +458,17 @@
       const res = await postEnquiry(type, data);
       form.reset();
       form.dataset.type = (form.elements.enquiryType?.value || "course").trim();
+      const courseTypeField = $("#iq-course-type-field");
       const courseWrap = $("#iq-course-wrap");
       const serviceWrap = $("#iq-service-wrap");
+      if (courseTypeField) courseTypeField.style.display = "";
       if (courseWrap) courseWrap.style.display = "none";
       if (serviceWrap) serviceWrap.style.display = "none";
       if (form.elements.course) form.elements.course.innerHTML = '<option value="">Choose a course\u2026</option>';
       if (form.elements.service) form.elements.service.innerHTML = '<option value="">Select a service\u2026</option>';
-      if (status) status.innerHTML = `<div class="ok">${res.message || 'Thank you. We\u2019ll be in touch soon.'}</div>`;
+      if (status) status.innerHTML = `<div class="ok">${esc(res.message || 'Thank you. We\u2019ll be in touch soon.')}</div>`;
     } catch (err) {
-      if (status) status.innerHTML = `<div class="er">${err.message || 'Something went wrong. Please try again.'}</div>`;
+      if (status) status.innerHTML = `<div class="er">${esc(err.message || 'Something went wrong. Please try again.')}</div>`;
     } finally {
       btn.disabled    = false;
       btn.textContent = 'Send Enquiry';

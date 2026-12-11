@@ -22,6 +22,7 @@ function dataUrlToBlob(dataUrl: string): Blob | null {
     const body = dataUrl.slice(commaIdx + 1);
     const mimeMatch = /^data:([^;]+)/i.exec(header);
     const mime = mimeMatch ? mimeMatch[1] : "application/octet-stream";
+    if (/(html|svg|xml|javascript|ecmascript|vbscript)/i.test(mime)) return null;
 
     if (/;base64$/i.test(header)) {
       const binary = atob(body);
@@ -67,11 +68,9 @@ export function FilePreviewModal({ file, files, onClose }: FilePreviewModalProps
 
   if (!current) return null;
 
-  const isImage = current.dataUrl.startsWith("data:image/");
-  const isText = current.dataUrl.startsWith("data:text/plain");
-  const isPdf =
-    current.dataUrl.startsWith("data:application/pdf") ||
-    current.name.toLowerCase().endsWith(".pdf");
+  const isImage = /^data:image\/(png|jpeg|jpg|webp|gif);/i.test(current.dataUrl);
+  const isText = /^data:text\/plain(?:;|,)/i.test(current.dataUrl);
+  const isPdf = /^data:application\/pdf(?:;|,)/i.test(current.dataUrl);
 
   let decodedText = "";
   if (isText) {

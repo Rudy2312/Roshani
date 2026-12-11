@@ -105,8 +105,8 @@ export default function StudentDashboardPage() {
       .filter(
         (e) =>
           e.status === "Approved" &&
-          (!studentProfile.email.trim() ||
-            e.email.toLowerCase() === studentProfile.email.trim().toLowerCase())
+          Boolean(studentProfile.email.trim()) &&
+          e.email.toLowerCase() === studentProfile.email.trim().toLowerCase()
       )
       .map((e) => e.course.toLowerCase())
   );
@@ -125,17 +125,18 @@ export default function StudentDashboardPage() {
 
   const myEnrolmentRequests = state.enrolments.filter(
     (e) =>
-      !studentProfile.email.trim() ||
+      Boolean(studentProfile.email.trim()) &&
       e.email.toLowerCase() === studentProfile.email.trim().toLowerCase()
   );
   const pendingRequestsCount = myEnrolmentRequests.filter((e) => e.status === "Pending").length;
 
   const mySubmissionsByAsg = new Map(
     state.submissions
-      .filter((s) => {
-        if (!studentProfile.name.trim()) return true;
-        return s.student.toLowerCase() === studentProfile.name.trim().toLowerCase();
-      })
+      .filter(
+        (s) =>
+          Boolean(studentProfile.name.trim()) &&
+          s.student.toLowerCase() === studentProfile.name.trim().toLowerCase()
+      )
       .map((s) => [s.assignmentId || s.assignment, s])
   );
 
@@ -145,13 +146,13 @@ export default function StudentDashboardPage() {
 
   const myCertificates = state.certificates.filter(
     (cert) =>
-      !studentProfile.name.trim() ||
+      Boolean(studentProfile.name.trim()) &&
       cert.studentName.toLowerCase() === studentProfile.name.trim().toLowerCase()
   );
 
   const myPayments = state.payments.filter(
     (pay) =>
-      !studentProfile.name.trim() ||
+      Boolean(studentProfile.name.trim()) &&
       pay.studentName.toLowerCase() === studentProfile.name.trim().toLowerCase()
   );
 
@@ -422,9 +423,16 @@ export default function StudentDashboardPage() {
   };
 
   const handleDownloadCertificate = (cert: CertificateItem) => {
+    const esc = (v: string) =>
+      String(v || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     const html = `<!doctype html>
 <html>
-<head><meta charset="utf-8"><title>${cert.certCode} - ${cert.course}</title>
+<head><meta charset="utf-8"><title>${esc(cert.certCode)} - ${esc(cert.course)}</title>
 <style>
   body { font-family: Georgia, serif; background: #F6F0E4; color: #003B3B; display: flex; justify-content: center; padding: 48px; }
   .card { max-width: 720px; width: 100%; background: #FFFFFF; border: 4px solid #244C3A; padding: 48px; text-align: center; }
@@ -436,14 +444,14 @@ export default function StudentDashboardPage() {
 </head>
 <body>
   <div class="card">
-    <img src="${window.location.origin}/dashboard/roshani-logo.jpg" alt="Roshani Technologies Pvt. Ltd." style="width: 72px; height: 72px; object-fit: contain; margin: 0 auto 14px; display: block;" />
+    <img src="${esc(window.location.origin)}/dashboard/roshani-logo.jpg" alt="Roshani Technologies Pvt. Ltd." style="width: 72px; height: 72px; object-fit: contain; margin: 0 auto 14px; display: block;" />
     <div class="tag">ROSHANI TECHNOLOGIES PVT. LTD.</div>
     <h1>Certificate of Completion</h1>
     <p>This certifies that</p>
-    <h2>${cert.studentName}</h2>
-    <p>has successfully completed <strong>${cert.course}</strong></p>
-    <p>Grade: <strong>${cert.grade}</strong> &middot; Issued On: <strong>${cert.issuedOn}</strong></p>
-    <p>Credential ID: <strong>${cert.certCode}</strong></p>
+    <h2>${esc(cert.studentName)}</h2>
+    <p>has successfully completed <strong>${esc(cert.course)}</strong></p>
+    <p>Grade: <strong>${esc(cert.grade)}</strong> &middot; Issued On: <strong>${esc(cert.issuedOn)}</strong></p>
+    <p>Credential ID: <strong>${esc(cert.certCode)}</strong></p>
   </div>
 </body>
 </html>`;

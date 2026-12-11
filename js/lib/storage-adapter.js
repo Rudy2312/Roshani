@@ -85,7 +85,7 @@
       const expiresAt = data.expiresAt === '__INFINITY__' ? Infinity : data.expiresAt;
 
       // Check if expired
-      if (expiresAt !== Infinity && Date.now() > expiresAt) {
+      if (expiresAt !== Infinity && Date.now() >= expiresAt) {
         storage.removeItem(storageKey);
         return undefined;
       }
@@ -124,7 +124,7 @@
       if (!storage) return 0;
 
       const keysToDelete = [];
-      const prefix = this.namespace + 'v' + this.version;
+      const prefix = this.namespace + 'v' + this.version + '_';
 
       for (let i = 0; i < storage.length; i++) {
         const key = storage.key(i);
@@ -134,7 +134,7 @@
           try {
             const data = JSON.parse(item);
             const expiresAt = data.expiresAt === '__INFINITY__' ? Infinity : data.expiresAt;
-            if (expiresAt !== Infinity && Date.now() > expiresAt) {
+            if (expiresAt !== Infinity && Date.now() >= expiresAt) {
               keysToDelete.push(key);
             }
           } catch {

@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "test": "node --test tests/security.test.js tests/api.test.js && node tests/run.js",
     "build": "node scripts/build.js",
     "build:dashboard": "node scripts/dashboard.js build",
     "verify:dashboard": "node scripts/dashboard.js verify"

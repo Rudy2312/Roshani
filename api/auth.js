@@ -242,7 +242,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "signup") {
-      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 15, windowMs: 15 * 60 * 1000 });
+      const rl = checkRateLimit(req, res, "auth-signup", { max: 15, windowMs: 15 * 60 * 1000 });
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -392,7 +392,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "verify-otp") {
-      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 15, windowMs: 15 * 60 * 1000 });
+      const rl = checkRateLimit(req, res, "auth-verify-otp", { max: 15, windowMs: 15 * 60 * 1000 });
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -441,7 +441,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "resend-otp") {
-      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 15, windowMs: 15 * 60 * 1000 });
+      const rl = checkRateLimit(req, res, "auth-resend-otp", { max: 15, windowMs: 15 * 60 * 1000 });
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -455,7 +455,9 @@ module.exports = async function handler(req, res) {
       }
 
       const user = db.users.find((u) => u.id === payload.uid);
-      if (!user) return sendJson(res, 404, { error: "Account not found." }, req);
+      if (!user || user.status === "suspended") {
+        return sendJson(res, 403, { error: "Account not found or suspended." }, req);
+      }
 
       const otpResult = createOtp(db, user.email, "login");
       if (otpResult.rateLimited) {
@@ -480,7 +482,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "verify-email") {
-      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 15, windowMs: 15 * 60 * 1000 });
+      const rl = checkRateLimit(req, res, "auth-verify-email", { max: 15, windowMs: 15 * 60 * 1000 });
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -492,13 +494,16 @@ module.exports = async function handler(req, res) {
       const user = db.users.find((u) => u.email === email);
       if (!user) return sendJson(res, 400, { error: "Invalid verification code." }, req);
       if (user.verified) return sendJson(res, 200, { user: sanitizeUser(user), message: "Email is already verified." }, req);
+      if (user.verifyLockedUntil && Date.now() < user.verifyLockedUntil) {
+        return sendJson(res, 429, { error: "Too many invalid attempts. Please wait before trying again." }, req);
+      }
       if (!user.verifyToken || !code || !timingSafeStringEqual(user.verifyToken, code)) {
         user.verifyAttempts = (user.verifyAttempts || 0) + 1;
         if (user.verifyAttempts >= 5) {
-          delete user.verifyToken;
-          delete user.verifyAttempts;
+          user.verifyLockedUntil = Date.now() + 15 * 60 * 1000;
+          user.verifyAttempts = 0;
           await saveDb(db);
-          return sendJson(res, 429, { error: "Too many invalid attempts. Please request a new verification code." }, req);
+          return sendJson(res, 429, { error: "Too many invalid attempts. Please wait 15 minutes or request a new code." }, req);
         }
         await saveDb(db);
         return sendJson(res, 400, { error: "Invalid verification code." }, req);
@@ -507,6 +512,7 @@ module.exports = async function handler(req, res) {
       user.verified = true;
       delete user.verifyToken;
       delete user.verifyAttempts;
+      delete user.verifyLockedUntil;
       addNotification(db, user.id, "Email verified", "Your email address is now verified.");
       addActivity(db, user, "Email verified", "Completed email verification");
       await saveDb(db);
@@ -518,7 +524,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "resend-verification") {
-      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 10, windowMs: 15 * 60 * 1000 });
+      const rl = checkRateLimit(req, res, "auth-resend-verification", { max: 10, windowMs: 15 * 60 * 1000 });
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -530,6 +536,7 @@ module.exports = async function handler(req, res) {
       const newVerifyToken = crypto.randomBytes(3).toString("hex").toUpperCase();
       user.verifyToken = newVerifyToken;
       user.verifyAttempts = 0;
+      delete user.verifyLockedUntil;
       addNotification(db, user.id, "New verification code", `Your new verification code is ${newVerifyToken}.`);
       await saveDb(db);
 
@@ -539,7 +546,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "forgot-password") {
-      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 8, windowMs: 15 * 60 * 1000 });
+      const rl = checkRateLimit(req, res, "auth-forgot-password", { max: 8, windowMs: 15 * 60 * 1000 });
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -567,7 +574,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "reset-password") {
-      const rl = checkRateLimit(req, res, "auth-sensitive", { max: 10, windowMs: 15 * 60 * 1000 });
+      const rl = checkRateLimit(req, res, "auth-reset-password", { max: 10, windowMs: 15 * 60 * 1000 });
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }

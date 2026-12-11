@@ -35,7 +35,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     const box = document.getElementById("ptc");
     if (!box) return;
-    box.addEventListener("click", (e) => {
+    box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-m]");
       const s = RT.portalState;
       if (!b || !s) return;
@@ -51,7 +51,7 @@
       if (m === "undo") s.enr[id] = s.enr[id].filter((x) => x !== n);
       save(s);
       const open = [...box.querySelectorAll("details.mcard")].map((d) => d.open);
-      RT.renderPortal();
+      await RT.renderPortal();
       box.querySelectorAll("details.mcard").forEach((d, k) => (d.open = open[k]));
     });
   });

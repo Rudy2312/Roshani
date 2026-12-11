@@ -33,15 +33,18 @@ function signToken(payload, ttlSeconds = 60 * 60 * 24 * 7) {
 }
 
 function verifyToken(token) {
-  if (!token || typeof token !== "string" || !token.includes(".")) return null;
-  const [encoded, sig] = token.split(".");
+  if (!token || typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [encoded, sig] = parts;
   const expectedSig = crypto.createHmac("sha256", SECRET).update(encoded).digest("base64url");
   const a = Buffer.from(sig);
   const b = Buffer.from(expectedSig);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!payload || typeof payload !== "object") return null;
+    if (typeof payload.exp !== "number" || payload.exp < Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch {
     return null;
@@ -119,6 +122,9 @@ function sanitizeUser(u) {
 
 function readBody(req, maxBytes = 256 * 1024) {
   if (req.body && typeof req.body === "object") {
+    if (Array.isArray(req.body)) {
+      return Promise.reject(new Error("JSON body must be an object"));
+    }
     return Promise.resolve(stripDangerousKeys(req.body));
   }
   return new Promise((resolve, reject) => {
