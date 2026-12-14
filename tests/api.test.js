@@ -189,17 +189,40 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
 
     // Production forgot-password without SMTP configured returns 503 instead of silent success
     const prevNodeEnv = process.env.NODE_ENV;
+    const prevEmailUser = process.env.EMAIL_USER;
+    const prevEmailPass = process.env.EMAIL_PASS;
+    const storeMod = require("../api/_lib/store");
+    const origLoadDb = storeMod.loadDb;
+    const { Readable } = require("stream");
     try {
       process.env.NODE_ENV = "production";
-      const prodForgot = await request("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "forgot-password", email: "verify@example.com" }),
-      });
-      assert.equal(prodForgot.status, 503);
+      delete process.env.EMAIL_USER;
+      delete process.env.EMAIL_PASS;
+      storeMod.loadDb = async () => ({ users: [], notifications: [], activity: [] });
+      delete require.cache[require.resolve("../api/auth")];
+      const authHandler = require("../api/auth");
+      const req = Readable.from([JSON.stringify({ action: "forgot-password", email: "verify@example.com" })]);
+      req.method = "POST";
+      req.headers = { "content-type": "application/json", host: "localhost:4000" };
+      req.socket = { remoteAddress: "127.0.0.1" };
+      let status = 200;
+      const res = {
+        headersSent: false,
+        statusCode: 200,
+        setHeader() {},
+        end() { status = this.statusCode; },
+      };
+      await authHandler(req, res);
+      assert.equal(status, 503);
     } finally {
+      storeMod.loadDb = origLoadDb;
+      delete require.cache[require.resolve("../api/auth")];
       if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = prevNodeEnv;
+      if (prevEmailUser === undefined) delete process.env.EMAIL_USER;
+      else process.env.EMAIL_USER = prevEmailUser;
+      if (prevEmailPass === undefined) delete process.env.EMAIL_PASS;
+      else process.env.EMAIL_PASS = prevEmailPass;
     }
   });
 

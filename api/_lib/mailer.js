@@ -50,11 +50,10 @@ async function sendOtpEmail(toEmail, name, otp) {
 
   // Development fallback: log OTP to console when SMTP not configured
   if (!transport) {
-    if (process.env.NODE_ENV !== "production") {
-      console.log(`[OTP DEV] Email: ${toEmail} | OTP: ${otp}`);
-    } else {
-      console.warn("[MAILER] EMAIL_USER/EMAIL_PASS not configured; OTP email not sent.");
+    if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
+      throw new Error("SMTP is not configured in production (EMAIL_USER and EMAIL_PASS are required).");
     }
+    console.log(`[OTP DEV] Email: ${toEmail} | OTP: ${otp}`);
     return { ok: true, dev: true };
   }
 
@@ -170,11 +169,10 @@ async function sendResetEmail(toEmail, name, code) {
   const transport = createTransport();
 
   if (!transport) {
-    if (process.env.NODE_ENV !== "production") {
-      console.log(`[RESET DEV] Email: ${toEmail} | Reset Code: ${code}`);
-    } else {
-      console.warn("[MAILER] EMAIL_USER/EMAIL_PASS not configured; reset email not sent.");
+    if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
+      throw new Error("SMTP is not configured in production (EMAIL_USER and EMAIL_PASS are required).");
     }
+    console.log(`[RESET DEV] Email: ${toEmail} | Reset Code: ${code}`);
     return { ok: true, dev: true };
   }
 
