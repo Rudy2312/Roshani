@@ -16,8 +16,7 @@ const {
   readBody,
   sendJson,
 } = require("./_lib/auth");
-const { createOtp, verifyOtp } = require("./_lib/otp");
-const { sendOtpEmail, sendResetEmail, isMailerConfigured } = require("./_lib/mailer");
+const { sendResetEmail, isMailerConfigured } = require("./_lib/mailer");
 const {
   checkRateLimit,
   validateOrigin,
@@ -28,13 +27,6 @@ const {
   recordFailedLogin,
   clearFailedLogin,
 } = require("./_lib/security");
-
-function maskEmail(email) {
-  const [local, domain] = String(email || "").split("@");
-  if (!domain) return email;
-  const visible = local.length > 2 ? local[0] + "***" + local[local.length - 1] : local[0] + "***";
-  return `${visible}@${domain}`;
-}
 
 const ALLOWED_SIGNUP_ROLES = new Set(["student", "faculty", "trainer", "guest"]);
 
@@ -184,55 +176,21 @@ module.exports = async function handler(req, res) {
           user.verified = true;
         }
 
-        // Complete Google login immediately unless SMTP email 2FA is configured
-        if (!isMailerConfigured()) {
-          const sessionToken = signToken(buildSessionClaims(user), 60 * 60 * 24 * 30);
-          setSessionCookie(res, sessionToken, true, req);
-          addActivity(db, user, "Signed in", `Signed in via Google OAuth as ${user.role}`);
-          await saveDb(db, { syncTables: userCreated ? ["users"] : [] });
-
-          const role = String(user.role || "student").toLowerCase();
-          const dest =
-            role === "admin"
-              ? "/dashboard/admin/"
-              : role === "faculty" || role === "trainer"
-                ? "/dashboard/faculty/"
-                : "/dashboard/student/";
-          res.statusCode = 302;
-          res.setHeader("Location", dest);
-          return res.end();
-        }
-
-        addActivity(db, user, "Signed in (pending OTP)", "Google OAuth passed, awaiting 2FA");
-
-        // Issue a short-lived pending token (not a full session) so the OTP
-        // screen can identify the user without granting dashboard access yet.
-        const pendingToken = signToken({ uid: user.id, role: user.role, type: "pending2fa", pending2fa: true }, 10 * 60);
-
-        // Generate and email OTP
-        const otpResult = createOtp(db, email, "login");
+        // Issue custom rt_session directly for Google OAuth (2-step OTP disabled for now).
+        const sessionToken = signToken(buildSessionClaims(user), 60 * 60 * 24 * 30);
+        setSessionCookie(res, sessionToken, true, req);
+        addActivity(db, user, "Signed in", `Signed in via Google OAuth as ${user.role}`);
         await saveDb(db, { syncTables: userCreated ? ["users"] : [] });
 
-        if (otpResult.rateLimited) {
-          res.statusCode = 302;
-          res.setHeader("Location", `/login?otp_error=rate_limited&retry=${otpResult.retryAfterSeconds}`);
-          return res.end();
-        }
-
-        try {
-          await sendOtpEmail(email, user.name, otpResult.otp);
-        } catch (mailErr) {
-          console.error("OTP email send error:", mailErr.message);
-          res.statusCode = 302;
-          res.setHeader("Location", "/login?oauth_error=otp_email_failed");
-          return res.end();
-        }
-
-        // Redirect to OTP verification screen with pending token in query param
-        // The pending token is short-lived and limited to completing OTP only.
-        const maskedEmail = maskEmail(email);
+        const role = String(user.role || "student").toLowerCase();
+        const dest =
+          role === "admin"
+            ? "/dashboard/admin/"
+            : role === "faculty" || role === "trainer"
+              ? "/dashboard/faculty/"
+              : "/dashboard/student/";
         res.statusCode = 302;
-        res.setHeader("Location", `/login?otp_pending=1&pt=${encodeURIComponent(pendingToken)}&em=${encodeURIComponent(maskedEmail)}`);
+        res.setHeader("Location", dest);
         return res.end();
       }
 
@@ -286,11 +244,13 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, { ok: true }, req);
     }
 
+    if (action === "verify-otp" || action === "resend-otp") {
+      return sendJson(res, 410, { error: "Two-step OTP verification is disabled." }, req);
+    }
+
     const KNOWN_POST_ACTIONS = new Set([
       "signup",
       "login",
-      "verify-otp",
-      "resend-otp",
       "verify-email",
       "resend-verification",
       "forgot-password",
@@ -407,138 +367,17 @@ module.exports = async function handler(req, res) {
 
       clearFailedLogin(user);
 
-      const smtpConfigured = isMailerConfigured();
-      if (!smtpConfigured) {
-        const sessionToken = signToken(
-          buildSessionClaims(user),
-          remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
-        );
-        setSessionCookie(res, sessionToken, remember, req);
-        addActivity(db, user, "Signed in", `Logged in as ${user.role}`);
-        await saveDb(db, { syncTables: [] });
-        return sendJson(res, 200, {
-          user: sanitizeUser(user),
-          message: "Signed in successfully.",
-        }, req);
-      }
-
-      // Generate pending token — not a full session, only valid for OTP completion
-      const pendingToken = signToken({ uid: user.id, role: user.role, type: "pending2fa", pending2fa: true, remember }, 10 * 60);
-
-      // Generate OTP
-      const otpResult = createOtp(db, email, "login");
-      if (otpResult.rateLimited) {
-        return sendJson(res, 429, {
-          error: `Too many verification requests. Please wait ${otpResult.retryAfterSeconds} seconds before trying again.`,
-        }, req);
-      }
-
-      addActivity(db, user, "Login attempt (pending OTP)", `Password verified, OTP sent to ${maskEmail(email)}`);
-      await saveDb(db, { syncTables: [] });
-
-      // Send OTP email
-      try {
-        await sendOtpEmail(email, user.name, otpResult.otp);
-      } catch (mailErr) {
-        console.error("OTP email send error:", mailErr.message);
-      }
-
-      return sendJson(res, 200, {
-        otpPending: true,
-        pendingToken,
-        maskedEmail: maskEmail(email),
-        ttlSeconds: 300,
-        message: "A verification code has been sent to your email address.",
-      }, req);
-    }
-
-    if (action === "verify-otp") {
-      const rl = checkRateLimit(req, res, "auth-verify-otp", { max: 15, windowMs: 15 * 60 * 1000 });
-      if (!rl.allowed) {
-        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
-      }
-
-      const pendingToken = String(body.pendingToken || "").trim();
-      const otpCode = String(body.otp || body.code || "").trim();
-
-      if (!pendingToken) return sendJson(res, 400, { error: "Session expired. Please sign in again." }, req);
-      if (!/^\d{6}$/.test(otpCode)) return sendJson(res, 400, { error: "Please enter a valid 6-digit code." }, req);
-
-      // Validate the pending token
-      const payload = verifyToken(pendingToken);
-      if (!payload || !payload.uid || !payload.pending2fa || payload.type !== "pending2fa") {
-        return sendJson(res, 401, { error: "Session expired or invalid. Please sign in again." }, req);
-      }
-
-      const user = db.users.find((u) => u.id === payload.uid);
-      if (!user || user.status === "suspended") {
-        return sendJson(res, 403, { error: "Account not found or suspended." }, req);
-      }
-
-      const result = verifyOtp(db, user.email, "login", otpCode);
-      if (!result.ok) {
-        await saveDb(db, { syncTables: [] }); // persist updated failedAttempts
-        return sendJson(res, result.code === "locked" || result.code === "expired" ? 429 : 400, {
-          error: result.error,
-          code: result.code,
-        }, req);
-      }
-
-      // OTP passed — issue the real session
-      const remember = Boolean(payload.remember);
+      // Direct session login without 2-step OTP (works for password users and demo accounts).
       const sessionToken = signToken(
         buildSessionClaims(user),
         remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
       );
       setSessionCookie(res, sessionToken, remember, req);
-
-      addActivity(db, user, "Signed in", `2FA verified, logged in as ${user.role}`);
+      addActivity(db, user, "Signed in", `Logged in as ${user.role}`);
       await saveDb(db, { syncTables: [] });
-
       return sendJson(res, 200, {
         user: sanitizeUser(user),
-        message: "Verification successful. Welcome!",
-      }, req);
-    }
-
-    if (action === "resend-otp") {
-      const rl = checkRateLimit(req, res, "auth-resend-otp", { max: 15, windowMs: 15 * 60 * 1000 });
-      if (!rl.allowed) {
-        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
-      }
-
-      const pendingToken = String(body.pendingToken || "").trim();
-      if (!pendingToken) return sendJson(res, 400, { error: "Session expired. Please sign in again." }, req);
-
-      const payload = verifyToken(pendingToken);
-      if (!payload || !payload.uid || !payload.pending2fa || payload.type !== "pending2fa") {
-        return sendJson(res, 401, { error: "Session expired. Please sign in again." }, req);
-      }
-
-      const user = db.users.find((u) => u.id === payload.uid);
-      if (!user || user.status === "suspended") {
-        return sendJson(res, 403, { error: "Account not found or suspended." }, req);
-      }
-
-      const otpResult = createOtp(db, user.email, "login");
-      if (otpResult.rateLimited) {
-        return sendJson(res, 429, {
-          error: `Too many requests. Please wait ${otpResult.retryAfterSeconds} seconds before resending.`,
-          retryAfterSeconds: otpResult.retryAfterSeconds,
-        }, req);
-      }
-
-      await saveDb(db, { syncTables: [] });
-
-      try {
-        await sendOtpEmail(user.email, user.name, otpResult.otp);
-      } catch (mailErr) {
-        console.error("OTP resend email error:", mailErr.message);
-      }
-
-      return sendJson(res, 200, {
-        message: "A new verification code has been sent.",
-        ttlSeconds: 300,
+        message: "Signed in successfully.",
       }, req);
     }
 
@@ -615,7 +454,11 @@ module.exports = async function handler(req, res) {
       const email = sanitizePlainText(body.email, 254).toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Enter a valid email address." }, req);
 
-      if ((process.env.VERCEL || process.env.NODE_ENV === "production") && !isMailerConfigured()) {
+      const offlineTestFallback =
+        process.env.ROSHANI_LOCAL_ONLY === "1" &&
+        !process.env.VERCEL &&
+        process.env.NODE_ENV !== "production";
+      if (!offlineTestFallback && !isMailerConfigured()) {
         return sendJson(res, 503, {
           error: "Password reset email is not configured on this server. Set EMAIL_USER and EMAIL_PASS in environment variables.",
         }, req);
@@ -627,6 +470,7 @@ module.exports = async function handler(req, res) {
         user.resetToken = resetToken;
         user.resetExpires = Date.now() + 15 * 60 * 1000;
         user.resetAttempts = 0;
+        delete user.resetLockedUntil;
         await saveDb(db, { syncTables: [] });
         try {
           await sendResetEmail(email, user.name, resetToken);
@@ -681,6 +525,7 @@ module.exports = async function handler(req, res) {
       delete user.resetToken;
       delete user.resetExpires;
       delete user.resetAttempts;
+      delete user.resetLockedUntil;
       addActivity(db, user, "Password reset", "Reset account password");
       await saveDb(db, { syncTables: [] });
 

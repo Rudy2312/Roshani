@@ -372,7 +372,7 @@
       bodyHtml = `
         ${topNav}
         <h2 class="auth-card-title">Verify Your Login</h2>
-        <p class="auth-card-sub">A 6-digit verification code was sent to <strong>${escapeHtml(maskedEmail)}</strong>.</p>
+        <p class="auth-card-sub">A verification code was sent to <strong>${escapeHtml(maskedEmail)}</strong>.</p>
         ${bannerHtml}
         <form id="gf" class="auth-form" novalidate autocomplete="off">
           <div class="auth-field">
@@ -383,8 +383,8 @@
                 name="otp"
                 type="text"
                 inputmode="numeric"
-                pattern="[0-9]{6}"
-                maxlength="6"
+                pattern="[0-9]{6,8}"
+                maxlength="8"
                 placeholder="——  ——  ——"
                 autocomplete="one-time-code"
                 style="letter-spacing:0.3em;font-size:1.3rem;font-weight:700;text-align:center;"
@@ -526,16 +526,16 @@
       };
       startCountdown(otpTtlSeconds);
 
-      // Auto-filter: digits only, auto-submit at 6 digits
+      // Auto-filter: digits only (6-8 digit Supabase OTP)
       const otpInput = $("#gOtpInput");
       if (otpInput) {
         otpInput.focus();
         otpInput.addEventListener("input", () => {
-          otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 6);
+          otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 8);
         });
         otpInput.addEventListener("paste", (e) => {
           e.preventDefault();
-          const pasted = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "").slice(0, 6);
+          const pasted = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "").slice(0, 8);
           otpInput.value = pasted;
         });
       }
@@ -820,7 +820,7 @@
         google_no_email: "Google account did not provide an email address.",
         account_suspended: "This account has been suspended. Contact an administrator.",
         access_denied: "Google sign-in was cancelled.",
-        otp_email_failed: "Unable to send verification email after Google sign-in. Please check SMTP configuration.",
+        otp_email_failed: "Unable to send verification email. Please check email settings.",
       };
       initialError = oauthMessages[oauthError] || `Google sign-in failed (${oauthError}). Please try again.`;
       history.replaceState({}, "", window.location.pathname);

@@ -185,6 +185,16 @@ server.headersTimeout = 15000;
 server.keepAliveTimeout = 5000;
 
 if (require.main === module) {
+  server.on("error", (err) => {
+    if (err && err.code === "EADDRINUSE") {
+      console.error(
+        `Port ${PORT} is already in use (another Roshani server is likely already running at http://localhost:${PORT}). Stop the existing process or set PORT to another number.`
+      );
+      process.exit(1);
+    }
+    console.error("Failed to start server:", err && err.message ? err.message : err);
+    process.exit(1);
+  });
   server.listen(PORT, () => {
     console.log(`Roshani Technologies server running at http://localhost:${PORT}`);
   });

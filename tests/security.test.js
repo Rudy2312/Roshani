@@ -346,7 +346,7 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     assert.equal(newCheck.status, 200);
   });
 
-  it("enforces OAuth state validation and completes Google callback login without SMTP", async () => {
+  it("enforces OAuth state validation, signs Google users in directly without OTP, and preserves isolated session hydration", async () => {
     const initRes = await request("/api/auth?provider=google");
     assert.equal(initRes.status, 302);
     const location = initRes.headers.get("location") || "";
@@ -391,12 +391,16 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
       assert.equal(okCallback.status, 302);
       assert.equal(okCallback.headers.get("location"), "/dashboard/student/");
       const sessionCookie = extractCookie(okCallback.headers, "rt_session");
-      assert.ok(sessionCookie, "Expected rt_session cookie from Google OAuth callback");
+      assert.ok(sessionCookie, "Expected rt_session cookie directly from Google OAuth callback");
 
       const meRes = await request("/api/auth", { headers: { Cookie: sessionCookie } });
       assert.equal(meRes.status, 200);
       assert.equal(meRes.json.authenticated, true);
       assert.equal(meRes.json.user.email, "oauth.student@example.com");
+
+      // Student dashboard APIs allowed, admin APIs denied
+      assert.equal((await request("/api/lms", { headers: { Cookie: sessionCookie } })).status, 200);
+      assert.equal((await request("/api/admin", { headers: { Cookie: sessionCookie } })).status, 403);
 
       // Simulate a separate serverless lambda whose local DB copy doesn't have the OAuth user yet
       const hydratedCookie = `rt_session=${signToken(

@@ -14,7 +14,8 @@ delete process.env.EMAIL_USER;
 delete process.env.EMAIL_PASS;
 
 const server = require("../server");
-const { createOtp, verifyOtp, getOtpTtlSeconds } = require("../api/_lib/otp");
+const nodemailer = require("nodemailer");
+const { sendResetEmail, isMailerConfigured } = require("../api/_lib/mailer");
 const { resetRateLimits } = require("../api/_lib/security");
 
 let baseUrl = "";
@@ -44,48 +45,73 @@ function readDbFile() {
   return JSON.parse(fs.readFileSync(TEMP_DB, "utf8"));
 }
 
-describe("OTP Service Unit Tests (api/_lib/otp.js)", () => {
-  it("generates 6-digit hashed OTPs and verifies valid code once", () => {
-    const db = { otps: [] };
-    const created = createOtp(db, "otp@example.com", "login");
-    assert.match(created.otp, /^\d{6}$/);
-    assert.notEqual(created.record.otpHash, created.otp);
-    assert.ok(getOtpTtlSeconds(db, "otp@example.com", "login") > 0);
+describe("Nodemailer Password Reset Mailer Tests (api/_lib/mailer.js)", () => {
+  it("reports configuration status cleanly without logging reset codes", async () => {
+    const prevUser = process.env.EMAIL_USER;
+    const prevPass = process.env.EMAIL_PASS;
+    const origLog = console.log;
+    const logged = [];
+    console.log = (...args) => logged.push(args.join(" "));
 
-    const ok = verifyOtp(db, "otp@example.com", "login", created.otp);
-    assert.equal(ok.ok, true);
-    assert.equal(getOtpTtlSeconds(db, "otp@example.com", "login"), 0);
+    try {
+      delete process.env.EMAIL_USER;
+      delete process.env.EMAIL_PASS;
+      assert.equal(isMailerConfigured(), false);
 
-    const replay = verifyOtp(db, "otp@example.com", "login", created.otp);
-    assert.equal(replay.code, "consumed");
+      const devRes = await sendResetEmail("user@example.com", "Test User", "ABC123");
+      assert.equal(devRes.ok, true);
+      assert.equal(logged.some((line) => line.includes("ABC123")), false, "Reset code must never be printed to terminal logs");
+
+      // Outside isolated test mode, unconfigured SMTP must fail safely instead of logging/faking delivery
+      const prevLocalOnly = process.env.ROSHANI_LOCAL_ONLY;
+      try {
+        delete process.env.ROSHANI_LOCAL_ONLY;
+        await assert.rejects(() => sendResetEmail("user@example.com", "Test User", "ABC123"), /not configured/i);
+      } finally {
+        process.env.ROSHANI_LOCAL_ONLY = prevLocalOnly;
+      }
+
+      process.env.EMAIL_USER = "sender@gmail.com";
+      process.env.EMAIL_PASS = "apppass1234567890";
+      assert.equal(isMailerConfigured(), true);
+    } finally {
+      console.log = origLog;
+      if (prevUser === undefined) delete process.env.EMAIL_USER;
+      else process.env.EMAIL_USER = prevUser;
+      if (prevPass === undefined) delete process.env.EMAIL_PASS;
+      else process.env.EMAIL_PASS = prevPass;
+    }
   });
 
-  it("locks OTP after 3 failed verification attempts", () => {
-    const db = { otps: [] };
-    const created = createOtp(db, "lock@example.com", "login");
+  it("delivers password reset email via Nodemailer transport when configured", async () => {
+    const prevUser = process.env.EMAIL_USER;
+    const prevPass = process.env.EMAIL_PASS;
+    const origCreateTransport = nodemailer.createTransport;
+    const sent = [];
 
-    assert.equal(verifyOtp(db, "lock@example.com", "login", "000000").code, "invalid");
-    assert.equal(verifyOtp(db, "lock@example.com", "login", "000000").code, "invalid");
-    assert.equal(verifyOtp(db, "lock@example.com", "login", "000000").code, "locked");
-    assert.equal(verifyOtp(db, "lock@example.com", "login", created.otp).code, "locked");
-  });
+    process.env.EMAIL_USER = "sender@gmail.com";
+    process.env.EMAIL_PASS = "apppass1234567890";
+    nodemailer.createTransport = () => ({
+      sendMail: async (msg) => {
+        sent.push(msg);
+        return { messageId: "mock-reset-msg" };
+      },
+    });
 
-  it("rejects expired OTP, invalidates prior OTP on resend, and enforces resend rate limit", () => {
-    const db = { otps: [] };
-    const first = createOtp(db, "rate@example.com", "login");
-    const second = createOtp(db, "rate@example.com", "login");
-    assert.equal(first.record.invalidated, true);
-    assert.equal(verifyOtp(db, "rate@example.com", "login", first.otp).code, "invalid");
-
-    second.record.expiresAt = Date.now() - 1000;
-    assert.equal(verifyOtp(db, "rate@example.com", "login", second.otp).code, "expired");
-
-    createOtp(db, "rate@example.com", "login");
-    createOtp(db, "rate@example.com", "login");
-    createOtp(db, "rate@example.com", "login");
-    const limited = createOtp(db, "rate@example.com", "login");
-    assert.equal(limited.rateLimited, true);
-    assert.ok(limited.retryAfterSeconds > 0);
+    try {
+      const res = await sendResetEmail("student@example.com", "Roshani Student", "9F4A2C");
+      assert.equal(res.ok, true);
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].to, "student@example.com");
+      assert.match(sent[0].subject, /9F4A2C/);
+      assert.match(sent[0].text, /9F4A2C/);
+    } finally {
+      nodemailer.createTransport = origCreateTransport;
+      if (prevUser === undefined) delete process.env.EMAIL_USER;
+      else process.env.EMAIL_USER = prevUser;
+      if (prevPass === undefined) delete process.env.EMAIL_PASS;
+      else process.env.EMAIL_PASS = prevPass;
+    }
   });
 });
 
@@ -187,7 +213,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     const oldSessionCheck = await request("/api/profile", { headers: { Cookie: cookie } });
     assert.equal(oldSessionCheck.status, 401);
 
-    // Production forgot-password without SMTP configured returns 503 instead of silent success
+    // Production forgot-password without Nodemailer SMTP configured returns 503
     const prevNodeEnv = process.env.NODE_ENV;
     try {
       process.env.NODE_ENV = "production";
@@ -200,6 +226,95 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     } finally {
       if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = prevNodeEnv;
+    }
+  });
+
+  it("logs in directly without OTP (regular, demo, and Nodemailer forgot-password delivery)", async () => {
+    const prevUser = process.env.EMAIL_USER;
+    const prevPass = process.env.EMAIL_PASS;
+    const origCreateTransport = nodemailer.createTransport;
+    const deliveredResetEmails = [];
+
+    process.env.EMAIL_USER = "sender@gmail.com";
+    process.env.EMAIL_PASS = "apppass1234567890";
+    nodemailer.createTransport = () => ({
+      sendMail: async (msg) => {
+        deliveredResetEmails.push(msg);
+        return { messageId: "mock-reset-api-id" };
+      },
+    });
+
+    try {
+      // 1. Even with Nodemailer configured, password login signs in directly without OTP
+      const userLogin = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login",
+          email: "verify@example.com",
+          password: "UpdatedPassword2!",
+        }),
+      });
+      assert.equal(userLogin.status, 200);
+      assert.equal(userLogin.json.otpPending, undefined);
+      const userCookie = extractCookie(userLogin.headers, "rt_session");
+      assert.ok(userCookie);
+      assert.equal((await request("/api/lms", { headers: { Cookie: userCookie } })).status, 200);
+
+      // 2. Demo login works directly for Admin and Faculty
+      const admDemo = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login",
+          email: "admin@roshani.net",
+          password: process.env.ADMIN_PASSWORD || "Roshani@Admin2026",
+        }),
+      });
+      assert.equal(admDemo.status, 200);
+      assert.equal(admDemo.json.otpPending, undefined);
+      const admCookie = extractCookie(admDemo.headers, "rt_session");
+      assert.equal((await request("/api/admin", { headers: { Cookie: admCookie } })).status, 200);
+
+      // 3. OTP endpoints are disabled
+      const otpDisabled = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify-otp", pendingToken: "x", otp: "123456" }),
+      });
+      assert.equal(otpDisabled.status, 410);
+
+      // 4. Forgot password sends reset code exclusively via Nodemailer and reset-password works
+      const forgotRes = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "forgot-password", email: "verify@example.com" }),
+      });
+      assert.equal(forgotRes.status, 200);
+      assert.equal(deliveredResetEmails.length, 1);
+      assert.equal(deliveredResetEmails[0].to, "verify@example.com");
+
+      const resetCode = readDbFile().users.find((u) => u.email === "verify@example.com").resetToken;
+      assert.match(deliveredResetEmails[0].text, new RegExp(resetCode));
+
+      const resetRes = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset-password",
+          email: "verify@example.com",
+          code: resetCode,
+          newPassword: "RecoveredPassword3!",
+        }),
+      });
+      assert.equal(resetRes.status, 200);
+      assert.equal((await request("/api/profile", { headers: { Cookie: userCookie } })).status, 401);
+    } finally {
+      nodemailer.createTransport = origCreateTransport;
+      if (prevUser === undefined) delete process.env.EMAIL_USER;
+      else process.env.EMAIL_USER = prevUser;
+      if (prevPass === undefined) delete process.env.EMAIL_PASS;
+      else process.env.EMAIL_PASS = prevPass;
     }
   });
 
