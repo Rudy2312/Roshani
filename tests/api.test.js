@@ -385,6 +385,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       headers: { Cookie: admCookie },
     });
     assert.equal(delRes.status, 200);
+    assert.equal((await request("/api/profile", { headers: { Cookie: stuCookie } })).status, 401);
 
     const admListAfter = await request("/api/admin", { headers: { Cookie: admCookie } });
     assert.equal(admListAfter.status, 200);

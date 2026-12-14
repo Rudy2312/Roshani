@@ -397,6 +397,33 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
       assert.equal(meRes.status, 200);
       assert.equal(meRes.json.authenticated, true);
       assert.equal(meRes.json.user.email, "oauth.student@example.com");
+
+      // Simulate a separate serverless lambda whose local DB copy doesn't have the OAuth user yet
+      const hydratedCookie = `rt_session=${signToken(
+        {
+          uid: "usr-isolated-google",
+          role: "student",
+          email: "isolated.google@example.com",
+          name: "Isolated Google User",
+          verified: true,
+          authProvider: "google",
+          type: "session",
+          tv: 0,
+        },
+        300
+      )}`;
+      const hydratedRes = await request("/api/auth", {
+        headers: { Cookie: hydratedCookie },
+      });
+      assert.equal(hydratedRes.status, 200);
+      assert.equal(hydratedRes.json.authenticated, true);
+      assert.equal(hydratedRes.json.user.email, "isolated.google@example.com");
+
+      const hydratedLms = await request("/api/lms", {
+        headers: { Cookie: hydratedCookie },
+      });
+      assert.equal(hydratedLms.status, 200);
+      assert.equal(hydratedLms.json.lms.studentProfile.email, "isolated.google@example.com");
     } finally {
       global.fetch = origFetch;
     }

@@ -1047,8 +1047,10 @@ function createSeedData() {
 }
 
 function getSupabaseConfig() {
-  const baseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, "");
-  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  const baseUrl = String(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "")
+    .trim()
+    .replace(/\/+$/, "");
+  const secret = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   return { baseUrl, secret };
 }
 
@@ -1057,9 +1059,11 @@ async function supabaseGet() {
   if (!baseUrl || !secret) return null;
 
   const res = await fetch(`${baseUrl}/rest/v1/roshani_store?id=eq.${encodeURIComponent(KV_KEY)}&select=data`, {
+    cache: "no-store",
     headers: {
       apikey: secret,
       Authorization: `Bearer ${secret}`,
+      "Cache-Control": "no-cache",
     },
   });
   if (!res.ok) throw new Error(`Supabase GET error: ${res.status}`);
@@ -1177,12 +1181,13 @@ async function supabaseSet(db, options = {}) {
 }
 
 async function kvFetch(command, ...args) {
-  const url = process.env.KV_REST_API_URL;
-  const token = process.env.KV_REST_API_TOKEN;
+  const url = String(process.env.KV_REST_API_URL || "").trim();
+  const token = String(process.env.KV_REST_API_TOKEN || "").trim();
   if (!url || !token) return null;
 
   const res = await fetch(url, {
     method: "POST",
+    cache: "no-store",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",

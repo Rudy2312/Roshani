@@ -114,6 +114,11 @@ module.exports = async function handler(req, res) {
       if (idx < 0) return sendJson(res, 404, { error: "User not found." }, req);
 
       const removed = db.users.splice(idx, 1)[0];
+      db.deletedUserIds = Array.isArray(db.deletedUserIds) ? db.deletedUserIds : [];
+      if (removed.id && !db.deletedUserIds.includes(removed.id)) {
+        db.deletedUserIds.unshift(removed.id);
+        if (db.deletedUserIds.length > 500) db.deletedUserIds.length = 500;
+      }
       if (db.lms && Array.isArray(db.lms.users)) {
         db.lms.users = db.lms.users.filter(
           (u) => u.id !== removed.id && String(u.email || "").toLowerCase() !== String(removed.email || "").toLowerCase()

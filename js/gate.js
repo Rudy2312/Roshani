@@ -828,7 +828,7 @@
     }
 
     try {
-      const res = await fetch("/api/auth");
+      const res = await fetch("/api/auth", { cache: "no-store" });
       const data = await res.json();
       if (res.ok && data && data.oauth) {
         oauthConfig = data.oauth;

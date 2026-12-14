@@ -7,6 +7,7 @@ const {
   verifyToken,
   parseCookies,
   appendCookie,
+  buildSessionClaims,
   getSessionPayload,
   getSessionUser,
   setSessionCookie,
@@ -118,7 +119,6 @@ module.exports = async function handler(req, res) {
         const cookies = parseCookies(req);
         const expectedState = String(cookies.rt_oauth_state || "");
         appendCookie(res, `rt_oauth_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`);
-        appendCookie(res, `rt_oauth_state=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`);
         if (!returnedState || !expectedState || !timingSafeStringEqual(returnedState, expectedState)) {
           res.statusCode = 302;
           res.setHeader("Location", "/login?oauth_error=invalid_state");
@@ -186,10 +186,7 @@ module.exports = async function handler(req, res) {
 
         // Complete Google login immediately unless SMTP email 2FA is configured
         if (!isMailerConfigured()) {
-          const sessionToken = signToken(
-            { uid: user.id, role: user.role, type: "session", tv: user.tokenVersion || 0 },
-            60 * 60 * 24 * 30
-          );
+          const sessionToken = signToken(buildSessionClaims(user), 60 * 60 * 24 * 30);
           setSessionCookie(res, sessionToken, true, req);
           addActivity(db, user, "Signed in", `Signed in via Google OAuth as ${user.role}`);
           await saveDb(db, { syncTables: userCreated ? ["users"] : [] });
@@ -363,7 +360,7 @@ module.exports = async function handler(req, res) {
       addActivity(db, newUser, "Account created", `Registered as ${role}`);
       await saveDb(db, { syncTables: ["users"] });
 
-      const token = signToken({ uid: newUser.id, role: newUser.role, type: "session", tv: 0 }, 60 * 60 * 24 * 7);
+      const token = signToken(buildSessionClaims(newUser), 60 * 60 * 24 * 7);
       setSessionCookie(res, token, true, req);
 
       return sendJson(res, 201, {
@@ -413,7 +410,7 @@ module.exports = async function handler(req, res) {
       const smtpConfigured = isMailerConfigured();
       if (!smtpConfigured) {
         const sessionToken = signToken(
-          { uid: user.id, role: user.role, type: "session", tv: user.tokenVersion || 0 },
+          buildSessionClaims(user),
           remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
         );
         setSessionCookie(res, sessionToken, remember, req);
@@ -490,7 +487,7 @@ module.exports = async function handler(req, res) {
       // OTP passed — issue the real session
       const remember = Boolean(payload.remember);
       const sessionToken = signToken(
-        { uid: user.id, role: user.role, type: "session", tv: user.tokenVersion || 0 },
+        buildSessionClaims(user),
         remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
       );
       setSessionCookie(res, sessionToken, remember, req);
