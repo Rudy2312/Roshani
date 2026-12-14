@@ -762,6 +762,7 @@
         history.replaceState(null, "", "/dashboard");
         path = "/dashboard";
       } else {
+        if (RT.hasInitialAuthState && RT.hasInitialAuthState()) return;
         if (RT.openAuthScreen) RT.openAuthScreen(path === "/signup" ? "signup" : "login");
         return;
       }

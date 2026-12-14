@@ -263,12 +263,16 @@ function timingSafeStringEqual(a, b) {
  * Validate Host header against safe hostname[:port] format to prevent Host Header Injection.
  */
 function getSafeOriginFromRequest(req) {
-  const protoRaw = String((req && req.headers && req.headers["x-forwarded-proto"]) || "http")
+  const trustProxy = Boolean(process.env.VERCEL || process.env.TRUST_PROXY === "1");
+  const protoRaw = String(
+    (req && req.headers && req.headers["x-forwarded-proto"]) || (process.env.VERCEL ? "https" : "http")
+  )
     .split(",")[0]
     .trim()
     .toLowerCase();
   const proto = protoRaw === "https" ? "https" : "http";
-  const rawHost = String((req && req.headers && req.headers.host) || "localhost:4000").trim();
+  const forwardedHost = trustProxy && req && req.headers ? String(req.headers["x-forwarded-host"] || "").split(",")[0].trim() : "";
+  const rawHost = String(forwardedHost || (req && req.headers && req.headers.host) || "localhost:4000").trim();
   const safeHost = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : "localhost:4000";
   return `${proto}://${safeHost}`;
 }

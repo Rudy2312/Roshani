@@ -94,12 +94,23 @@ function getSessionUser(req, db) {
   return user;
 }
 
+function appendCookie(res, cookieValue) {
+  const existing = res.getHeader("Set-Cookie");
+  if (!existing) {
+    res.setHeader("Set-Cookie", cookieValue);
+  } else if (Array.isArray(existing)) {
+    res.setHeader("Set-Cookie", [...existing, cookieValue]);
+  } else {
+    res.setHeader("Set-Cookie", [String(existing), cookieValue]);
+  }
+}
+
 function setSessionCookie(res, token, remember, req) {
   const maxAge = remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24;
   const proto = req && req.headers && String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
   const secure = process.env.VERCEL || proto === "https" ? "; Secure" : "";
-  res.setHeader(
-    "Set-Cookie",
+  appendCookie(
+    res,
     `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
   );
 }
@@ -107,7 +118,7 @@ function setSessionCookie(res, token, remember, req) {
 function clearSessionCookie(res, req) {
   const proto = req && req.headers && String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
   const secure = process.env.VERCEL || proto === "https" ? "; Secure" : "";
-  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  appendCookie(res, `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
 }
 
 function sanitizeUser(u) {
@@ -196,6 +207,7 @@ module.exports = {
   signToken,
   verifyToken,
   parseCookies,
+  appendCookie,
   getSessionPayload,
   getSessionUser,
   setSessionCookie,

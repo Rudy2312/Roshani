@@ -346,16 +346,60 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     assert.equal(newCheck.status, 200);
   });
 
-  it("enforces OAuth state validation on Google callback", async () => {
+  it("enforces OAuth state validation and completes Google callback login without SMTP", async () => {
     const initRes = await request("/api/auth?provider=google");
     assert.equal(initRes.status, 302);
     const location = initRes.headers.get("location") || "";
-    assert.match(location, /state=[a-f0-9]{32}/);
-    assert.match(initRes.headers.get("set-cookie") || "", /rt_oauth_state=/);
+    const stateMatch = /state=([a-f0-9]{32})/.exec(location);
+    assert.ok(stateMatch, "Expected 32-hex state parameter on Google redirect");
+    const oauthCookie = initRes.headers.get("set-cookie") || "";
+    assert.match(oauthCookie, /rt_oauth_state=/);
+    assert.match(oauthCookie, /Path=\//i);
+    const stateCookie = extractCookie(initRes.headers, "rt_oauth_state");
+
+    const deniedRes = await request("/api/auth/google/callback?error=access_denied");
+    assert.equal(deniedRes.status, 302);
+    assert.equal(deniedRes.headers.get("location"), "/login?oauth_error=access_denied");
 
     const badCallback = await request("/api/auth/google/callback?code=fake&state=wrongstate");
     assert.equal(badCallback.status, 302);
     assert.equal(badCallback.headers.get("location"), "/login?oauth_error=invalid_state");
+
+    const origFetch = global.fetch;
+    global.fetch = async (url, opts) => {
+      const target = String(url);
+      if (target === "https://oauth2.googleapis.com/token") {
+        return new Response(JSON.stringify({ access_token: "mock-google-token" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (target === "https://www.googleapis.com/oauth2/v3/userinfo") {
+        return new Response(JSON.stringify({ email: "oauth.student@example.com", name: "OAuth Student" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return origFetch(url, opts);
+    };
+
+    try {
+      const okCallback = await request(
+        `/api/auth/google/callback?code=mock-auth-code&state=${encodeURIComponent(stateMatch[1])}`,
+        { headers: { Cookie: stateCookie } }
+      );
+      assert.equal(okCallback.status, 302);
+      assert.equal(okCallback.headers.get("location"), "/dashboard/student/");
+      const sessionCookie = extractCookie(okCallback.headers, "rt_session");
+      assert.ok(sessionCookie, "Expected rt_session cookie from Google OAuth callback");
+
+      const meRes = await request("/api/auth", { headers: { Cookie: sessionCookie } });
+      assert.equal(meRes.status, 200);
+      assert.equal(meRes.json.authenticated, true);
+      assert.equal(meRes.json.user.email, "oauth.student@example.com");
+    } finally {
+      global.fetch = origFetch;
+    }
   });
 
   it("enforces /api/lms RBAC, sanitizes meetUrl, syncs enquiries, and persists cross-role workflows", async () => {

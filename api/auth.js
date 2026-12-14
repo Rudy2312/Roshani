@@ -6,6 +6,7 @@ const {
   signToken,
   verifyToken,
   parseCookies,
+  appendCookie,
   getSessionPayload,
   getSessionUser,
   setSessionCookie,
@@ -69,9 +70,12 @@ module.exports = async function handler(req, res) {
       const url = new URL(req.url || "/", "http://localhost");
       const provider = url.searchParams.get("provider");
       const code = url.searchParams.get("code");
+      const googleClientId = String(process.env.GOOGLE_CLIENT_ID || "").trim();
+      const googleClientSecret = String(process.env.GOOGLE_CLIENT_SECRET || "").trim();
+      const appleClientId = String(process.env.APPLE_CLIENT_ID || "").trim();
       const oauth = {
-        google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-        apple: Boolean(process.env.APPLE_CLIENT_ID),
+        google: Boolean(googleClientId && googleClientSecret),
+        apple: Boolean(appleClientId),
       };
 
       if (provider === "google") {
@@ -80,18 +84,25 @@ module.exports = async function handler(req, res) {
             error: "Google OAuth is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in environment variables.",
           }, req);
         }
+        const oauthProviderError = url.searchParams.get("error");
+        if (oauthProviderError) {
+          res.statusCode = 302;
+          res.setHeader("Location", `/login?oauth_error=${encodeURIComponent(oauthProviderError)}`);
+          return res.end();
+        }
+
         const safeOrigin = getSafeOriginFromRequest(req);
-        const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${safeOrigin}/api/auth/google/callback`;
+        const redirectUri = String(process.env.GOOGLE_REDIRECT_URI || "").trim() || `${safeOrigin}/api/auth/google/callback`;
+        const secureFlag = process.env.VERCEL || safeOrigin.startsWith("https://") ? "; Secure" : "";
 
         if (!code) {
           const oauthState = crypto.randomBytes(16).toString("hex");
-          const secureFlag = process.env.VERCEL || safeOrigin.startsWith("https://") ? "; Secure" : "";
-          res.setHeader(
-            "Set-Cookie",
-            `rt_oauth_state=${oauthState}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`
+          appendCookie(
+            res,
+            `rt_oauth_state=${oauthState}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`
           );
           const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-          authUrl.searchParams.set("client_id", process.env.GOOGLE_CLIENT_ID);
+          authUrl.searchParams.set("client_id", googleClientId);
           authUrl.searchParams.set("redirect_uri", redirectUri);
           authUrl.searchParams.set("response_type", "code");
           authUrl.searchParams.set("scope", "openid email profile");
@@ -106,7 +117,8 @@ module.exports = async function handler(req, res) {
         const returnedState = String(url.searchParams.get("state") || "");
         const cookies = parseCookies(req);
         const expectedState = String(cookies.rt_oauth_state || "");
-        res.setHeader("Set-Cookie", "rt_oauth_state=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0");
+        appendCookie(res, `rt_oauth_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`);
+        appendCookie(res, `rt_oauth_state=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`);
         if (!returnedState || !expectedState || !timingSafeStringEqual(returnedState, expectedState)) {
           res.statusCode = 302;
           res.setHeader("Location", "/login?oauth_error=invalid_state");
@@ -118,14 +130,15 @@ module.exports = async function handler(req, res) {
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({
             code,
-            client_id: process.env.GOOGLE_CLIENT_ID,
-            client_secret: process.env.GOOGLE_CLIENT_SECRET,
+            client_id: googleClientId,
+            client_secret: googleClientSecret,
             redirect_uri: redirectUri,
             grant_type: "authorization_code",
           }),
         });
-        const tokenData = await tokenRes.json();
+        const tokenData = await tokenRes.json().catch(() => ({}));
         if (!tokenRes.ok || !tokenData.access_token) {
+          console.error("Google OAuth token exchange failed:", tokenData.error || tokenRes.status, tokenData.error_description || "");
           res.statusCode = 302;
           res.setHeader("Location", "/login?oauth_error=google_token_failed");
           return res.end();
@@ -134,9 +147,9 @@ module.exports = async function handler(req, res) {
         const profileRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
           headers: { Authorization: `Bearer ${tokenData.access_token}` },
         });
-        const profile = await profileRes.json();
+        const profile = await profileRes.json().catch(() => ({}));
         const email = String(profile.email || "").trim().toLowerCase();
-        if (!email) {
+        if (!profileRes.ok || !email) {
           res.statusCode = 302;
           res.setHeader("Location", "/login?oauth_error=google_no_email");
           return res.end();
@@ -169,8 +182,31 @@ module.exports = async function handler(req, res) {
           return res.end();
         } else {
           user.verified = true;
-          addActivity(db, user, "Signed in (pending OTP)", "Google OAuth passed, awaiting 2FA");
         }
+
+        // Complete Google login immediately unless SMTP email 2FA is configured
+        if (!isMailerConfigured()) {
+          const sessionToken = signToken(
+            { uid: user.id, role: user.role, type: "session", tv: user.tokenVersion || 0 },
+            60 * 60 * 24 * 30
+          );
+          setSessionCookie(res, sessionToken, true, req);
+          addActivity(db, user, "Signed in", `Signed in via Google OAuth as ${user.role}`);
+          await saveDb(db, { syncTables: userCreated ? ["users"] : [] });
+
+          const role = String(user.role || "student").toLowerCase();
+          const dest =
+            role === "admin"
+              ? "/dashboard/admin/"
+              : role === "faculty" || role === "trainer"
+                ? "/dashboard/faculty/"
+                : "/dashboard/student/";
+          res.statusCode = 302;
+          res.setHeader("Location", dest);
+          return res.end();
+        }
+
+        addActivity(db, user, "Signed in (pending OTP)", "Google OAuth passed, awaiting 2FA");
 
         // Issue a short-lived pending token (not a full session) so the OTP
         // screen can identify the user without granting dashboard access yet.
@@ -186,11 +222,13 @@ module.exports = async function handler(req, res) {
           return res.end();
         }
 
-        // Send OTP email (non-blocking on failure — dev fallback logs to console)
         try {
           await sendOtpEmail(email, user.name, otpResult.otp);
         } catch (mailErr) {
           console.error("OTP email send error:", mailErr.message);
+          res.statusCode = 302;
+          res.setHeader("Location", "/login?oauth_error=otp_email_failed");
+          return res.end();
         }
 
         // Redirect to OTP verification screen with pending token in query param
@@ -210,7 +248,7 @@ module.exports = async function handler(req, res) {
         const safeOrigin = getSafeOriginFromRequest(req);
         const redirectUri = `${safeOrigin}/api/auth?provider=apple`;
         const appleUrl = new URL("https://appleid.apple.com/auth/authorize");
-        appleUrl.searchParams.set("client_id", process.env.APPLE_CLIENT_ID);
+        appleUrl.searchParams.set("client_id", appleClientId);
         appleUrl.searchParams.set("redirect_uri", redirectUri);
         appleUrl.searchParams.set("response_type", "code id_token");
         appleUrl.searchParams.set("scope", "name email");
@@ -372,7 +410,7 @@ module.exports = async function handler(req, res) {
 
       clearFailedLogin(user);
 
-      const smtpConfigured = Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+      const smtpConfigured = isMailerConfigured();
       if (!smtpConfigured) {
         const sessionToken = signToken(
           { uid: user.id, role: user.role, type: "session", tv: user.tokenVersion || 0 },

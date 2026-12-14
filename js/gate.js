@@ -14,8 +14,10 @@
   let maskedEmail = "";       // e.g. "j***n@gmail.com"
   let otpTtlSeconds = 300;    // countdown seed from server
   let infoBanner = "";
+  let initialError = "";
   let oauthConfig = { google: false, apple: false };
   let oauthConfigLoaded = false;
+  let authInitHandledQuery = false;
   let isSubmitting = false;
   let otpCountdownTimer = null;
 
@@ -126,6 +128,7 @@
   }
 
   function closeGate(navigateHome) {
+    authInitHandledQuery = false;
     if (otpCountdownTimer) {
       clearInterval(otpCountdownTimer);
       otpCountdownTimer = null;
@@ -408,7 +411,9 @@
 
     box.querySelectorAll("[data-gview]").forEach((btn) => {
       btn.onclick = () => {
+        authInitHandledQuery = false;
         infoBanner = "";
+        initialError = "";
         currentView = btn.dataset.gview;
         renderAuthBox();
       };
@@ -435,16 +440,26 @@
     });
 
     const errEl = $("#gErr");
+    if (errEl && initialError) {
+      errEl.textContent = initialError;
+      initialError = "";
+    }
     box.querySelectorAll("[data-oauth]").forEach((btn) => {
       btn.onclick = async () => {
+        if (btn.disabled) return;
         const provider = btn.dataset.oauth;
         if (errEl) errEl.textContent = "";
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+
         if (!oauthConfigLoaded) {
           try {
             const res = await fetch("/api/auth");
             const data = await res.json();
-            if (data && data.oauth) oauthConfig = data.oauth;
-            oauthConfigLoaded = true;
+            if (res.ok && data && data.oauth) {
+              oauthConfig = data.oauth;
+              oauthConfigLoaded = true;
+            }
           } catch {
             // Keep existing oauthConfig
           }
@@ -452,19 +467,25 @@
 
         if (provider === "google") {
           if (oauthConfig.google) {
+            btn.textContent = "Redirecting…";
             window.location.href = "/api/auth?provider=google";
+            return;
           } else if (errEl) {
             errEl.textContent =
               "Google Sign-In is not configured on this server. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel Environment Variables (or .env locally).";
           }
         } else if (provider === "apple") {
           if (oauthConfig.apple) {
+            btn.textContent = "Redirecting…";
             window.location.href = "/api/auth?provider=apple";
+            return;
           } else if (errEl) {
             errEl.textContent =
               "Apple Sign-In is not configured on this server. Add APPLE_CLIENT_ID in Vercel Environment Variables (or .env locally).";
           }
         }
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
       };
     });
 
@@ -761,6 +782,7 @@
 
   RT.openAuthScreen = openAuthScreen;
   RT.closeAuthScreen = () => closeGate(false);
+  RT.hasInitialAuthState = () => authInitHandledQuery;
   RT.logoutUser = logoutUser;
   RT.updateNavAuthUI = updateNavAuthUI;
   RT.getDashboardUrl = getDashboardUrl;
@@ -768,39 +790,50 @@
   async function initAuthState() {
     updateNavAuthUI();
 
-    // Handle Google OAuth → OTP redirect
+    // Handle Google OAuth / OTP redirects
     const params = new URLSearchParams(window.location.search);
     if (params.get("otp_pending") === "1") {
+      authInitHandledQuery = true;
       pendingToken = params.get("pt") || "";
       maskedEmail = params.get("em") || "";
       otpTtlSeconds = 300;
-      // Clean query params from URL without page reload
       history.replaceState({}, "", window.location.pathname);
       openAuthScreen("otp", `A verification code has been sent to ${maskedEmail}.`);
     }
 
     if (params.get("otp_error")) {
-      openAuthScreen("login", "Verification failed. Please try signing in again.");
+      authInitHandledQuery = true;
+      initialError =
+        params.get("otp_error") === "rate_limited"
+          ? `Too many verification requests. Please wait ${params.get("retry") || "a few"}s and try again.`
+          : "Verification failed. Please try signing in again.";
       history.replaceState({}, "", window.location.pathname);
+      openAuthScreen("login");
     }
 
     const oauthError = params.get("oauth_error");
     if (oauthError) {
+      authInitHandledQuery = true;
       const oauthMessages = {
         invalid_state: "Google sign-in session expired or invalid. Please try again.",
         google_token_failed: "Could not complete Google authentication. Please try again.",
         google_no_email: "Google account did not provide an email address.",
         account_suspended: "This account has been suspended. Contact an administrator.",
+        access_denied: "Google sign-in was cancelled.",
+        otp_email_failed: "Unable to send verification email after Google sign-in. Please check SMTP configuration.",
       };
-      openAuthScreen("login", oauthMessages[oauthError] || "Sign-in failed. Please try again.");
+      initialError = oauthMessages[oauthError] || `Google sign-in failed (${oauthError}). Please try again.`;
       history.replaceState({}, "", window.location.pathname);
+      openAuthScreen("login");
     }
 
     try {
       const res = await fetch("/api/auth");
       const data = await res.json();
-      if (data && data.oauth) oauthConfig = data.oauth;
-      oauthConfigLoaded = true;
+      if (res.ok && data && data.oauth) {
+        oauthConfig = data.oauth;
+        oauthConfigLoaded = true;
+      }
       if (data && data.authenticated && data.user) {
         RT.currentUser = data.user;
         updateNavAuthUI();
@@ -810,6 +843,12 @@
       // Offline fallback
     }
   }
+
+  window.addEventListener("pageshow", (ev) => {
+    if (ev.persisted && gateEl && gateEl.classList.contains("open")) {
+      renderAuthBox();
+    }
+  });
 
   initAuthState();
 })(window.RT);
