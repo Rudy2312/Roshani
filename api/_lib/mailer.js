@@ -7,12 +7,22 @@
 
 const nodemailer = require("nodemailer");
 
+function isMailerConfigured() {
+  return Boolean(
+    String(process.env.EMAIL_USER || "").trim() &&
+    String(process.env.EMAIL_PASS || "").trim()
+  );
+}
+
 function createTransport() {
-  const host = process.env.EMAIL_HOST || "smtp.gmail.com";
+  const host = (process.env.EMAIL_HOST || "smtp.gmail.com").trim();
   const port = Number(process.env.EMAIL_PORT) || 587;
-  const secure = String(process.env.EMAIL_SECURE || "false").toLowerCase() === "true";
-  const user = process.env.EMAIL_USER || "";
-  const pass = process.env.EMAIL_PASS || "";
+  const secure =
+    process.env.EMAIL_SECURE !== undefined
+      ? String(process.env.EMAIL_SECURE).trim().toLowerCase() === "true"
+      : port === 465;
+  const user = String(process.env.EMAIL_USER || "").trim();
+  const pass = String(process.env.EMAIL_PASS || "").trim();
 
   if (!user || !pass) {
     // Return a no-op transporter in dev when credentials are not configured
@@ -42,6 +52,8 @@ async function sendOtpEmail(toEmail, name, otp) {
   if (!transport) {
     if (process.env.NODE_ENV !== "production") {
       console.log(`[OTP DEV] Email: ${toEmail} | OTP: ${otp}`);
+    } else {
+      console.warn("[MAILER] EMAIL_USER/EMAIL_PASS not configured; OTP email not sent.");
     }
     return { ok: true, dev: true };
   }
@@ -160,6 +172,8 @@ async function sendResetEmail(toEmail, name, code) {
   if (!transport) {
     if (process.env.NODE_ENV !== "production") {
       console.log(`[RESET DEV] Email: ${toEmail} | Reset Code: ${code}`);
+    } else {
+      console.warn("[MAILER] EMAIL_USER/EMAIL_PASS not configured; reset email not sent.");
     }
     return { ok: true, dev: true };
   }
@@ -176,4 +190,4 @@ async function sendResetEmail(toEmail, name, code) {
   return { ok: true };
 }
 
-module.exports = { sendOtpEmail, sendResetEmail };
+module.exports = { sendOtpEmail, sendResetEmail, isMailerConfigured };

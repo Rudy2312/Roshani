@@ -14,7 +14,7 @@ const {
   sendJson,
 } = require("./_lib/auth");
 const { createOtp, verifyOtp } = require("./_lib/otp");
-const { sendOtpEmail, sendResetEmail } = require("./_lib/mailer");
+const { sendOtpEmail, sendResetEmail, isMailerConfigured } = require("./_lib/mailer");
 const {
   checkRateLimit,
   validateOrigin,
@@ -554,6 +554,12 @@ module.exports = async function handler(req, res) {
       const email = sanitizePlainText(body.email, 254).toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Enter a valid email address." }, req);
 
+      if ((process.env.VERCEL || process.env.NODE_ENV === "production") && !isMailerConfigured()) {
+        return sendJson(res, 503, {
+          error: "Password reset email is not configured on this server. Set EMAIL_USER and EMAIL_PASS in environment variables.",
+        }, req);
+      }
+
       const user = db.users.find((u) => u.email === email);
       if (user && user.status !== "suspended") {
         const resetToken = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -565,6 +571,9 @@ module.exports = async function handler(req, res) {
           await sendResetEmail(email, user.name, resetToken);
         } catch (mailErr) {
           console.error("Reset email send error:", mailErr.message);
+          return sendJson(res, 502, {
+            error: "Unable to send password reset email right now. Please check SMTP configuration.",
+          }, req);
         }
       }
 

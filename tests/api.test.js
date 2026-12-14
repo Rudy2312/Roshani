@@ -186,6 +186,21 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
 
     const oldSessionCheck = await request("/api/profile", { headers: { Cookie: cookie } });
     assert.equal(oldSessionCheck.status, 401);
+
+    // Production forgot-password without SMTP configured returns 503 instead of silent success
+    const prevNodeEnv = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = "production";
+      const prodForgot = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "forgot-password", email: "verify@example.com" }),
+      });
+      assert.equal(prodForgot.status, 503);
+    } finally {
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+    }
   });
 
   it("validates profile updates and syncs to LMS directory", async () => {
