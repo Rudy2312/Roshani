@@ -183,12 +183,12 @@
         <h2 class="auth-card-title">Welcome back</h2>
         <p class="auth-card-sub">Sign in to your Roshani Technologies account</p>
         ${bannerHtml}
-        <form id="gf" class="auth-form" novalidate>
+        <form id="gf" class="auth-form" novalidate autocomplete="off">
           <div class="auth-field">
             <label class="auth-field-label" for="gLoginEmail">Email</label>
             <div class="auth-input-group">
               <span class="auth-input-icon">${ICON_EMAIL}</span>
-              <input id="gLoginEmail" name="email" type="email" placeholder="Enter your Email" autocomplete="email">
+              <input id="gLoginEmail" name="email" type="email" value="" placeholder="Enter your Email" autocomplete="off" readonly data-no-autofill="1">
             </div>
           </div>
 
@@ -196,7 +196,7 @@
             <label class="auth-field-label" for="gLoginPw">Password</label>
             <div class="auth-input-group">
               <span class="auth-input-icon">${ICON_LOCK}</span>
-              <input id="gLoginPw" name="password" type="password" placeholder="Enter your Password" autocomplete="current-password">
+              <input id="gLoginPw" name="password" type="password" value="" placeholder="Enter your Password" autocomplete="new-password" readonly data-no-autofill="1">
               <button type="button" class="auth-eye" data-eye="gLoginPw">Show</button>
             </div>
           </div>
@@ -411,6 +411,16 @@
       };
     });
 
+    box.querySelectorAll("[data-no-autofill]").forEach((input) => {
+      input.value = "";
+      const unlock = () => {
+        if (input.hasAttribute("readonly")) input.removeAttribute("readonly");
+      };
+      input.addEventListener("pointerdown", unlock, { once: true });
+      input.addEventListener("focus", unlock, { once: true });
+      input.addEventListener("keydown", unlock, { once: true });
+    });
+
     box.querySelectorAll("[data-eye]").forEach((btn) => {
       btn.onclick = () => {
         const input = document.getElementById(btn.dataset.eye);
@@ -542,8 +552,14 @@
       btn.onclick = () => {
         const emailInput = $("#gLoginEmail");
         const pwInput = $("#gLoginPw");
-        if (emailInput) emailInput.value = btn.dataset.demoEmail || "";
-        if (pwInput) pwInput.value = btn.dataset.demoPw || "";
+        if (emailInput) {
+          emailInput.removeAttribute("readonly");
+          emailInput.value = btn.dataset.demoEmail || "";
+        }
+        if (pwInput) {
+          pwInput.removeAttribute("readonly");
+          pwInput.value = btn.dataset.demoPw || "";
+        }
         if (typeof form.requestSubmit === "function") {
           form.requestSubmit();
         } else {
