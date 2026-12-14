@@ -436,3 +436,29 @@
   color: #C96B50;
   font-variant-numeric: tabular-nums;
 }
+
+/* Use native OS cursor and suspend hidden page painting when the login screen is open */
+body.gate-on {
+  cursor: auto !important;
+}
+
+body.gate-on #cur,
+body.gate-on #cr {
+  display: none !important;
+}
+
+body.gate-on a,
+body.gate-on button,
+body.gate-on label,
+body.gate-on [role="button"],
+body.gate-on .btn {
+  cursor: pointer !important;
+}
+
+body.gate-on #main,
+body.gate-on #hd,
+body.gate-on footer,
+body.gate-on #top {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

@@ -5,8 +5,48 @@
 (function (RT) {
   "use strict";
 
-  const trackedButtons = new Set();
+  const trackedButtons = new Map();
   let pointerListenerAttached = false;
+  let pendingMove = null;
+  let moveRaf = 0;
+
+  function flushPointerMove() {
+    moveRaf = 0;
+    const e = pendingMove;
+    pendingMove = null;
+    if (!e) return;
+
+    const gateOn = document.body && document.body.classList.contains("gate-on");
+    const gateEl = gateOn ? document.getElementById("gate") : null;
+
+    trackedButtons.forEach((opts, el) => {
+      if (!el.isConnected) {
+        trackedButtons.delete(el);
+        return;
+      }
+      if (!opts.followMouse) return;
+      if (gateOn && (!gateEl || !gateEl.contains(el))) return;
+
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+      const prox = opts.proximity || 250;
+
+      if (dist <= prox) {
+        const xPct = ((e.clientX - r.left) / r.width) * 100;
+        const yPct = ((e.clientY - r.top) / r.height) * 100;
+        const factor = Math.max(opts.idleIntensity, 1 - (dist / prox) * (1 - opts.idleIntensity));
+        el.style.setProperty("--sb-x", `${xPct.toFixed(1)}%`);
+        el.style.setProperty("--sb-y", `${yPct.toFixed(1)}%`);
+        el.style.setProperty("--sb-op", factor.toFixed(2));
+      } else {
+        el.style.setProperty("--sb-op", String(opts.idleIntensity));
+      }
+    });
+  }
 
   function attachGlobalPointer() {
     if (pointerListenerAttached) return;
@@ -15,34 +55,9 @@
     window.addEventListener(
       "pointermove",
       (e) => {
-        if (e.pointerType === "touch") return;
-        trackedButtons.forEach((entry) => {
-          const { el, opts } = entry;
-          if (!el.isConnected) {
-            trackedButtons.delete(entry);
-            return;
-          }
-          if (!opts.followMouse) return;
-
-          const r = el.getBoundingClientRect();
-          if (!r.width || !r.height) return;
-
-          const cx = r.left + r.width / 2;
-          const cy = r.top + r.height / 2;
-          const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
-          const prox = opts.proximity || 250;
-
-          if (dist <= prox) {
-            const xPct = ((e.clientX - r.left) / r.width) * 100;
-            const yPct = ((e.clientY - r.top) / r.height) * 100;
-            const factor = Math.max(opts.idleIntensity, 1 - (dist / prox) * (1 - opts.idleIntensity));
-            el.style.setProperty("--sb-x", `${xPct.toFixed(1)}%`);
-            el.style.setProperty("--sb-y", `${yPct.toFixed(1)}%`);
-            el.style.setProperty("--sb-op", factor.toFixed(2));
-          } else {
-            el.style.setProperty("--sb-op", String(opts.idleIntensity));
-          }
-        });
+        if (e.pointerType === "touch" || !trackedButtons.size) return;
+        pendingMove = { clientX: e.clientX, clientY: e.clientY };
+        if (!moveRaf) moveRaf = requestAnimationFrame(flushPointerMove);
       },
       { passive: true }
     );
@@ -97,7 +112,7 @@
       el.appendChild(span);
     }
 
-    trackedButtons.add({ el, opts });
+    trackedButtons.set(el, opts);
     attachGlobalPointer();
     return el;
   };

@@ -15,6 +15,8 @@
   let otpTtlSeconds = 300;    // countdown seed from server
   let infoBanner = "";
   let oauthConfig = { google: false, apple: false };
+  let oauthConfigLoaded = false;
+  let isSubmitting = false;
   let otpCountdownTimer = null;
 
   const ICON_EMAIL = `<svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="16" cy="16" r="4"/><path d="M20 16v1.5a2.5 2.5 0 0 0 5 0V16a9 9 0 1 0-3.5 7.1"/></svg>`;
@@ -131,6 +133,7 @@
     if (!gateEl) return;
     gateEl.classList.add("out");
     document.body.classList.remove("gate-on");
+    if (RT.wakeToolsShowcase) RT.wakeToolsShowcase();
     setTimeout(() => {
       if (gateEl) gateEl.classList.remove("open", "out");
       if (navigateHome && RT.navigate) RT.navigate("/");
@@ -436,12 +439,15 @@
       btn.onclick = async () => {
         const provider = btn.dataset.oauth;
         if (errEl) errEl.textContent = "";
-        try {
-          const res = await fetch("/api/auth");
-          const data = await res.json();
-          if (data && data.oauth) oauthConfig = data.oauth;
-        } catch {
-          // Keep existing oauthConfig
+        if (!oauthConfigLoaded) {
+          try {
+            const res = await fetch("/api/auth");
+            const data = await res.json();
+            if (data && data.oauth) oauthConfig = data.oauth;
+            oauthConfigLoaded = true;
+          } catch {
+            // Keep existing oauthConfig
+          }
         }
 
         if (provider === "google") {
@@ -592,10 +598,28 @@
 
     form.onsubmit = async (e) => {
       e.preventDefault();
+      if (isSubmitting) return;
       if (errEl) errEl.textContent = "";
       const data = Object.fromEntries(new FormData(form));
       const submitBtn = form.querySelector('button[type="submit"]');
-      if (submitBtn) submitBtn.disabled = true;
+      const submitLabelEl = submitBtn ? (submitBtn.querySelector("span") || submitBtn) : null;
+      const originalSubmitText = submitLabelEl ? submitLabelEl.textContent : "";
+      const loadingLabels = {
+        login: "Signing in…",
+        otp: "Verifying…",
+        signup: "Creating account…",
+        forgot: "Sending code…",
+        reset: "Updating password…",
+        verify: "Verifying…",
+      };
+      isSubmitting = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.setAttribute("aria-busy", "true");
+        if (submitLabelEl && loadingLabels[currentView]) {
+          submitLabelEl.textContent = loadingLabels[currentView];
+        }
+      }
 
       try {
         if (currentView === "login") {
@@ -713,7 +737,14 @@
       } catch (err) {
         if (errEl) errEl.textContent = err.message;
       } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        isSubmitting = false;
+        if (submitBtn && submitBtn.isConnected) {
+          submitBtn.disabled = false;
+          submitBtn.removeAttribute("aria-busy");
+          if (submitLabelEl && originalSubmitText) {
+            submitLabelEl.textContent = originalSubmitText;
+          }
+        }
       }
     };
   }
@@ -769,6 +800,7 @@
       const res = await fetch("/api/auth");
       const data = await res.json();
       if (data && data.oauth) oauthConfig = data.oauth;
+      oauthConfigLoaded = true;
       if (data && data.authenticated && data.user) {
         RT.currentUser = data.user;
         updateNavAuthUI();

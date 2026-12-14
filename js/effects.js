@@ -276,9 +276,20 @@
       { threshold: 0.15 }
     );
 
-    const observeReveal = () => $$(".rv:not(.in)").forEach((el) => io.observe(el));
+    const observeReveal = () => {
+      if (document.body.classList.contains("gate-on")) return;
+      $$(".rv:not(.in)").forEach((el) => io.observe(el));
+    };
+    let revealRaf = 0;
+    const scheduleReveal = () => {
+      if (revealRaf || document.body.classList.contains("gate-on")) return;
+      revealRaf = requestAnimationFrame(() => {
+        revealRaf = 0;
+        observeReveal();
+      });
+    };
     observeReveal();
-    new MutationObserver(observeReveal).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(scheduleReveal).observe(document.body, { childList: true, subtree: true });
 
     const big = $("#big");
     let words = [];
@@ -622,6 +633,7 @@
       window.addEventListener(
         "pointermove",
         (e) => {
+          if (document.body.classList.contains("gate-on")) return;
           mouseNormX = e.clientX / window.innerWidth - 0.5;
           mouseNormY = e.clientY / window.innerHeight - 0.5;
         },
@@ -653,7 +665,7 @@
 
     function followCursor() {
       cursorRaf = 0;
-      if (!cr) return;
+      if (!cr || document.body.classList.contains("gate-on")) return;
 
       if (reducedMotion) {
         cursorX = targetX;
@@ -676,7 +688,7 @@
       pointerRaf = 0;
       const e = pendingPointer;
       pendingPointer = null;
-      if (!e) return;
+      if (!e || document.body.classList.contains("gate-on")) return;
 
       mouseNormX = e.clientX / window.innerWidth - 0.5;
       mouseNormY = e.clientY / window.innerHeight - 0.5;
@@ -751,6 +763,7 @@
     window.addEventListener(
       "pointermove",
       (e) => {
+        if (document.body.classList.contains("gate-on")) return;
         pendingPointer = {
           clientX: e.clientX,
           clientY: e.clientY,

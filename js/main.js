@@ -862,6 +862,7 @@
 
     // Default: Homepage /
     $("#main").style.display = "";
+    if (RT.wakeToolsShowcase) RT.wakeToolsShowcase();
     window.scrollTo({ top: 0, behavior: "instant" });
     document.title = "Roshani Technologies – CAD, BIM & Product Design Training, Vadodara";
   }
@@ -994,12 +995,34 @@
     const bar = $("#tools-bar");
     if (!pin || !hole || !track || !bar) return;
 
+    const mainEl = $("#main");
+    let pinVisible = !("IntersectionObserver" in window);
+    let rafId = 0;
+
+    function shouldPause() {
+      if (document.hidden) return true;
+      if (document.body.classList.contains("gate-on")) return true;
+      if (mainEl && mainEl.style.display === "none") return true;
+      return !pinVisible;
+    }
+
+    function wake() {
+      if (!rafId && !shouldPause()) {
+        rafId = requestAnimationFrame(frame);
+      }
+    }
+
+    RT.wakeToolsShowcase = wake;
+    document.addEventListener("visibilitychange", wake);
+
     const visEls = Array.from(pin.querySelectorAll(".vis"));
     if ("IntersectionObserver" in window) {
       const visObserver = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
+            pinVisible = entry.isIntersecting;
             visEls.forEach((v) => v.classList.toggle("off", !entry.isIntersecting));
+            if (pinVisible) wake();
           });
         },
         { threshold: 0.02 }
@@ -1033,7 +1056,7 @@
       }
     } catch {}
 
-    function frame() {
+    function applyFrame() {
       const r = pin.getBoundingClientRect();
       const h = window.innerHeight || 1;
       const w = window.innerWidth || 1;
@@ -1051,11 +1074,17 @@
       const tx = w * (1 - Math.min(cur / 0.2, 1)) - hp2 * dist;
       track.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
       bar.style.width = `${(hp2 * 100).toFixed(2)}%`;
-
-      requestAnimationFrame(frame);
     }
 
-    requestAnimationFrame(frame);
+    function frame() {
+      rafId = 0;
+      if (shouldPause()) return;
+      applyFrame();
+      rafId = requestAnimationFrame(frame);
+    }
+
+    applyFrame();
+    wake();
   }
 
   /* --------------------------------------------------------------------------

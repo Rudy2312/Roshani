@@ -6,6 +6,7 @@ const {
   signToken,
   verifyToken,
   parseCookies,
+  getSessionPayload,
   getSessionUser,
   setSessionCookie,
   clearSessionCookie,
@@ -58,7 +59,11 @@ function syncUserToLmsDirectory(db, user) {
 
 module.exports = async function handler(req, res) {
   try {
-    const db = await loadDb();
+    let dbPromise = null;
+    const getDb = () => {
+      if (!dbPromise) dbPromise = loadDb();
+      return dbPromise;
+    };
 
     if (req.method === "GET") {
       const url = new URL(req.url || "/", "http://localhost");
@@ -137,7 +142,9 @@ module.exports = async function handler(req, res) {
           return res.end();
         }
 
+        const db = await getDb();
         let user = db.users.find((u) => u.email === email);
+        const userCreated = !user;
         if (!user) {
           user = {
             id: "usr-" + crypto.randomBytes(6).toString("hex"),
@@ -171,7 +178,7 @@ module.exports = async function handler(req, res) {
 
         // Generate and email OTP
         const otpResult = createOtp(db, email, "login");
-        await saveDb(db);
+        await saveDb(db, { syncTables: userCreated ? ["users"] : [] });
 
         if (otpResult.rateLimited) {
           res.statusCode = 302;
@@ -213,6 +220,9 @@ module.exports = async function handler(req, res) {
         return res.end();
       }
 
+      const payload = getSessionPayload(req);
+      if (!payload) return sendJson(res, 200, { authenticated: false, user: null, oauth }, req);
+      const db = await getDb();
       const user = getSessionUser(req, db);
       if (!user) return sendJson(res, 200, { authenticated: false, user: null, oauth }, req);
       return sendJson(res, 200, { authenticated: true, user: sanitizeUser(user), oauth }, req);
@@ -240,6 +250,22 @@ module.exports = async function handler(req, res) {
       clearSessionCookie(res, req);
       return sendJson(res, 200, { ok: true }, req);
     }
+
+    const KNOWN_POST_ACTIONS = new Set([
+      "signup",
+      "login",
+      "verify-otp",
+      "resend-otp",
+      "verify-email",
+      "resend-verification",
+      "forgot-password",
+      "reset-password",
+    ]);
+    if (!KNOWN_POST_ACTIONS.has(action)) {
+      return sendJson(res, 400, { error: "Unknown auth action." }, req);
+    }
+
+    const db = await getDb();
 
     if (action === "signup") {
       const rl = checkRateLimit(req, res, "auth-signup", { max: 15, windowMs: 15 * 60 * 1000 });
@@ -297,7 +323,7 @@ module.exports = async function handler(req, res) {
         `Your verification code is ${verifyToken}. Verify your account to unlock article submissions.`
       );
       addActivity(db, newUser, "Account created", `Registered as ${role}`);
-      await saveDb(db);
+      await saveDb(db, { syncTables: ["users"] });
 
       const token = signToken({ uid: newUser.id, role: newUser.role, type: "session", tv: 0 }, 60 * 60 * 24 * 7);
       setSessionCookie(res, token, true, req);
@@ -340,7 +366,7 @@ module.exports = async function handler(req, res) {
 
       if (!verifyPassword(password, user.salt, user.passwordHash)) {
         recordFailedLogin(user);
-        await saveDb(db);
+        await saveDb(db, { syncTables: [] });
         return sendJson(res, 401, { error: "Invalid email or password." }, req);
       }
 
@@ -354,7 +380,7 @@ module.exports = async function handler(req, res) {
         );
         setSessionCookie(res, sessionToken, remember, req);
         addActivity(db, user, "Signed in", `Logged in as ${user.role}`);
-        await saveDb(db);
+        await saveDb(db, { syncTables: [] });
         return sendJson(res, 200, {
           user: sanitizeUser(user),
           message: "Signed in successfully.",
@@ -373,7 +399,7 @@ module.exports = async function handler(req, res) {
       }
 
       addActivity(db, user, "Login attempt (pending OTP)", `Password verified, OTP sent to ${maskEmail(email)}`);
-      await saveDb(db);
+      await saveDb(db, { syncTables: [] });
 
       // Send OTP email
       try {
@@ -416,7 +442,7 @@ module.exports = async function handler(req, res) {
 
       const result = verifyOtp(db, user.email, "login", otpCode);
       if (!result.ok) {
-        await saveDb(db); // persist updated failedAttempts
+        await saveDb(db, { syncTables: [] }); // persist updated failedAttempts
         return sendJson(res, result.code === "locked" || result.code === "expired" ? 429 : 400, {
           error: result.error,
           code: result.code,
@@ -432,7 +458,7 @@ module.exports = async function handler(req, res) {
       setSessionCookie(res, sessionToken, remember, req);
 
       addActivity(db, user, "Signed in", `2FA verified, logged in as ${user.role}`);
-      await saveDb(db);
+      await saveDb(db, { syncTables: [] });
 
       return sendJson(res, 200, {
         user: sanitizeUser(user),
@@ -467,7 +493,7 @@ module.exports = async function handler(req, res) {
         }, req);
       }
 
-      await saveDb(db);
+      await saveDb(db, { syncTables: [] });
 
       try {
         await sendOtpEmail(user.email, user.name, otpResult.otp);
@@ -502,10 +528,10 @@ module.exports = async function handler(req, res) {
         if (user.verifyAttempts >= 5) {
           user.verifyLockedUntil = Date.now() + 15 * 60 * 1000;
           user.verifyAttempts = 0;
-          await saveDb(db);
+          await saveDb(db, { syncTables: [] });
           return sendJson(res, 429, { error: "Too many invalid attempts. Please wait 15 minutes or request a new code." }, req);
         }
-        await saveDb(db);
+        await saveDb(db, { syncTables: [] });
         return sendJson(res, 400, { error: "Invalid verification code." }, req);
       }
 
@@ -515,7 +541,7 @@ module.exports = async function handler(req, res) {
       delete user.verifyLockedUntil;
       addNotification(db, user.id, "Email verified", "Your email address is now verified.");
       addActivity(db, user, "Email verified", "Completed email verification");
-      await saveDb(db);
+      await saveDb(db, { syncTables: ["users"] });
 
       return sendJson(res, 200, {
         user: sanitizeUser(user),
@@ -538,7 +564,7 @@ module.exports = async function handler(req, res) {
       user.verifyAttempts = 0;
       delete user.verifyLockedUntil;
       addNotification(db, user.id, "New verification code", `Your new verification code is ${newVerifyToken}.`);
-      await saveDb(db);
+      await saveDb(db, { syncTables: [] });
 
       return sendJson(res, 200, {
         message: "A new verification code has been sent to your dashboard notifications.",
@@ -566,7 +592,7 @@ module.exports = async function handler(req, res) {
         user.resetToken = resetToken;
         user.resetExpires = Date.now() + 15 * 60 * 1000;
         user.resetAttempts = 0;
-        await saveDb(db);
+        await saveDb(db, { syncTables: [] });
         try {
           await sendResetEmail(email, user.name, resetToken);
         } catch (mailErr) {
@@ -605,10 +631,10 @@ module.exports = async function handler(req, res) {
           delete user.resetToken;
           delete user.resetExpires;
           delete user.resetAttempts;
-          await saveDb(db);
+          await saveDb(db, { syncTables: [] });
           return sendJson(res, 429, { error: "Too many invalid attempts. Please request a new reset code." }, req);
         }
-        await saveDb(db);
+        await saveDb(db, { syncTables: [] });
         return sendJson(res, 400, { error: "Invalid or expired reset code." }, req);
       }
 
@@ -621,7 +647,7 @@ module.exports = async function handler(req, res) {
       delete user.resetExpires;
       delete user.resetAttempts;
       addActivity(db, user, "Password reset", "Reset account password");
-      await saveDb(db);
+      await saveDb(db, { syncTables: [] });
 
       return sendJson(res, 200, { message: "Password updated. You can now log in." }, req);
     }

@@ -69,7 +69,7 @@ function parseCookies(req) {
   return out;
 }
 
-function getSessionUser(req, db) {
+function getSessionPayload(req) {
   const cookies = parseCookies(req);
   const authHeader = (req.headers && req.headers.authorization) || "";
   const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
@@ -79,6 +79,12 @@ function getSessionUser(req, db) {
   if (!payload || !payload.uid || payload.pending2fa || (payload.type && payload.type !== "session")) {
     return null;
   }
+  return payload;
+}
+
+function getSessionUser(req, db) {
+  const payload = getSessionPayload(req);
+  if (!payload) return null;
   const user = (db.users || []).find((u) => u.id === payload.uid && u.status !== "suspended");
   if (!user) return null;
   // Verify tokenVersion so password resets/changes/suspensions immediately revoke old sessions
@@ -190,6 +196,7 @@ module.exports = {
   signToken,
   verifyToken,
   parseCookies,
+  getSessionPayload,
   getSessionUser,
   setSessionCookie,
   clearSessionCookie,

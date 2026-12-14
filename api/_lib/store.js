@@ -1087,7 +1087,7 @@ async function supabaseUpsert(table, rows, conflictCol = "id") {
   }
 }
 
-async function supabaseSet(db) {
+async function supabaseSet(db, options = {}) {
   const { baseUrl, secret } = getSupabaseConfig();
   if (!baseUrl || !secret) return false;
 
@@ -1107,57 +1107,71 @@ async function supabaseSet(db) {
   });
   if (!res.ok) throw new Error(`Supabase SET error: ${res.status}`);
 
-  // Also sync structured tables so rows are visible in Supabase Table Editor
-  const userRows = (db.users || []).map((u) => ({
-    id: u.id,
-    name: u.name,
-    email: u.email,
-    role: u.role,
-    verified: Boolean(u.verified),
-    status: u.status || "active",
-    organization: u.organization || "",
-    phone: u.phone || "",
-    bio: u.bio || "",
-    created_at: u.createdAt || new Date().toISOString(),
-  }));
+  const syncTables = Array.isArray(options.syncTables)
+    ? new Set(options.syncTables)
+    : new Set(["users", "blogs", "enquiries"]);
+  if (syncTables.size === 0) return true;
 
-  const blogRows = (db.blogs || []).map((b) => ({
-    id: b.id,
-    slug: b.slug,
-    title: b.title,
-    excerpt: b.excerpt || "",
-    content: b.content || "",
-    category: b.category || "Engineering and Technology",
-    tags: b.tags || [],
-    featured_image: b.featuredImage || "",
-    author_id: b.authorId || null,
-    author_name: b.authorName || "",
-    author_role: b.authorRole || "",
-    status: b.status || "Draft",
-    moderation_note: b.moderationNote || "",
-    created_at: b.createdAt || new Date().toISOString(),
-    published_at: b.publishedAt || null,
-  }));
+  // Also sync requested structured tables so rows stay visible in Supabase Table Editor
+  const tasks = [];
 
-  const enquiryRows = (db.enquiries || []).map((e) => ({
-    id: e.id,
-    type: e.type || "general",
-    name: (e.data && (e.data.name || e.data.company || e.data.person)) || "",
-    email: (e.data && e.data.email) || "",
-    phone: (e.data && e.data.phone) || "",
-    subject: (e.data && (e.data.course || e.data.service || e.data.req)) || "",
-    mode: (e.data && e.data.mode) || "",
-    message: (e.data && e.data.msg) || "",
-    status: e.status || "New",
-    data: e.data || {},
-    created_at: e.createdAt || new Date().toISOString(),
-  }));
+  if (syncTables.has("users")) {
+    const userRows = (db.users || []).map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      verified: Boolean(u.verified),
+      status: u.status || "active",
+      organization: u.organization || "",
+      phone: u.phone || "",
+      bio: u.bio || "",
+      created_at: u.createdAt || new Date().toISOString(),
+    }));
+    tasks.push(supabaseUpsert("roshani_users", userRows));
+  }
 
-  await Promise.allSettled([
-    supabaseUpsert("roshani_users", userRows),
-    supabaseUpsert("roshani_blogs", blogRows),
-    supabaseUpsert("roshani_enquiries", enquiryRows),
-  ]);
+  if (syncTables.has("blogs")) {
+    const blogRows = (db.blogs || []).map((b) => ({
+      id: b.id,
+      slug: b.slug,
+      title: b.title,
+      excerpt: b.excerpt || "",
+      content: b.content || "",
+      category: b.category || "Engineering and Technology",
+      tags: b.tags || [],
+      featured_image: b.featuredImage || "",
+      author_id: b.authorId || null,
+      author_name: b.authorName || "",
+      author_role: b.authorRole || "",
+      status: b.status || "Draft",
+      moderation_note: b.moderationNote || "",
+      created_at: b.createdAt || new Date().toISOString(),
+      published_at: b.publishedAt || null,
+    }));
+    tasks.push(supabaseUpsert("roshani_blogs", blogRows));
+  }
+
+  if (syncTables.has("enquiries")) {
+    const enquiryRows = (db.enquiries || []).map((e) => ({
+      id: e.id,
+      type: e.type || "general",
+      name: (e.data && (e.data.name || e.data.company || e.data.person)) || "",
+      email: (e.data && e.data.email) || "",
+      phone: (e.data && e.data.phone) || "",
+      subject: (e.data && (e.data.course || e.data.service || e.data.req)) || "",
+      mode: (e.data && e.data.mode) || "",
+      message: (e.data && e.data.msg) || "",
+      status: e.status || "New",
+      data: e.data || {},
+      created_at: e.createdAt || new Date().toISOString(),
+    }));
+    tasks.push(supabaseUpsert("roshani_enquiries", enquiryRows));
+  }
+
+  if (tasks.length) {
+    await Promise.allSettled(tasks);
+  }
 
   return true;
 }
@@ -1258,11 +1272,11 @@ async function loadDb() {
   return seeded;
 }
 
-async function saveDb(db) {
+async function saveDb(db, options = {}) {
   const { baseUrl: supaUrl, secret: supaSecret } = getSupabaseConfig();
   if (process.env.ROSHANI_LOCAL_ONLY !== "1" && supaUrl && supaSecret) {
     try {
-      await supabaseSet(db);
+      await supabaseSet(db, options);
       return;
     } catch (err) {
       console.error("Supabase save fallback:", err.message);
