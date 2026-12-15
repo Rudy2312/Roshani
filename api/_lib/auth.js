@@ -2,9 +2,15 @@ const crypto = require("crypto");
 const { applySecurityHeaders, stripDangerousKeys } = require("./security");
 
 const SESSION_COOKIE = "rt_session";
-const SECRET = process.env.AUTH_SECRET || "roshani-dev-secret-change-in-production-2026";
-if (process.env.NODE_ENV === "production" && !process.env.AUTH_SECRET) {
-  console.warn("[SECURITY] AUTH_SECRET is not set in production! Set a strong random AUTH_SECRET.");
+const DEV_FALLBACK_SECRET = "roshani-dev-secret-change-in-production-2026";
+
+function getAuthSecret() {
+  const configured = String(process.env.AUTH_SECRET || "").trim();
+  if (configured.length >= 32) return configured;
+  if (process.env.VERCEL || process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET is missing or too short in production (minimum 32 characters).");
+  }
+  return configured || DEV_FALLBACK_SECRET;
 }
 
 function hashPassword(password, existingSalt) {
@@ -23,28 +29,35 @@ function verifyPassword(password, salt, expectedHash) {
 }
 
 function signToken(payload, ttlSeconds = 60 * 60 * 24 * 7) {
+  const secret = getAuthSecret();
   const data = {
     ...payload,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
   };
   const encoded = Buffer.from(JSON.stringify(data)).toString("base64url");
-  const sig = crypto.createHmac("sha256", SECRET).update(encoded).digest("base64url");
+  const sig = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
   return `${encoded}.${sig}`;
 }
 
 function verifyToken(token) {
   if (!token || typeof token !== "string") return null;
+  let secret;
+  try {
+    secret = getAuthSecret();
+  } catch {
+    return null;
+  }
   const parts = token.split(".");
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
   const [encoded, sig] = parts;
-  const expectedSig = crypto.createHmac("sha256", SECRET).update(encoded).digest("base64url");
+  const expectedSig = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
   const a = Buffer.from(sig);
   const b = Buffer.from(expectedSig);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-    if (!payload || typeof payload !== "object") return null;
-    if (typeof payload.exp !== "number" || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+    if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch {
     return null;

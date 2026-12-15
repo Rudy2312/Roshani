@@ -6,6 +6,19 @@ const { hashPassword } = require("./auth");
 const LOCAL_DB_PATH = path.join(process.cwd(), "data", "db.json");
 const TMP_DB_PATH = "/tmp/roshani-db.json";
 const KV_KEY = "roshani_technologies_db_v1";
+const STORE_VERSION = Symbol("roshaniStoreVersion");
+
+function normalizeVersion(val) {
+  if (typeof val === "number") {
+    if (!Number.isSafeInteger(val) || val <= 0) return null;
+    return String(val);
+  }
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (/^[1-9]\d*$/.test(trimmed)) return trimmed;
+  }
+  return null;
+}
 
 const DEFAULT_CATEGORIES = [
   "Engineering and Technology",
@@ -866,8 +879,26 @@ const DEFAULT_COURSES = [
 ];
 
 function createSeedData() {
-  const adminEmail = (process.env.ADMIN_EMAIL || "admin@roshani.net").trim().toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || "Roshani@Admin2026";
+  const isProd = isProductionRuntime();
+  const rawAdminEmail = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const rawAdminPassword = String(process.env.ADMIN_PASSWORD || "");
+
+  let adminEmail;
+  let adminPassword;
+  if (isProd) {
+    if (!/^\S+@\S+\.\S+$/.test(rawAdminEmail)) {
+      throw new Error("Production initialization requires a valid ADMIN_EMAIL.");
+    }
+    if (rawAdminPassword.length < 12) {
+      throw new Error("Production initialization requires ADMIN_PASSWORD (at least 12 characters).");
+    }
+    adminEmail = rawAdminEmail;
+    adminPassword = rawAdminPassword;
+  } else {
+    adminEmail = rawAdminEmail || "admin@roshani.net";
+    adminPassword = rawAdminPassword || "Roshani@Admin2026";
+  }
+
   const { salt, hash } = hashPassword(adminPassword);
   const now = new Date().toISOString();
 
@@ -875,21 +906,24 @@ function createSeedData() {
   const facultyId = "usr-faculty-1";
   const studentId = "usr-student-1";
 
-  return {
-    users: [
-      {
-        id: adminId,
-        name: "Roshani Editorial Admin",
-        email: adminEmail,
-        role: "admin",
-        verified: true,
-        salt,
-        passwordHash: hash,
-        bio: "Platform administrator and editorial reviewer at Roshani Technologies.",
-        organization: "Roshani Technologies Pvt. Ltd.",
-        status: "active",
-        createdAt: now,
-      },
+  const users = [
+    {
+      id: adminId,
+      name: "Roshani Editorial Admin",
+      email: adminEmail,
+      role: "admin",
+      verified: true,
+      salt,
+      passwordHash: hash,
+      bio: "Platform administrator and editorial reviewer at Roshani Technologies.",
+      organization: "Roshani Technologies Pvt. Ltd.",
+      status: "active",
+      createdAt: now,
+    },
+  ];
+
+  if (!isProd) {
+    users.push(
       {
         id: facultyId,
         name: "Roshani Technical Faculty",
@@ -919,8 +953,12 @@ function createSeedData() {
         organization: "Roshani Technologies Pvt. Ltd.",
         status: "active",
         createdAt: now,
-      },
-    ],
+      }
+    );
+  }
+
+  return {
+    users,
     categories: DEFAULT_CATEGORIES,
     services: DEFAULT_SERVICES,
     courses: DEFAULT_COURSES,
@@ -1046,53 +1084,122 @@ function createSeedData() {
   };
 }
 
+function isProductionRuntime() {
+  return Boolean(process.env.VERCEL || process.env.NODE_ENV === "production");
+}
+
 function getSupabaseConfig() {
   const baseUrl = String(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "")
     .trim()
     .replace(/\/+$/, "");
   const secret = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  const isProd = isProductionRuntime();
+
+  // Explicit local-only mode must not validate or connect to Supabase storage.
+  if (!isProd && process.env.ROSHANI_LOCAL_ONLY === "1") {
+    return { baseUrl: "", secret: "" };
+  }
+
+  if (baseUrl && !secret) {
+    throw new Error("Incomplete Supabase configuration: SUPABASE_URL is set but SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is missing.");
+  }
+  if (!baseUrl && secret) {
+    throw new Error("Incomplete Supabase configuration: SUPABASE_SECRET_KEY is set but SUPABASE_URL is missing.");
+  }
+
+  if (baseUrl) {
+    let parsed;
+    try {
+      parsed = new URL(baseUrl);
+    } catch (e) {
+      throw new Error(`Invalid SUPABASE_URL configuration: ${e.message}`);
+    }
+    if (isProd && parsed.protocol !== "https:") {
+      throw new Error("Invalid SUPABASE_URL protocol in production: must use https://");
+    }
+    if (!isProd && parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      throw new Error("Invalid SUPABASE_URL protocol: must be https:// or http://");
+    }
+  }
+
   return { baseUrl, secret };
 }
 
 function buildSupabaseHeaders(secret, extra = {}) {
-  const headers = {
-    apikey: secret,
-    ...extra,
-  };
+  const headers = { apikey: secret, ...extra };
   if (secret && !String(secret).startsWith("sb_")) {
     headers.Authorization = `Bearer ${secret}`;
   }
   return headers;
 }
 
+async function supabaseFetch(url, options = {}) {
+  try {
+    return await fetch(url, options);
+  } catch (err) {
+    const causeCode = err && err.cause && err.cause.code ? err.cause.code : "";
+    const causeMsg = err && err.cause && err.cause.message ? err.cause.message : "";
+    const detail = [err.message, causeCode, causeMsg].filter(Boolean).join(" | ");
+    throw new Error(`Supabase network error: ${detail}`);
+  }
+}
+
 async function supabaseGet() {
   const { baseUrl, secret } = getSupabaseConfig();
   if (!baseUrl || !secret) return null;
 
-  const res = await fetch(`${baseUrl}/rest/v1/roshani_store?id=eq.${encodeURIComponent(KV_KEY)}&select=data`, {
+  const res = await supabaseFetch(`${baseUrl}/rest/v1/roshani_store?id=eq.${encodeURIComponent(KV_KEY)}&select=data,version:version::text`, {
     cache: "no-store",
     headers: buildSupabaseHeaders(secret, { "Cache-Control": "no-cache" }),
   });
-  if (!res.ok) throw new Error(`Supabase GET error: ${res.status}`);
+  if (!res.ok) {
+    const msg = await res.text().catch(() => "");
+    throw new Error(`Supabase GET error (${res.status}): ${msg}`);
+  }
   const rows = await res.json();
-  return rows && rows[0] ? rows[0].data : undefined;
+  if (!rows || !rows[0]) return undefined;
+  const data = rows[0].data;
+  const ver = normalizeVersion(rows[0].version ?? 1);
+  if (!ver) {
+    throw new Error("Supabase GET error: invalid store version.");
+  }
+  if (data && typeof data === "object") {
+    Object.defineProperty(data, STORE_VERSION, {
+      value: ver,
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    });
+  }
+  return data;
 }
 
 async function supabaseUpsert(table, rows, conflictCol = "id") {
   const { baseUrl, secret } = getSupabaseConfig();
   if (!baseUrl || !secret || !rows || !rows.length) return;
 
-  const res = await fetch(`${baseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
-    method: "POST",
-    headers: buildSupabaseHeaders(secret, {
-      "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates,return=minimal",
-    }),
-    body: JSON.stringify(rows),
-  });
-  if (!res.ok) {
-    const msg = await res.text().catch(() => "");
-    console.error(`Supabase ${table} sync error:`, res.status, msg);
+  const maxAttempts = 2;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await supabaseFetch(`${baseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
+        method: "POST",
+        headers: buildSupabaseHeaders(secret, {
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates,return=minimal",
+        }),
+        body: JSON.stringify(rows),
+      });
+      if (res.ok) return;
+      const msg = await res.text().catch(() => "");
+      if (res.status >= 500 && attempt < maxAttempts) continue;
+      console.error(`Supabase ${table} sync error:`, res.status, msg);
+      throw new Error(`Supabase ${table} sync error (${res.status}): ${msg}`);
+    } catch (err) {
+      if (attempt < maxAttempts && /network error/i.test(err && err.message ? err.message : "")) {
+        continue;
+      }
+      throw err;
+    }
   }
 }
 
@@ -1100,19 +1207,56 @@ async function supabaseSet(db, options = {}) {
   const { baseUrl, secret } = getSupabaseConfig();
   if (!baseUrl || !secret) return false;
 
-  const res = await fetch(`${baseUrl}/rest/v1/roshani_store?on_conflict=id`, {
+  const expectedVersion =
+    db && typeof db === "object" && db[STORE_VERSION] !== undefined
+      ? db[STORE_VERSION]
+      : null;
+
+  const res = await supabaseFetch(`${baseUrl}/rest/v1/rpc/roshani_cas_store`, {
     method: "POST",
     headers: buildSupabaseHeaders(secret, {
       "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates,return=minimal",
     }),
     body: JSON.stringify({
-      id: KV_KEY,
-      data: db,
-      updated_at: new Date().toISOString(),
+      p_id: KV_KEY,
+      p_expected_version: expectedVersion,
+      p_data: db,
     }),
   });
-  if (!res.ok) throw new Error(`Supabase SET error: ${res.status}`);
+  if (!res.ok) {
+    const msg = await res.text().catch(() => "");
+    throw new Error(`Supabase SET error (${res.status}): ${msg}`);
+  }
+  let casResult;
+  try {
+    casResult = await res.json();
+  } catch {
+    throw new Error("Supabase SET error: invalid RPC JSON response.");
+  }
+  if (Array.isArray(casResult) && casResult.length !== 1) {
+    throw new Error(`Supabase SET error: expected 1 RPC row, got ${casResult.length}.`);
+  }
+  const casRow = Array.isArray(casResult) ? casResult[0] : casResult;
+  if (!casRow || typeof casRow !== "object" || typeof casRow.applied !== "boolean") {
+    throw new Error("Supabase SET error: malformed RPC response (missing boolean applied).");
+  }
+  if (!casRow.applied) {
+    const conflictErr = new Error("Supabase concurrency conflict: stale snapshot version.");
+    conflictErr.code = "CONFLICT";
+    throw conflictErr;
+  }
+  const nextVer = normalizeVersion(casRow.new_version);
+  if (!nextVer) {
+    throw new Error("Supabase SET error: invalid new_version in RPC response.");
+  }
+  if (db && typeof db === "object") {
+    Object.defineProperty(db, STORE_VERSION, {
+      value: nextVer,
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    });
+  }
 
   const syncTables = Array.isArray(options.syncTables)
     ? new Set(options.syncTables)
@@ -1168,7 +1312,7 @@ async function supabaseSet(db, options = {}) {
       phone: (e.data && e.data.phone) || "",
       subject: (e.data && (e.data.course || e.data.service || e.data.req)) || "",
       mode: (e.data && e.data.mode) || "",
-      message: (e.data && e.data.msg) || "",
+      message: (e.data && (e.data.message || e.data.msg)) || "",
       status: e.status || "New",
       data: e.data || {},
       created_at: e.createdAt || new Date().toISOString(),
@@ -1177,7 +1321,17 @@ async function supabaseSet(db, options = {}) {
   }
 
   if (tasks.length) {
-    await Promise.allSettled(tasks);
+    try {
+      await Promise.all(tasks);
+    } catch (syncErr) {
+      const wrapped = new Error(
+        syncErr && syncErr.message ? syncErr.message : "Structured table sync failed.",
+        { cause: syncErr }
+      );
+      wrapped.code = "SYNC_FAILED";
+      wrapped.canonicalCommitted = true;
+      throw wrapped;
+    }
   }
 
   return true;
@@ -1209,6 +1363,7 @@ function getWritableFilePath() {
 }
 
 function ensureDemoAccounts(db) {
+  if (isProductionRuntime()) return false;
   if (!Array.isArray(db.users)) db.users = [];
   if (db._demoSeeded) return false;
 
@@ -1228,36 +1383,45 @@ function ensureDemoAccounts(db) {
 }
 
 async function loadDb() {
+  const isProd = isProductionRuntime();
   const { baseUrl: supaUrl, secret: supaSecret } = getSupabaseConfig();
-  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && supaUrl && supaSecret) {
+
+  if ((isProd || process.env.ROSHANI_LOCAL_ONLY !== "1") && supaUrl && supaSecret) {
+    const existing = await supabaseGet();
+    if (existing) {
+      if (ensureDemoAccounts(existing)) await saveDb(existing);
+      return existing;
+    }
+    const seeded = createSeedData();
     try {
-      const existing = await supabaseGet();
-      if (existing) {
-        if (ensureDemoAccounts(existing)) await saveDb(existing);
-        return existing;
-      }
-      const seeded = createSeedData();
       await supabaseSet(seeded);
       return seeded;
     } catch (err) {
-      console.error("Supabase load fallback:", err.message);
+      if (err && err.code === "CONFLICT") {
+        const reloaded = await supabaseGet();
+        if (reloaded) {
+          if (ensureDemoAccounts(reloaded)) await saveDb(reloaded);
+          return reloaded;
+        }
+      }
+      throw err;
     }
   }
 
-  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
-    try {
-      const raw = await kvFetch("GET", KV_KEY);
-      if (raw) {
-        const existing = JSON.parse(raw);
-        if (ensureDemoAccounts(existing)) await saveDb(existing);
-        return existing;
-      }
-      const seeded = createSeedData();
-      await kvFetch("SET", KV_KEY, JSON.stringify(seeded));
-      return seeded;
-    } catch (err) {
-      console.error("KV load fallback:", err.message);
+  if (!isProd && process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+    const raw = await kvFetch("GET", KV_KEY);
+    if (raw) {
+      const existing = JSON.parse(raw);
+      if (ensureDemoAccounts(existing)) await saveDb(existing);
+      return existing;
     }
+    const seeded = createSeedData();
+    await kvFetch("SET", KV_KEY, JSON.stringify(seeded));
+    return seeded;
+  }
+
+  if (isProd) {
+    throw new Error("Persistent storage is not configured. Set SUPABASE_URL and SUPABASE_SECRET_KEY in environment variables.");
   }
 
   const filePath = getWritableFilePath();
@@ -1281,23 +1445,21 @@ async function loadDb() {
 }
 
 async function saveDb(db, options = {}) {
+  const isProd = isProductionRuntime();
   const { baseUrl: supaUrl, secret: supaSecret } = getSupabaseConfig();
-  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && supaUrl && supaSecret) {
-    try {
-      await supabaseSet(db, options);
-      return;
-    } catch (err) {
-      console.error("Supabase save fallback:", err.message);
-    }
+
+  if ((isProd || process.env.ROSHANI_LOCAL_ONLY !== "1") && supaUrl && supaSecret) {
+    await supabaseSet(db, options);
+    return;
   }
 
-  if (process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
-    try {
-      await kvFetch("SET", KV_KEY, JSON.stringify(db));
-      return;
-    } catch (err) {
-      console.error("KV save fallback:", err.message);
-    }
+  if (!isProd && process.env.ROSHANI_LOCAL_ONLY !== "1" && process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+    await kvFetch("SET", KV_KEY, JSON.stringify(db));
+    return;
+  }
+
+  if (isProd) {
+    throw new Error("Persistent storage is not configured. Set SUPABASE_URL and SUPABASE_SECRET_KEY in environment variables.");
   }
 
   const filePath = getWritableFilePath();
