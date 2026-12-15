@@ -116,7 +116,7 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Load authoritative LMS state from Node.js / Supabase backend
-    fetch("/api/lms", { credentials: "include" })
+    fetch("/api/lms", { credentials: "include", cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((lmsPayload) => {
         if (lmsPayload && lmsPayload.lms) {
@@ -139,7 +139,7 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
       });
 
     // Sync authenticated main-website user session if present
-    fetch("/api/auth", { credentials: "include" })
+    fetch("/api/auth", { credentials: "include", cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data || !data.authenticated || !data.user) return;
@@ -150,6 +150,7 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
           role?: string;
         };
         const uRole = String(authUser.role || "student").toLowerCase();
+        skipNextSyncRef.current = true;
         setState((prev) => {
           if (uRole === "admin") {
             return {

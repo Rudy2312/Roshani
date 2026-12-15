@@ -21,6 +21,7 @@ import { CertificateItem } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
+import { FilePreviewModal } from "@/components/FilePreviewModal";
 
 function getInitials(fullName: string) {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -39,6 +40,7 @@ export default function StudentDashboardPage() {
   const [uploadingAssignmentId, setUploadingAssignmentId] = useState<string | null>(null);
   const [selectedFileName, setSelectedFileName] = useState("");
   const [selectedFileDataUrl, setSelectedFileDataUrl] = useState("");
+  const [readingFile, setReadingFile] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<{ name: string; dataUrl: string } | null>(null);
 
   const [requestModalCourse, setRequestModalCourse] = useState<{
@@ -103,8 +105,8 @@ export default function StudentDashboardPage() {
       .filter(
         (e) =>
           e.status === "Approved" &&
-          (!studentProfile.email.trim() ||
-            e.email.toLowerCase() === studentProfile.email.trim().toLowerCase())
+          Boolean(studentProfile.email.trim()) &&
+          e.email.toLowerCase() === studentProfile.email.trim().toLowerCase()
       )
       .map((e) => e.course.toLowerCase())
   );
@@ -123,17 +125,18 @@ export default function StudentDashboardPage() {
 
   const myEnrolmentRequests = state.enrolments.filter(
     (e) =>
-      !studentProfile.email.trim() ||
+      Boolean(studentProfile.email.trim()) &&
       e.email.toLowerCase() === studentProfile.email.trim().toLowerCase()
   );
   const pendingRequestsCount = myEnrolmentRequests.filter((e) => e.status === "Pending").length;
 
   const mySubmissionsByAsg = new Map(
     state.submissions
-      .filter((s) => {
-        if (!studentProfile.name.trim()) return true;
-        return s.student.toLowerCase() === studentProfile.name.trim().toLowerCase();
-      })
+      .filter(
+        (s) =>
+          Boolean(studentProfile.name.trim()) &&
+          s.student.toLowerCase() === studentProfile.name.trim().toLowerCase()
+      )
       .map((s) => [s.assignmentId || s.assignment, s])
   );
 
@@ -143,13 +146,13 @@ export default function StudentDashboardPage() {
 
   const myCertificates = state.certificates.filter(
     (cert) =>
-      !studentProfile.name.trim() ||
+      Boolean(studentProfile.name.trim()) &&
       cert.studentName.toLowerCase() === studentProfile.name.trim().toLowerCase()
   );
 
   const myPayments = state.payments.filter(
     (pay) =>
-      !studentProfile.name.trim() ||
+      Boolean(studentProfile.name.trim()) &&
       pay.studentName.toLowerCase() === studentProfile.name.trim().toLowerCase()
   );
 
@@ -420,9 +423,16 @@ export default function StudentDashboardPage() {
   };
 
   const handleDownloadCertificate = (cert: CertificateItem) => {
+    const esc = (v: string) =>
+      String(v || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     const html = `<!doctype html>
 <html>
-<head><meta charset="utf-8"><title>${cert.certCode} - ${cert.course}</title>
+<head><meta charset="utf-8"><title>${esc(cert.certCode)} - ${esc(cert.course)}</title>
 <style>
   body { font-family: Georgia, serif; background: #F6F0E4; color: #003B3B; display: flex; justify-content: center; padding: 48px; }
   .card { max-width: 720px; width: 100%; background: #FFFFFF; border: 4px solid #244C3A; padding: 48px; text-align: center; }
@@ -434,14 +444,14 @@ export default function StudentDashboardPage() {
 </head>
 <body>
   <div class="card">
-    <img src="${window.location.origin}/dashboard/roshani-logo.jpg" alt="Roshani Technologies Pvt. Ltd." style="width: 72px; height: 72px; object-fit: contain; margin: 0 auto 14px; display: block;" />
+    <img src="${esc(window.location.origin)}/dashboard/roshani-logo.jpg" alt="Roshani Technologies Pvt. Ltd." style="width: 72px; height: 72px; object-fit: contain; margin: 0 auto 14px; display: block;" />
     <div class="tag">ROSHANI TECHNOLOGIES PVT. LTD.</div>
     <h1>Certificate of Completion</h1>
     <p>This certifies that</p>
-    <h2>${cert.studentName}</h2>
-    <p>has successfully completed <strong>${cert.course}</strong></p>
-    <p>Grade: <strong>${cert.grade}</strong> &middot; Issued On: <strong>${cert.issuedOn}</strong></p>
-    <p>Credential ID: <strong>${cert.certCode}</strong></p>
+    <h2>${esc(cert.studentName)}</h2>
+    <p>has successfully completed <strong>${esc(cert.course)}</strong></p>
+    <p>Grade: <strong>${esc(cert.grade)}</strong> &middot; Issued On: <strong>${esc(cert.issuedOn)}</strong></p>
+    <p>Credential ID: <strong>${esc(cert.certCode)}</strong></p>
   </div>
 </body>
 </html>`;
@@ -1064,13 +1074,35 @@ export default function StudentDashboardPage() {
                           : a.status}
                       </span>
                       {sub ? (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSubmission(a.id, a.title)}
-                          className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#C96B50] hover:bg-[#F6F0E4]"
-                        >
-                          Remove File
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (sub.fileDataUrl) {
+                                setPreviewAttachment({
+                                  name: sub.fileName || a.title,
+                                  dataUrl: sub.fileDataUrl,
+                                });
+                              } else {
+                                const summary = `Assignment: ${a.title}\nFile: ${sub.fileName}\nSubmitted At: ${sub.submittedAt}\n\nFile preview is unavailable because the file data was not stored (for example, file exceeded 2 MB).`;
+                                setPreviewAttachment({
+                                  name: sub.fileName || a.title,
+                                  dataUrl: `data:text/plain;charset=utf-8,${encodeURIComponent(summary)}`,
+                                });
+                              }
+                            }}
+                            className="rounded-full border border-[#244C3A]/30 bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#003B3B] hover:bg-[#F6F0E4]"
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSubmission(a.id, a.title)}
+                            className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#C96B50] hover:bg-[#F6F0E4]"
+                          >
+                            Remove File
+                          </button>
+                        </>
                       ) : controls.allowStudentUploads ? (
                         <button
                           type="button"
@@ -1429,56 +1461,10 @@ export default function StudentDashboardPage() {
       {activeTab === "help" && <HelpSupportPanel role="student" />}
 
       {/* Assignment Upload Modal */}
-      {previewAttachment && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
-          onClick={() => setPreviewAttachment(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex h-[80vh] w-full max-w-3xl flex-col rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-[#C9C4BA]/50 pb-3">
-              <div className="min-w-0">
-                <h3 className="truncate text-sm font-bold text-[#003B3B]">
-                  {previewAttachment.name}
-                </h3>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <a
-                  href={previewAttachment.dataUrl}
-                  download={previewAttachment.name}
-                  className="rounded-full bg-[#244C3A] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-                >
-                  Download
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewAttachment(null)}
-                  className="rounded-full border border-[#C9C4BA] px-3.5 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-            <div className="mt-3 flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/40 p-2">
-              {previewAttachment.dataUrl.startsWith("data:image/") ? (
-                <img
-                  src={previewAttachment.dataUrl}
-                  alt={previewAttachment.name}
-                  className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain"
-                />
-              ) : (
-                <iframe
-                  src={previewAttachment.dataUrl}
-                  title={previewAttachment.name}
-                  className="h-full w-full rounded-lg bg-[#FFFFFF]"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <FilePreviewModal
+        file={previewAttachment}
+        onClose={() => setPreviewAttachment(null)}
+      />
 
       {uploadingAssignmentId && (
         <div
@@ -1501,17 +1487,25 @@ export default function StudentDashboardPage() {
                   if (!file) {
                     setSelectedFileName("");
                     setSelectedFileDataUrl("");
+                    setReadingFile(false);
                     return;
                   }
                   setSelectedFileName(file.name);
                   if (file.size <= 2 * 1024 * 1024) {
+                    setReadingFile(true);
                     const reader = new FileReader();
                     reader.onload = () => {
                       setSelectedFileDataUrl(typeof reader.result === "string" ? reader.result : "");
+                      setReadingFile(false);
+                    };
+                    reader.onerror = () => {
+                      setSelectedFileDataUrl("");
+                      setReadingFile(false);
                     };
                     reader.readAsDataURL(file);
                   } else {
                     setSelectedFileDataUrl("");
+                    setReadingFile(false);
                   }
                 }}
                 className="block w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 p-2 text-xs text-[#003B3B]"
@@ -1527,9 +1521,10 @@ export default function StudentDashboardPage() {
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                disabled={readingFile}
+                className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B] disabled:opacity-60"
               >
-                Submit File
+                {readingFile ? "Reading..." : "Submit File"}
               </button>
             </div>
           </form>

@@ -1,5 +1,5 @@
 1:"$Sreact.fragment"
-2:"/dashboard/_next/static/chunks/3-65p4b6txxmy.js"
+2:"/dashboard/_next/static/chunks/1wcgomjh5597r.js"
 3:I[90708,["$2"],"LmsProvider"]
 4:I[27704,["$2"],"default"]
 5:I[11336,["$2"],"default"]
@@ -14,7 +14,7 @@ f:I[59889,["$2","$d","$e"],"default"]
 18:"MetadataBoundary"
 19:I[28832,["$2"],"$18"]
 1a:I[1436,["$2"],"IconMark"]
-:HL["/dashboard/_next/static/chunks/452r2-ns3mwja.css","style"]
+:HL["/dashboard/_next/static/chunks/36gr_faewi3aq.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap","style"]
 :HL["/dashboard/_next/static/chunks/0diui06fs15zx.css","style"]
 7:X

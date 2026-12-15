@@ -61,7 +61,13 @@ console.log('Loading foundation layer...\n');
     console.log('✓ StateManager loaded\n');
 
     require('./foundation.test.js');
-    console.log('✓ Foundation unit tests executed\n');
+    console.log('✓ Foundation unit tests queued\n');
+
+    await global.printTestSummary();
+    const results = global.getTestResults();
+    if (results.failed > 0) {
+      throw new Error(`${results.failed} foundation test assertion(s) failed`);
+    }
 
     // Verify interfaces exist
     if (!global.RT.DataStore) throw new Error('RT.DataStore not found');

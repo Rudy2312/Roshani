@@ -74,7 +74,7 @@ export default function DashboardShell({
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth", { credentials: "include" })
+    fetch("/api/auth", { credentials: "include", cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return;

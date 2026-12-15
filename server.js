@@ -67,13 +67,14 @@ const BLOCKED_STATIC_EXACT = new Set([
 ]);
 
 function isBlockedStaticPath(urlPath) {
-  const lower = urlPath.toLowerCase();
+  const slashNormalized = String(urlPath || "").replace(/\\/g, "/");
+  const canonical = path.posix.normalize(slashNormalized.startsWith("/") ? slashNormalized : "/" + slashNormalized).toLowerCase();
   // Block dotfiles / dotdirs (/.env, /.git, etc.) anywhere in path
-  if (lower.split("/").some((seg) => seg.startsWith(".") && seg.length > 1)) {
+  if (canonical.split("/").some((seg) => seg.startsWith(".") && seg.length > 1)) {
     return true;
   }
-  if (BLOCKED_STATIC_EXACT.has(lower)) return true;
-  return BLOCKED_STATIC_PREFIXES.some((prefix) => lower === prefix.slice(0, -1) || lower.startsWith(prefix));
+  if (BLOCKED_STATIC_EXACT.has(canonical)) return true;
+  return BLOCKED_STATIC_PREFIXES.some((prefix) => canonical === prefix.slice(0, -1) || canonical.startsWith(prefix));
 }
 
 const server = http.createServer(async (req, res) => {
@@ -184,6 +185,16 @@ server.headersTimeout = 15000;
 server.keepAliveTimeout = 5000;
 
 if (require.main === module) {
+  server.on("error", (err) => {
+    if (err && err.code === "EADDRINUSE") {
+      console.error(
+        `Port ${PORT} is already in use (another Roshani server is likely already running at http://localhost:${PORT}). Stop the existing process or set PORT to another number.`
+      );
+      process.exit(1);
+    }
+    console.error("Failed to start server:", err && err.message ? err.message : err);
+    process.exit(1);
+  });
   server.listen(PORT, () => {
     console.log(`Roshani Technologies server running at http://localhost:${PORT}`);
   });

@@ -37,23 +37,25 @@ module.exports = async function handler(req, res) {
 
       if (body.type === "course" && body.course && typeof body.course === "object") {
         const idx = (db.courses || []).findIndex((c) => c.slug === body.course.slug);
-        if (idx >= 0) {
-          const allowed = {};
-          if (typeof body.course.name === "string") allowed.name = sanitizePlainText(body.course.name, 140);
-          if (typeof body.course.description === "string") allowed.description = sanitizePlainText(body.course.description, 1000);
-          if (typeof body.course.category === "string") allowed.category = sanitizePlainText(body.course.category, 60);
-          db.courses[idx] = { ...db.courses[idx], ...allowed };
+        if (idx < 0) {
+          return sendJson(res, 404, { error: "Course not found." }, req);
         }
+        const allowed = {};
+        if (typeof body.course.name === "string") allowed.name = sanitizePlainText(body.course.name, 140);
+        if (typeof body.course.description === "string") allowed.description = sanitizePlainText(body.course.description, 1000);
+        if (typeof body.course.category === "string") allowed.category = sanitizePlainText(body.course.category, 60);
+        db.courses[idx] = { ...db.courses[idx], ...allowed };
         addActivity(db, user, "Updated course", sanitizePlainText(body.course.name || body.course.slug, 100));
       } else if (body.type === "service" && body.service && typeof body.service === "object") {
         const idx = (db.services || []).findIndex((s) => s.id === body.service.id);
-        if (idx >= 0) {
-          const allowed = {};
-          if (typeof body.service.title === "string") allowed.title = sanitizePlainText(body.service.title, 140);
-          if (typeof body.service.description === "string") allowed.description = sanitizePlainText(body.service.description, 1000);
-          if (typeof body.service.tag === "string") allowed.tag = sanitizePlainText(body.service.tag, 60);
-          db.services[idx] = { ...db.services[idx], ...allowed };
+        if (idx < 0) {
+          return sendJson(res, 404, { error: "Service not found." }, req);
         }
+        const allowed = {};
+        if (typeof body.service.title === "string") allowed.title = sanitizePlainText(body.service.title, 140);
+        if (typeof body.service.description === "string") allowed.description = sanitizePlainText(body.service.description, 1000);
+        if (typeof body.service.tag === "string") allowed.tag = sanitizePlainText(body.service.tag, 60);
+        db.services[idx] = { ...db.services[idx], ...allowed };
         addActivity(db, user, "Updated service", sanitizePlainText(body.service.title || body.service.id, 100));
       } else if (body.type === "categories" && Array.isArray(body.categories)) {
         db.categories = body.categories.map((c) => sanitizePlainText(c, 80)).filter(Boolean).slice(0, 50);

@@ -25,33 +25,21 @@ function copyRecursive(src, dest) {
   }
 }
 
-// 1. Validate all client-side JavaScript files
-const jsDir = path.join(ROOT, "js");
-
-for (const file of fs.readdirSync(jsDir)) {
-  if (file.endsWith(".js")) {
-    execFileSync(
-      process.execPath,
-      ["--check", path.join(jsDir, file)],
-      { stdio: "inherit" }
-    );
-  }
-}
-
-// Validate API JavaScript files
-const apiDir = path.join(ROOT, "api");
-
-if (fs.existsSync(apiDir)) {
-  for (const file of fs.readdirSync(apiDir)) {
-    if (file.endsWith(".js")) {
-      execFileSync(
-        process.execPath,
-        ["--check", path.join(apiDir, file)],
-        { stdio: "inherit" }
-      );
+// 1. Validate all client-side & backend JavaScript files recursively
+function checkJsRecursive(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      checkJsRecursive(full);
+    } else if (entry.name.endsWith(".js")) {
+      execFileSync(process.execPath, ["--check", full], { stdio: "inherit" });
     }
   }
 }
+
+checkJsRecursive(path.join(ROOT, "js"));
+checkJsRecursive(path.join(ROOT, "api"));
 
 // 2. Verify required assets exist
 const requiredFiles = [
@@ -116,7 +104,6 @@ fs.copyFileSync(
 
 copyRecursive(path.join(ROOT, "css"), path.join(DIST, "css"));
 copyRecursive(path.join(ROOT, "js"), path.join(DIST, "js"));
-copyRecursive(path.join(ROOT, "courses"), path.join(DIST, "courses"));
 copyRecursive(path.join(ROOT, "assets"), path.join(DIST, "assets"));
 if (fs.existsSync(path.join(ROOT, "courses"))) {
   copyRecursive(path.join(ROOT, "courses"), path.join(DIST, "courses"));

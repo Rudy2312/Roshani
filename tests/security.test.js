@@ -13,11 +13,18 @@ process.env.ROSHANI_DB_PATH = TEMP_DB;
 process.env.AUTH_SECRET = "test-only-auth-secret-32-chars-minimum!!";
 process.env.GOOGLE_CLIENT_ID = "test-google-client-id";
 process.env.GOOGLE_CLIENT_SECRET = "test-google-client-secret";
-delete process.env.EMAIL_USER;
-delete process.env.EMAIL_PASS;
+delete process.env.SUPABASE_URL;
+delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+delete process.env.SUPABASE_PUBLISHABLE_KEY;
+delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+delete process.env.SUPABASE_ANON_KEY;
+delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+delete process.env.SUPABASE_SECRET_KEY;
+delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const server = require("../server");
-const { signToken } = require("../api/_lib/auth");
+const crypto = require("node:crypto");
+const { signToken, verifyToken } = require("../api/_lib/auth");
 const { resetRateLimits } = require("../api/_lib/security");
 
 let baseUrl = "";
@@ -93,6 +100,12 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
       "/supabase/schema.sql",
       "/..%2F..%2Fetc%2Fpasswd",
       "/assets/..%2F.env",
+      "/data%5cdb.json",
+      "/%5c.env",
+      "/api%5c_lib%5cauth.js",
+      "/./data/db.json",
+      "/./package.json",
+      "//package.json",
     ];
     for (const p of blockedStaticPaths) {
       const res = await request(p);
@@ -152,6 +165,14 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
       headers: { Authorization: `Bearer ${pendingToken}` },
     });
     assert.equal(profileCheck.status, 401);
+
+    // Token verification edge cases: extra dot segments and missing exp
+    const validSession = signToken({ uid: "usr-admin-1", role: "admin", type: "session" }, 60);
+    assert.equal(verifyToken(`${validSession}.extra`), null);
+
+    const noExpPayload = Buffer.from(JSON.stringify({ uid: "usr-admin-1", type: "session" })).toString("base64url");
+    const noExpSig = crypto.createHmac("sha256", process.env.AUTH_SECRET).update(noExpPayload).digest("base64url");
+    assert.equal(verifyToken(`${noExpPayload}.${noExpSig}`), null);
   });
 
   it("does not leak resetCode in forgot-password response", async () => {
@@ -331,16 +352,91 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     assert.equal(newCheck.status, 200);
   });
 
-  it("enforces OAuth state validation on Google callback", async () => {
+  it("enforces OAuth state validation, signs Google users in directly without OTP, and preserves isolated session hydration", async () => {
     const initRes = await request("/api/auth?provider=google");
     assert.equal(initRes.status, 302);
     const location = initRes.headers.get("location") || "";
-    assert.match(location, /state=[a-f0-9]{32}/);
-    assert.match(initRes.headers.get("set-cookie") || "", /rt_oauth_state=/);
+    const stateMatch = /state=([a-f0-9]{32})/.exec(location);
+    assert.ok(stateMatch, "Expected 32-hex state parameter on Google redirect");
+    const oauthCookie = initRes.headers.get("set-cookie") || "";
+    assert.match(oauthCookie, /rt_oauth_state=/);
+    assert.match(oauthCookie, /Path=\//i);
+    const stateCookie = extractCookie(initRes.headers, "rt_oauth_state");
+
+    const deniedRes = await request("/api/auth/google/callback?error=access_denied");
+    assert.equal(deniedRes.status, 302);
+    assert.equal(deniedRes.headers.get("location"), "/login?oauth_error=access_denied");
 
     const badCallback = await request("/api/auth/google/callback?code=fake&state=wrongstate");
     assert.equal(badCallback.status, 302);
     assert.equal(badCallback.headers.get("location"), "/login?oauth_error=invalid_state");
+
+    const origFetch = global.fetch;
+    global.fetch = async (url, opts) => {
+      const target = String(url);
+      if (target === "https://oauth2.googleapis.com/token") {
+        return new Response(JSON.stringify({ access_token: "mock-google-token" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (target === "https://www.googleapis.com/oauth2/v3/userinfo") {
+        return new Response(JSON.stringify({ email: "oauth.student@example.com", name: "OAuth Student" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return origFetch(url, opts);
+    };
+
+    try {
+      const okCallback = await request(
+        `/api/auth/google/callback?code=mock-auth-code&state=${encodeURIComponent(stateMatch[1])}`,
+        { headers: { Cookie: stateCookie } }
+      );
+      assert.equal(okCallback.status, 302);
+      assert.equal(okCallback.headers.get("location"), "/dashboard/student/");
+      const sessionCookie = extractCookie(okCallback.headers, "rt_session");
+      assert.ok(sessionCookie, "Expected rt_session cookie directly from Google OAuth callback");
+
+      const meRes = await request("/api/auth", { headers: { Cookie: sessionCookie } });
+      assert.equal(meRes.status, 200);
+      assert.equal(meRes.json.authenticated, true);
+      assert.equal(meRes.json.user.email, "oauth.student@example.com");
+
+      // Student dashboard APIs allowed, admin APIs denied
+      assert.equal((await request("/api/lms", { headers: { Cookie: sessionCookie } })).status, 200);
+      assert.equal((await request("/api/admin", { headers: { Cookie: sessionCookie } })).status, 403);
+
+      // Simulate a separate serverless lambda whose local DB copy doesn't have the OAuth user yet
+      const hydratedCookie = `rt_session=${signToken(
+        {
+          uid: "usr-isolated-google",
+          role: "student",
+          email: "isolated.google@example.com",
+          name: "Isolated Google User",
+          verified: true,
+          authProvider: "google",
+          type: "session",
+          tv: 0,
+        },
+        300
+      )}`;
+      const hydratedRes = await request("/api/auth", {
+        headers: { Cookie: hydratedCookie },
+      });
+      assert.equal(hydratedRes.status, 200);
+      assert.equal(hydratedRes.json.authenticated, true);
+      assert.equal(hydratedRes.json.user.email, "isolated.google@example.com");
+
+      const hydratedLms = await request("/api/lms", {
+        headers: { Cookie: hydratedCookie },
+      });
+      assert.equal(hydratedLms.status, 200);
+      assert.equal(hydratedLms.json.lms.studentProfile.email, "isolated.google@example.com");
+    } finally {
+      global.fetch = origFetch;
+    }
   });
 
   it("enforces /api/lms RBAC, sanitizes meetUrl, syncs enquiries, and persists cross-role workflows", async () => {
@@ -468,5 +564,99 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     const stuAfter = await request("/api/lms", { headers: { Cookie: stuCookie } });
     assert.equal(stuAfter.status, 200);
     assert.equal(stuAfter.json.lms.enrolments[0].status, "Approved");
+
+    // Cross-student IDOR & tampering protections in /api/lms
+    const stu2Signup = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "signup",
+        name: "Other Student",
+        email: "lms.student2@example.com",
+        role: "student",
+        password: "Password123!",
+        confirmPassword: "Password123!",
+        agreed: true,
+      }),
+    });
+    assert.equal(stu2Signup.status, 201);
+    const stu2Cookie = extractCookie(stu2Signup.headers, "rt_session");
+
+    const stu2Put = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: stu2Cookie },
+      body: JSON.stringify({
+        lms: {
+          studentProfile: { name: "LMS Student", email: "lms.student@example.com" },
+          auditEvents: [],
+          quizzes: [],
+          enrolments: [
+            {
+              id: "enr-spoof-1",
+              ownerId: "usr-admin-1",
+              studentName: "LMS Student",
+              email: "lms.student@example.com",
+              studentEmail: "lms.student@example.com",
+              course: "Revit Architecture / Structure / MEP",
+              status: "Approved",
+            },
+          ],
+          submissions: [
+            {
+              id: "sub-spoof-1",
+              student: "Other Student",
+              assignment: "A1",
+              fileName: "evil.pdf",
+              fileDataUrl: "data:image/svg+xml;base64,PHN2Zy8+",
+              score: 100,
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(stu2Put.status, 200);
+    assert.equal(stu2Put.json.lms.enrolments.length, 1);
+    assert.equal(stu2Put.json.lms.enrolments[0].id, "enr-spoof-1");
+    assert.equal(stu2Put.json.lms.enrolments[0].status, "Pending");
+    assert.equal(stu2Put.json.lms.enrolments[0].studentEmail, "lms.student2@example.com");
+    assert.notEqual(stu2Put.json.lms.enrolments[0].ownerId, "usr-admin-1");
+    assert.equal(stu2Put.json.lms.submissions[0].score, null);
+    assert.equal(stu2Put.json.lms.submissions[0].fileDataUrl, "");
+    assert.ok(stu2Put.json.lms.users.every((u) => u.email === "lms.student2@example.com"));
+
+    // Verify Student 1's enrolment is intact
+    const stu1Check = await request("/api/lms", { headers: { Cookie: stuCookie } });
+    assert.equal(stu1Check.status, 200);
+    assert.equal(stu1Check.json.lms.enrolments.length, 1);
+    assert.equal(stu1Check.json.lms.enrolments[0].id, "enr-test-1");
+
+    // Verify blog authorRole spoofing and reverting Published articles are blocked
+    const spoofBlog = await request("/api/blogs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({
+        title: "Role Spoof Attempt Article",
+        excerpt: "Testing that non-admin cannot claim Admin authorRole.",
+        content: "Sufficiently long engineering content body for testing blog authorization rules and transitions.",
+        authorRole: "Admin",
+        ownershipConfirmed: true,
+      }),
+    });
+    assert.equal(spoofBlog.status, 201);
+    assert.notEqual(spoofBlog.json.article.authorRole, "Admin");
+
+    const pubBlog = await request("/api/blogs", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({ id: spoofBlog.json.article.id, status: "Published" }),
+    });
+    assert.equal(pubBlog.status, 200);
+
+    const revertAttempt = await request("/api/blogs", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({ id: spoofBlog.json.article.id, status: "Draft" }),
+    });
+    assert.equal(revertAttempt.status, 403);
   });
 });

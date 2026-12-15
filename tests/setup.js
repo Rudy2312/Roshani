@@ -17,6 +17,14 @@
     currentSuite: null,
   };
 
+  function failAssertion(error) {
+    Tests.failed++;
+    Tests.failures.push(`${Tests.currentSuite}: ${error}`);
+    const errObj = new Error(error);
+    errObj.__recorded = true;
+    throw errObj;
+  }
+
   /**
    * Assert that a value is truthy
    * @param {*} value - The value to assert
@@ -26,10 +34,7 @@
   global.assertTrue = function (value, message) {
     Tests.total++;
     if (!value) {
-      Tests.failed++;
-      const error = `Assertion failed: ${message}`;
-      Tests.failures.push(`${Tests.currentSuite}: ${error}`);
-      throw new Error(error);
+      failAssertion(`Assertion failed: ${message}`);
     } else {
       Tests.passed++;
     }
@@ -44,10 +49,7 @@
   global.assertFalse = function (value, message) {
     Tests.total++;
     if (value) {
-      Tests.failed++;
-      const error = `Assertion failed: ${message}`;
-      Tests.failures.push(`${Tests.currentSuite}: ${error}`);
-      throw new Error(error);
+      failAssertion(`Assertion failed: ${message}`);
     } else {
       Tests.passed++;
     }
@@ -63,10 +65,7 @@
   global.assertEqual = function (actual, expected, message) {
     Tests.total++;
     if (actual !== expected) {
-      Tests.failed++;
-      const error = `Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}: ${message}`;
-      Tests.failures.push(`${Tests.currentSuite}: ${error}`);
-      throw new Error(error);
+      failAssertion(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}: ${message}`);
     } else {
       Tests.passed++;
     }
@@ -82,10 +81,7 @@
   global.assertNotEqual = function (actual, notExpected, message) {
     Tests.total++;
     if (actual === notExpected) {
-      Tests.failed++;
-      const error = `Expected not equal to ${JSON.stringify(notExpected)}: ${message}`;
-      Tests.failures.push(`${Tests.currentSuite}: ${error}`);
-      throw new Error(error);
+      failAssertion(`Expected not equal to ${JSON.stringify(notExpected)}: ${message}`);
     } else {
       Tests.passed++;
     }
@@ -100,10 +96,7 @@
   global.assertNull = function (value, message) {
     Tests.total++;
     if (value !== null) {
-      Tests.failed++;
-      const error = `Expected null, got ${JSON.stringify(value)}: ${message}`;
-      Tests.failures.push(`${Tests.currentSuite}: ${error}`);
-      throw new Error(error);
+      failAssertion(`Expected null, got ${JSON.stringify(value)}: ${message}`);
     } else {
       Tests.passed++;
     }
@@ -118,10 +111,7 @@
   global.assertNotNull = function (value, message) {
     Tests.total++;
     if (value === null) {
-      Tests.failed++;
-      const error = `Expected not null: ${message}`;
-      Tests.failures.push(`${Tests.currentSuite}: ${error}`);
-      throw new Error(error);
+      failAssertion(`Expected not null: ${message}`);
     } else {
       Tests.passed++;
     }
@@ -136,10 +126,7 @@
   global.assertUndefined = function (value, message) {
     Tests.total++;
     if (value !== undefined) {
-      Tests.failed++;
-      const error = `Expected undefined, got ${JSON.stringify(value)}: ${message}`;
-      Tests.failures.push(`${Tests.currentSuite}: ${error}`);
-      throw new Error(error);
+      failAssertion(`Expected undefined, got ${JSON.stringify(value)}: ${message}`);
     } else {
       Tests.passed++;
     }
@@ -153,13 +140,15 @@
    */
   global.assertThrows = function (fn, message) {
     Tests.total++;
+    let threw = false;
     try {
       fn();
-      Tests.failed++;
-      const error = `Expected function to throw: ${message}`;
-      Tests.failures.push(`${Tests.currentSuite}: ${error}`);
-      throw new Error(error);
-    } catch (err) {
+    } catch {
+      threw = true;
+    }
+    if (!threw) {
+      failAssertion(`Expected function to throw: ${message}`);
+    } else {
       Tests.passed++;
     }
   };
@@ -170,17 +159,31 @@
    * @param {Function} suiteFunction - Function containing test cases
    */
   let testQueue = Promise.resolve();
+  let activeSuite = { name: null, beforeEach: null, afterEach: null };
 
   /**
    * Define a test suite
    * @param {string} suiteName - Name of the test suite
    * @param {Function} suiteFunction - Function containing test cases
    */
-  global.describe = async function (suiteName, suiteFunction) {
-    Tests.currentSuite = suiteName;
-    console.log(`\n📋 ${suiteName}`);
-    await suiteFunction();
-    await testQueue;
+  global.describe = function (suiteName, suiteFunction) {
+    const prevSuite = activeSuite;
+    const suite = { name: suiteName, beforeEach: null, afterEach: null };
+    activeSuite = suite;
+    testQueue = testQueue.then(() => {
+      Tests.currentSuite = suite.name;
+      console.log(`\n📋 ${suite.name}`);
+    });
+    let res;
+    try {
+      res = suiteFunction();
+    } finally {
+      activeSuite = prevSuite;
+    }
+    if (res && typeof res.then === "function") {
+      testQueue = testQueue.then(() => res);
+    }
+    return testQueue;
   };
 
   /**
@@ -189,13 +192,25 @@
    * @param {Function} testFunction - Test implementation
    */
   global.it = function (testName, testFunction) {
+    const suite = activeSuite;
     testQueue = testQueue.then(async () => {
+      Tests.currentSuite = suite.name;
       try {
+        if (suite.beforeEach) await suite.beforeEach();
         await testFunction();
         console.log(`  ✓ ${testName}`);
       } catch (err) {
+        if (!err || !err.__recorded) {
+          Tests.total++;
+          Tests.failed++;
+          Tests.failures.push(`${suite.name}: ${err && err.message ? err.message : String(err)}`);
+        }
         console.error(`  ✗ ${testName}`);
-        console.error(`    Error: ${err.message}`);
+        console.error(`    Error: ${err && err.message ? err.message : String(err)}`);
+      } finally {
+        if (suite.afterEach) {
+          try { await suite.afterEach(); } catch {}
+        }
       }
     });
     return testQueue;
@@ -206,8 +221,7 @@
    * @param {Function} setupFunction - Setup implementation
    */
   global.beforeEach = function (setupFunction) {
-    // Store for future use if needed
-    Tests.beforeEach = setupFunction;
+    activeSuite.beforeEach = setupFunction;
   };
 
   /**
@@ -215,8 +229,7 @@
    * @param {Function} teardownFunction - Teardown implementation
    */
   global.afterEach = function (teardownFunction) {
-    // Store for future use if needed
-    Tests.afterEach = teardownFunction;
+    activeSuite.afterEach = teardownFunction;
   };
 
   /**

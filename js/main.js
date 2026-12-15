@@ -15,6 +15,7 @@
     KEY_FEATURES,
     generateArtSvg,
   } = RT;
+  const esc = RT.escapeHtml || ((s) => String(s));
 
   const { PDM, AEC, SPECIAL } = CATEGORIES;
   let activeCategory = "All";
@@ -67,6 +68,7 @@
       crossLogoTone: "dark",
       ribbonGap: 0,
       crossMirror: true,
+      crossOnTop: true,
       shape: "wave",
       speed: 62,
       direction: "forward",
@@ -81,6 +83,8 @@
       ribbon: true,
       ribbonColor: "#244C3A",
       ribbonWidth: 60,
+      itemHeight: 32,
+      logoMaxWidth: 120,
       edgeFade: 0,
       cross: true,
       crossColor: "#C96B50",
@@ -136,17 +140,17 @@
             ? RT.COURSE_IMAGES[c[0]]
             : c[0]
           ).replace(/\.[^.]+$/, "");
-          const thumbSrc = `/assets/images/courses/${imgBase}.jpg`;
+          const thumbSrc = `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
           return `<article class="cc rv in">
-            <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${c[1]} course details"></a>
-            <div class="th"><img src="${thumbSrc}" data-b="${imgBase}" data-n="0" onerror="RT.courseImgFallback(this)" alt="${c[1]}" loading="lazy"></div>
+            <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${esc(c[1])} course details"></a>
+            <div class="th"><img src="${thumbSrc}" data-b="${esc(imgBase)}" data-n="0" onerror="RT.courseImgFallback(this)" alt="${esc(c[1])}" loading="lazy"></div>
             <div class="cb">
-              <small>${c[2]}</small>
-              <h3>${c[1]}</h3>
-              <p>${c[3]}</p>
-              <div class="tp">${c[4].map((t) => `<span>${t}</span>`).join("")}</div>
+              <small>${esc(c[2])}</small>
+              <h3>${esc(c[1])}</h3>
+              <p>${esc(c[3])}</p>
+              <div class="tp">${c[4].map((t) => `<span>${esc(t)}</span>`).join("")}</div>
               <div class="ac">
-                <a class="btn" href="/contact?enquiry=course&course=${c[0]}" data-route="/contact" data-course-slug="${c[0]}">Enquire Now</a>
+                <a class="btn" href="/contact?enquiry=course&course=${encodeURIComponent(c[0])}" data-route="/contact" data-course-slug="${esc(c[0])}">Enquire Now</a>
               </div>
             </div>
           </article>`;
@@ -457,15 +461,17 @@
       const res = await postEnquiry(type, data);
       form.reset();
       form.dataset.type = (form.elements.enquiryType?.value || "course").trim();
+      const courseTypeField = $("#iq-course-type-field");
       const courseWrap = $("#iq-course-wrap");
       const serviceWrap = $("#iq-service-wrap");
+      if (courseTypeField) courseTypeField.style.display = "";
       if (courseWrap) courseWrap.style.display = "none";
       if (serviceWrap) serviceWrap.style.display = "none";
       if (form.elements.course) form.elements.course.innerHTML = '<option value="">Choose a course\u2026</option>';
       if (form.elements.service) form.elements.service.innerHTML = '<option value="">Select a service\u2026</option>';
-      if (status) status.innerHTML = `<div class="ok">${res.message || 'Thank you. We\u2019ll be in touch soon.'}</div>`;
+      if (status) status.innerHTML = `<div class="ok">${esc(res.message || 'Thank you. We\u2019ll be in touch soon.')}</div>`;
     } catch (err) {
-      if (status) status.innerHTML = `<div class="er">${err.message || 'Something went wrong. Please try again.'}</div>`;
+      if (status) status.innerHTML = `<div class="er">${esc(err.message || 'Something went wrong. Please try again.')}</div>`;
     } finally {
       btn.disabled    = false;
       btn.textContent = 'Send Enquiry';
@@ -759,6 +765,7 @@
         history.replaceState(null, "", "/dashboard");
         path = "/dashboard";
       } else {
+        if (RT.hasInitialAuthState && RT.hasInitialAuthState()) return;
         if (RT.openAuthScreen) RT.openAuthScreen(path === "/signup" ? "signup" : "login");
         return;
       }
@@ -859,6 +866,7 @@
 
     // Default: Homepage /
     $("#main").style.display = "";
+    if (RT.wakeToolsShowcase) RT.wakeToolsShowcase();
     window.scrollTo({ top: 0, behavior: "instant" });
     document.title = "Roshani Technologies – CAD, BIM & Product Design Training, Vadodara";
   }
@@ -991,12 +999,34 @@
     const bar = $("#tools-bar");
     if (!pin || !hole || !track || !bar) return;
 
+    const mainEl = $("#main");
+    let pinVisible = !("IntersectionObserver" in window);
+    let rafId = 0;
+
+    function shouldPause() {
+      if (document.hidden) return true;
+      if (document.body.classList.contains("gate-on")) return true;
+      if (mainEl && mainEl.style.display === "none") return true;
+      return !pinVisible;
+    }
+
+    function wake() {
+      if (!rafId && !shouldPause()) {
+        rafId = requestAnimationFrame(frame);
+      }
+    }
+
+    RT.wakeToolsShowcase = wake;
+    document.addEventListener("visibilitychange", wake);
+
     const visEls = Array.from(pin.querySelectorAll(".vis"));
     if ("IntersectionObserver" in window) {
       const visObserver = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
+            pinVisible = entry.isIntersecting;
             visEls.forEach((v) => v.classList.toggle("off", !entry.isIntersecting));
+            if (pinVisible) wake();
           });
         },
         { threshold: 0.02 }
@@ -1030,7 +1060,7 @@
       }
     } catch {}
 
-    function frame() {
+    function applyFrame() {
       const r = pin.getBoundingClientRect();
       const h = window.innerHeight || 1;
       const w = window.innerWidth || 1;
@@ -1048,11 +1078,17 @@
       const tx = w * (1 - Math.min(cur / 0.2, 1)) - hp2 * dist;
       track.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
       bar.style.width = `${(hp2 * 100).toFixed(2)}%`;
-
-      requestAnimationFrame(frame);
     }
 
-    requestAnimationFrame(frame);
+    function frame() {
+      rafId = 0;
+      if (shouldPause()) return;
+      applyFrame();
+      rafId = requestAnimationFrame(frame);
+    }
+
+    applyFrame();
+    wake();
   }
 
   /* --------------------------------------------------------------------------

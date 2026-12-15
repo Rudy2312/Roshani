@@ -27,13 +27,22 @@ const ACCOUNT_LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
  * Extract client IP from forwarded headers or socket.
  */
 function getClientIp(req) {
-  const xff = req && req.headers && req.headers["x-forwarded-for"];
-  if (typeof xff === "string" && xff.trim()) {
-    return xff.split(",")[0].trim().slice(0, 64);
+  if (process.env.VERCEL) {
+    const vercelIp = req && req.headers && req.headers["x-vercel-forwarded-for"];
+    if (typeof vercelIp === "string" && vercelIp.trim()) {
+      return vercelIp.split(",")[0].trim().slice(0, 64);
+    }
+    return (req && req.socket && req.socket.remoteAddress) || "127.0.0.1";
   }
-  const realIp = req && req.headers && req.headers["x-real-ip"];
-  if (typeof realIp === "string" && realIp.trim()) {
-    return realIp.trim().slice(0, 64);
+  if (process.env.TRUST_PROXY === "1") {
+    const xff = req && req.headers && req.headers["x-forwarded-for"];
+    if (typeof xff === "string" && xff.trim()) {
+      return xff.split(",")[0].trim().slice(0, 64);
+    }
+    const realIp = req && req.headers && req.headers["x-real-ip"];
+    if (typeof realIp === "string" && realIp.trim()) {
+      return realIp.trim().slice(0, 64);
+    }
   }
   return (req && req.socket && req.socket.remoteAddress) || "127.0.0.1";
 }
@@ -64,6 +73,8 @@ function applySecurityHeaders(req, res, options = {}) {
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: https: blob:",
+        "frame-src 'self' data: blob:",
+        "object-src 'none'",
         "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com",
         "frame-ancestors 'none'",
         "base-uri 'self'",
@@ -254,12 +265,16 @@ function timingSafeStringEqual(a, b) {
  * Validate Host header against safe hostname[:port] format to prevent Host Header Injection.
  */
 function getSafeOriginFromRequest(req) {
-  const protoRaw = String((req && req.headers && req.headers["x-forwarded-proto"]) || "http")
+  const trustProxy = Boolean(process.env.VERCEL || process.env.TRUST_PROXY === "1");
+  const protoRaw = String(
+    (req && req.headers && req.headers["x-forwarded-proto"]) || (process.env.VERCEL ? "https" : "http")
+  )
     .split(",")[0]
     .trim()
     .toLowerCase();
   const proto = protoRaw === "https" ? "https" : "http";
-  const rawHost = String((req && req.headers && req.headers.host) || "localhost:4000").trim();
+  const forwardedHost = trustProxy && req && req.headers ? String(req.headers["x-forwarded-host"] || "").split(",")[0].trim() : "";
+  const rawHost = String(forwardedHost || (req && req.headers && req.headers.host) || "localhost:4000").trim();
   const safeHost = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : "localhost:4000";
   return `${proto}://${safeHost}`;
 }

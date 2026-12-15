@@ -14,7 +14,12 @@
   let maskedEmail = "";       // e.g. "j***n@gmail.com"
   let otpTtlSeconds = 300;    // countdown seed from server
   let infoBanner = "";
+  let initialError = "";
   let oauthConfig = { google: false, apple: false };
+  let oauthConfigLoaded = false;
+  let authInitHandledQuery = false;
+  let isSubmitting = false;
+  let otpCountdownTimer = null;
 
   const ICON_EMAIL = `<svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="16" cy="16" r="4"/><path d="M20 16v1.5a2.5 2.5 0 0 0 5 0V16a9 9 0 1 0-3.5 7.1"/></svg>`;
   const ICON_LOCK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
@@ -123,9 +128,15 @@
   }
 
   function closeGate(navigateHome) {
+    authInitHandledQuery = false;
+    if (otpCountdownTimer) {
+      clearInterval(otpCountdownTimer);
+      otpCountdownTimer = null;
+    }
     if (!gateEl) return;
     gateEl.classList.add("out");
     document.body.classList.remove("gate-on");
+    if (RT.wakeToolsShowcase) RT.wakeToolsShowcase();
     setTimeout(() => {
       if (gateEl) gateEl.classList.remove("open", "out");
       if (navigateHome && RT.navigate) RT.navigate("/");
@@ -155,6 +166,10 @@
   }
 
   function renderAuthBox() {
+    if (otpCountdownTimer) {
+      clearInterval(otpCountdownTimer);
+      otpCountdownTimer = null;
+    }
     const box = $("#gBox");
     if (!box) return;
 
@@ -174,12 +189,12 @@
         <h2 class="auth-card-title">Welcome back</h2>
         <p class="auth-card-sub">Sign in to your Roshani Technologies account</p>
         ${bannerHtml}
-        <form id="gf" class="auth-form" novalidate>
+        <form id="gf" class="auth-form" novalidate autocomplete="off">
           <div class="auth-field">
             <label class="auth-field-label" for="gLoginEmail">Email</label>
             <div class="auth-input-group">
               <span class="auth-input-icon">${ICON_EMAIL}</span>
-              <input id="gLoginEmail" name="email" type="email" placeholder="Enter your Email" autocomplete="email">
+              <input id="gLoginEmail" name="email" type="email" value="" placeholder="Enter your Email" autocomplete="off" readonly data-no-autofill="1">
             </div>
           </div>
 
@@ -187,7 +202,7 @@
             <label class="auth-field-label" for="gLoginPw">Password</label>
             <div class="auth-input-group">
               <span class="auth-input-icon">${ICON_LOCK}</span>
-              <input id="gLoginPw" name="password" type="password" placeholder="Enter your Password" autocomplete="current-password">
+              <input id="gLoginPw" name="password" type="password" value="" placeholder="Enter your Password" autocomplete="new-password" readonly data-no-autofill="1">
               <button type="button" class="auth-eye" data-eye="gLoginPw">Show</button>
             </div>
           </div>
@@ -319,7 +334,7 @@
           <div class="auth-field">
             <label class="auth-field-label" for="gResetCode">Reset Code</label>
             <div class="auth-input-group">
-              <input id="gResetCode" name="code" placeholder="6-character code">
+              <input id="gResetCode" name="code" placeholder="6 or 8-digit code" autocomplete="one-time-code">
             </div>
           </div>
           <div class="auth-field">
@@ -357,7 +372,7 @@
       bodyHtml = `
         ${topNav}
         <h2 class="auth-card-title">Verify Your Login</h2>
-        <p class="auth-card-sub">A 6-digit verification code was sent to <strong>${escapeHtml(maskedEmail)}</strong>.</p>
+        <p class="auth-card-sub">A verification code was sent to <strong>${escapeHtml(maskedEmail)}</strong>.</p>
         ${bannerHtml}
         <form id="gf" class="auth-form" novalidate autocomplete="off">
           <div class="auth-field">
@@ -368,8 +383,8 @@
                 name="otp"
                 type="text"
                 inputmode="numeric"
-                pattern="[0-9]{6}"
-                maxlength="6"
+                pattern="[0-9]{6,8}"
+                maxlength="8"
                 placeholder="——  ——  ——"
                 autocomplete="one-time-code"
                 style="letter-spacing:0.3em;font-size:1.3rem;font-weight:700;text-align:center;"
@@ -396,10 +411,22 @@
 
     box.querySelectorAll("[data-gview]").forEach((btn) => {
       btn.onclick = () => {
+        authInitHandledQuery = false;
         infoBanner = "";
+        initialError = "";
         currentView = btn.dataset.gview;
         renderAuthBox();
       };
+    });
+
+    box.querySelectorAll("[data-no-autofill]").forEach((input) => {
+      input.value = "";
+      const unlock = () => {
+        if (input.hasAttribute("readonly")) input.removeAttribute("readonly");
+      };
+      input.addEventListener("pointerdown", unlock, { once: true });
+      input.addEventListener("focus", unlock, { once: true });
+      input.addEventListener("keydown", unlock, { once: true });
     });
 
     box.querySelectorAll("[data-eye]").forEach((btn) => {
@@ -413,33 +440,52 @@
     });
 
     const errEl = $("#gErr");
+    if (errEl && initialError) {
+      errEl.textContent = initialError;
+      initialError = "";
+    }
     box.querySelectorAll("[data-oauth]").forEach((btn) => {
       btn.onclick = async () => {
+        if (btn.disabled) return;
         const provider = btn.dataset.oauth;
         if (errEl) errEl.textContent = "";
-        try {
-          const res = await fetch("/api/auth");
-          const data = await res.json();
-          if (data && data.oauth) oauthConfig = data.oauth;
-        } catch {
-          // Keep existing oauthConfig
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+
+        if (!oauthConfigLoaded) {
+          try {
+            const res = await fetch("/api/auth");
+            const data = await res.json();
+            if (res.ok && data && data.oauth) {
+              oauthConfig = data.oauth;
+              oauthConfigLoaded = true;
+            }
+          } catch {
+            // Keep existing oauthConfig
+          }
         }
 
         if (provider === "google") {
           if (oauthConfig.google) {
+            btn.textContent = "Redirecting…";
             window.location.href = "/api/auth?provider=google";
+            return;
           } else if (errEl) {
             errEl.textContent =
               "Google Sign-In is not configured on this server. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel Environment Variables (or .env locally).";
           }
         } else if (provider === "apple") {
           if (oauthConfig.apple) {
+            btn.textContent = "Redirecting…";
             window.location.href = "/api/auth?provider=apple";
+            return;
           } else if (errEl) {
             errEl.textContent =
               "Apple Sign-In is not configured on this server. Add APPLE_CLIENT_ID in Vercel Environment Variables (or .env locally).";
           }
         }
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
       };
     });
 
@@ -453,20 +499,20 @@
 
     // OTP screen: countdown timer
     if (currentView === "otp") {
-      let _countdownTimer = null;
       const startCountdown = (seconds) => {
-        clearInterval(_countdownTimer);
+        if (otpCountdownTimer) clearInterval(otpCountdownTimer);
         const countEl = $("#gOtpCountdown");
         const timerEl = $("#gOtpTimer");
         const verifyBtn = $("#gOtpVerifyBtn");
         let remaining = seconds;
         const tick = () => {
-          if (!countEl) { clearInterval(_countdownTimer); return; }
+          if (!countEl) { clearInterval(otpCountdownTimer); otpCountdownTimer = null; return; }
           const m = String(Math.floor(remaining / 60)).padStart(2, "0");
           const s = String(remaining % 60).padStart(2, "0");
           countEl.textContent = `${m}:${s}`;
           if (remaining <= 0) {
-            clearInterval(_countdownTimer);
+            clearInterval(otpCountdownTimer);
+            otpCountdownTimer = null;
             if (timerEl) timerEl.textContent = "This code has expired. Please request a new one.";
             if (verifyBtn) {
               verifyBtn.disabled = true;
@@ -476,20 +522,20 @@
           remaining--;
         };
         tick();
-        _countdownTimer = setInterval(tick, 1000);
+        otpCountdownTimer = setInterval(tick, 1000);
       };
       startCountdown(otpTtlSeconds);
 
-      // Auto-filter: digits only, auto-submit at 6 digits
+      // Auto-filter: digits only (6-8 digit Supabase OTP)
       const otpInput = $("#gOtpInput");
       if (otpInput) {
         otpInput.focus();
         otpInput.addEventListener("input", () => {
-          otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 6);
+          otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 8);
         });
         otpInput.addEventListener("paste", (e) => {
           e.preventDefault();
-          const pasted = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "").slice(0, 6);
+          const pasted = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "").slice(0, 8);
           otpInput.value = pasted;
         });
       }
@@ -533,8 +579,14 @@
       btn.onclick = () => {
         const emailInput = $("#gLoginEmail");
         const pwInput = $("#gLoginPw");
-        if (emailInput) emailInput.value = btn.dataset.demoEmail || "";
-        if (pwInput) pwInput.value = btn.dataset.demoPw || "";
+        if (emailInput) {
+          emailInput.removeAttribute("readonly");
+          emailInput.value = btn.dataset.demoEmail || "";
+        }
+        if (pwInput) {
+          pwInput.removeAttribute("readonly");
+          pwInput.value = btn.dataset.demoPw || "";
+        }
         if (typeof form.requestSubmit === "function") {
           form.requestSubmit();
         } else {
@@ -567,10 +619,28 @@
 
     form.onsubmit = async (e) => {
       e.preventDefault();
+      if (isSubmitting) return;
       if (errEl) errEl.textContent = "";
       const data = Object.fromEntries(new FormData(form));
       const submitBtn = form.querySelector('button[type="submit"]');
-      if (submitBtn) submitBtn.disabled = true;
+      const submitLabelEl = submitBtn ? (submitBtn.querySelector("span") || submitBtn) : null;
+      const originalSubmitText = submitLabelEl ? submitLabelEl.textContent : "";
+      const loadingLabels = {
+        login: "Signing in…",
+        otp: "Verifying…",
+        signup: "Creating account…",
+        forgot: "Sending code…",
+        reset: "Updating password…",
+        verify: "Verifying…",
+      };
+      isSubmitting = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.setAttribute("aria-busy", "true");
+        if (submitLabelEl && loadingLabels[currentView]) {
+          submitLabelEl.textContent = loadingLabels[currentView];
+        }
+      }
 
       try {
         if (currentView === "login") {
@@ -647,9 +717,7 @@
           const out = await res.json();
           if (!res.ok) throw new Error(out.error || "Could not send reset code.");
           pendingVerifyEmail = (data.email || "").trim().toLowerCase();
-          infoBanner = out.resetCode
-            ? `Reset code generated: ${out.resetCode} (valid 15 minutes).`
-            : out.message;
+          infoBanner = out.message || "If an account exists for this email, a password reset code has been sent.";
           currentView = "reset";
           renderAuthBox();
         } else if (currentView === "reset") {
@@ -688,7 +756,14 @@
       } catch (err) {
         if (errEl) errEl.textContent = err.message;
       } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        isSubmitting = false;
+        if (submitBtn && submitBtn.isConnected) {
+          submitBtn.disabled = false;
+          submitBtn.removeAttribute("aria-busy");
+          if (submitLabelEl && originalSubmitText) {
+            submitLabelEl.textContent = originalSubmitText;
+          }
+        }
       }
     };
   }
@@ -705,6 +780,7 @@
 
   RT.openAuthScreen = openAuthScreen;
   RT.closeAuthScreen = () => closeGate(false);
+  RT.hasInitialAuthState = () => authInitHandledQuery;
   RT.logoutUser = logoutUser;
   RT.updateNavAuthUI = updateNavAuthUI;
   RT.getDashboardUrl = getDashboardUrl;
@@ -712,27 +788,50 @@
   async function initAuthState() {
     updateNavAuthUI();
 
-    // Handle Google OAuth → OTP redirect
+    // Handle Google OAuth / OTP redirects
     const params = new URLSearchParams(window.location.search);
     if (params.get("otp_pending") === "1") {
+      authInitHandledQuery = true;
       pendingToken = params.get("pt") || "";
       maskedEmail = params.get("em") || "";
       otpTtlSeconds = 300;
-      infoBanner = `A verification code has been sent to ${escapeHtml(maskedEmail)}.`;
-      // Clean query params from URL without page reload
       history.replaceState({}, "", window.location.pathname);
-      openAuthScreen("otp", "");
+      openAuthScreen("otp", `A verification code has been sent to ${maskedEmail}.`);
     }
 
     if (params.get("otp_error")) {
-      openAuthScreen("login", "Verification failed. Please try signing in again.");
+      authInitHandledQuery = true;
+      initialError =
+        params.get("otp_error") === "rate_limited"
+          ? `Too many verification requests. Please wait ${params.get("retry") || "a few"}s and try again.`
+          : "Verification failed. Please try signing in again.";
       history.replaceState({}, "", window.location.pathname);
+      openAuthScreen("login");
+    }
+
+    const oauthError = params.get("oauth_error");
+    if (oauthError) {
+      authInitHandledQuery = true;
+      const oauthMessages = {
+        invalid_state: "Google sign-in session expired or invalid. Please try again.",
+        google_token_failed: "Could not complete Google authentication. Please try again.",
+        google_no_email: "Google account did not provide an email address.",
+        account_suspended: "This account has been suspended. Contact an administrator.",
+        access_denied: "Google sign-in was cancelled.",
+        otp_email_failed: "Unable to send verification email. Please check email settings.",
+      };
+      initialError = oauthMessages[oauthError] || `Google sign-in failed (${oauthError}). Please try again.`;
+      history.replaceState({}, "", window.location.pathname);
+      openAuthScreen("login");
     }
 
     try {
-      const res = await fetch("/api/auth");
+      const res = await fetch("/api/auth", { cache: "no-store" });
       const data = await res.json();
-      if (data && data.oauth) oauthConfig = data.oauth;
+      if (res.ok && data && data.oauth) {
+        oauthConfig = data.oauth;
+        oauthConfigLoaded = true;
+      }
       if (data && data.authenticated && data.user) {
         RT.currentUser = data.user;
         updateNavAuthUI();
@@ -742,6 +841,12 @@
       // Offline fallback
     }
   }
+
+  window.addEventListener("pageshow", (ev) => {
+    if (ev.persisted && gateEl && gateEl.classList.contains("open")) {
+      renderAuthBox();
+    }
+  });
 
   initAuthState();
 })(window.RT);

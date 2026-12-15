@@ -223,7 +223,17 @@
   opacity: 0.85;
 }
 
-.auth-card .auth-input-group input:-webkit-autofill,
+.auth-card .auth-input-group input::-ms-reveal,
+.auth-card .auth-input-group input::-ms-clear {
+  display: none;
+}
+
+.auth-card .auth-input-group input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 100px #F6F0E4 inset !important;
+  -webkit-text-fill-color: #292722 !important;
+  caret-color: #292722;
+}
+
 .auth-card .auth-input-group input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 100px #FFFDF7 inset !important;
   -webkit-text-fill-color: #292722 !important;
@@ -425,4 +435,30 @@
   font-weight: 700;
   color: #C96B50;
   font-variant-numeric: tabular-nums;
+}
+
+/* Use native OS cursor and suspend hidden page painting when the login screen is open */
+body.gate-on {
+  cursor: auto !important;
+}
+
+body.gate-on #cur,
+body.gate-on #cr {
+  display: none !important;
+}
+
+body.gate-on a,
+body.gate-on button,
+body.gate-on label,
+body.gate-on [role="button"],
+body.gate-on .btn {
+  cursor: pointer !important;
+}
+
+body.gate-on #main,
+body.gate-on #hd,
+body.gate-on footer,
+body.gate-on #top {
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
