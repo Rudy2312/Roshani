@@ -237,6 +237,11 @@ module.exports = async function handler(req, res) {
       const status = parseErr.message === "Payload too large" ? 413 : 400;
       return sendJson(res, status, { error: parseErr.message }, req);
     }
+    const globalRl = checkRateLimit(req, res, "auth-global", { max: 40, windowMs: 15 * 60 * 1000 });
+    if (!globalRl.allowed) {
+      return sendJson(res, 429, { error: `Too many requests. Try again in ${globalRl.retryAfterSeconds}s.` }, req);
+    }
+
     const action = String(body.action || "").trim();
 
     if (action === "logout") {

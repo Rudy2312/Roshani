@@ -27,12 +27,14 @@ const ACCOUNT_LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
  * Extract client IP from forwarded headers or socket.
  */
 function getClientIp(req) {
-  const trustProxy = Boolean(process.env.VERCEL || process.env.TRUST_PROXY === "1");
-  if (trustProxy) {
+  if (process.env.VERCEL) {
     const vercelIp = req && req.headers && req.headers["x-vercel-forwarded-for"];
     if (typeof vercelIp === "string" && vercelIp.trim()) {
       return vercelIp.split(",")[0].trim().slice(0, 64);
     }
+    return (req && req.socket && req.socket.remoteAddress) || "127.0.0.1";
+  }
+  if (process.env.TRUST_PROXY === "1") {
     const xff = req && req.headers && req.headers["x-forwarded-for"];
     if (typeof xff === "string" && xff.trim()) {
       return xff.split(",")[0].trim().slice(0, 64);
@@ -72,7 +74,7 @@ function applySecurityHeaders(req, res, options = {}) {
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: https: blob:",
         "frame-src 'self' data: blob:",
-        "object-src 'self' data: blob:",
+        "object-src 'none'",
         "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com",
         "frame-ancestors 'none'",
         "base-uri 'self'",
