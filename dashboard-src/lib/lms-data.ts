@@ -155,7 +155,7 @@ export interface SupportTicketItem {
   subject: string;
   message: string;
   createdAt: string;
-  status: "Open" | "In Progress" | "Resolved";
+  status: "Open" | "In Progress" | "Resolved" | "Obsolete";
   adminNote?: string;
 }
 

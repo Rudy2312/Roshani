@@ -1901,6 +1901,7 @@ export default function FacultyDashboardClient() {
                   <input
                     type="date"
                     required
+                    min={new Date().toLocaleDateString("en-CA")}
                     value={lecDate}
                     onChange={(e) => setLecDate(e.target.value)}
                     className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
@@ -2119,6 +2120,7 @@ export default function FacultyDashboardClient() {
                   <input
                     type="date"
                     required
+                    min={new Date().toLocaleDateString("en-CA")}
                     value={asgDueDate}
                     onChange={(e) => setAsgDueDate(e.target.value)}
                     className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"

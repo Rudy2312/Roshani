@@ -147,7 +147,7 @@ export default function AdminDashboardPage() {
   // Support Ticket Reply Modal
   const [replyTicket, setReplyTicket] = useState<SupportTicketItem | null>(null);
   const [ticketReplyDraft, setTicketReplyDraft] = useState("");
-  const [ticketStatusDraft, setTicketStatusDraft] = useState<"Open" | "In Progress" | "Resolved">("In Progress");
+  const [ticketStatusDraft, setTicketStatusDraft] = useState<"Open" | "In Progress" | "Resolved" | "Obsolete">("In Progress");
 
   // Website CMS Modal (Add or Edit)
   const [cmsModalOpen, setCmsModalOpen] = useState(false);
@@ -2402,15 +2402,6 @@ export default function AdminDashboardPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                        t.status === "Resolved"
-                          ? "bg-[#244C3A]/15 text-[#244C3A]"
-                          : "bg-[#C96B50] text-[#FFFFFF]"
-                      }`}
-                    >
-                      {t.status}
-                    </span>
                     <button
                       type="button"
                       onClick={() => {
@@ -2418,9 +2409,13 @@ export default function AdminDashboardPage() {
                         setTicketReplyDraft(t.adminNote ?? "");
                         setTicketStatusDraft(t.status);
                       }}
-                      className="rounded-full bg-[#244C3A] px-3 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                      className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition hover:opacity-90 ${
+                        t.status === "Resolved"
+                          ? "bg-[#244C3A]/15 text-[#244C3A]"
+                          : "bg-[#C96B50] text-[#FFFFFF]"
+                      }`}
                     >
-                      Respond / Update
+                      {t.status}
                     </button>
                     <button
                       type="button"
@@ -4034,17 +4029,23 @@ export default function AdminDashboardPage() {
             <p className="mt-1 text-xs text-[#244C3A]/80">
               {replyTicket.subject} &middot; {replyTicket.submittedBy}
             </p>
+            <div className="mt-3 rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-3 text-xs text-[#003B3B]">
+              <div className="text-[11px] font-semibold text-[#244C3A]/75">
+                {replyTicket.role.toUpperCase()} Query &middot; {replyTicket.createdAt}
+              </div>
+              <p className="mt-1 leading-relaxed">{replyTicket.message}</p>
+            </div>
             <div className="mt-4 space-y-3 text-xs">
               <div>
                 <label className="mb-1 block font-semibold text-[#003B3B]">Status</label>
                 <select
                   value={ticketStatusDraft}
                   onChange={(e) =>
-                    setTicketStatusDraft(e.target.value as "Open" | "In Progress" | "Resolved")
+                    setTicketStatusDraft(e.target.value as "Open" | "In Progress" | "Resolved" | "Obsolete")
                   }
                   className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                 >
-                  <option value="Open">Open</option>
+                  <option value="Obsolete">Obsolete</option>
                   <option value="In Progress">In Progress</option>
                   <option value="Resolved">Resolved</option>
                 </select>
