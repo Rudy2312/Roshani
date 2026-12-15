@@ -1095,6 +1095,11 @@ function getSupabaseConfig() {
   const secret = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   const isProd = isProductionRuntime();
 
+  // Explicit local-only mode must not validate or connect to Supabase storage.
+  if (!isProd && process.env.ROSHANI_LOCAL_ONLY === "1") {
+    return { baseUrl: "", secret: "" };
+  }
+
   if (baseUrl && !secret) {
     throw new Error("Incomplete Supabase configuration: SUPABASE_URL is set but SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is missing.");
   }
@@ -1122,7 +1127,7 @@ function getSupabaseConfig() {
 
 function buildSupabaseHeaders(secret, extra = {}) {
   const headers = { apikey: secret, ...extra };
-  if (!String(secret || "").startsWith("sb_secret_")) {
+  if (secret && !String(secret).startsWith("sb_")) {
     headers.Authorization = `Bearer ${secret}`;
   }
   return headers;

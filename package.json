@@ -16,7 +16,6 @@
   "private": true,
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
-    "nodemailer": "^10.6.3",
     "three": "^0.187.0"
   }
 }
