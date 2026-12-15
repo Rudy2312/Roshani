@@ -16,7 +16,11 @@ const {
   readBody,
   sendJson,
 } = require("./_lib/auth");
-const { sendResetEmail, isMailerConfigured } = require("./_lib/mailer");
+const {
+  isSupabaseAuthConfigured,
+  sendPasswordResetOtp,
+  verifyPasswordResetOtp,
+} = require("./_lib/supabase-auth");
 const {
   checkRateLimit,
   validateOrigin,
@@ -454,31 +458,55 @@ module.exports = async function handler(req, res) {
       const email = sanitizePlainText(body.email, 254).toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Enter a valid email address." }, req);
 
+      const supabaseConfigured = isSupabaseAuthConfigured();
       const offlineTestFallback =
         process.env.ROSHANI_LOCAL_ONLY === "1" &&
         !process.env.VERCEL &&
         process.env.NODE_ENV !== "production";
-      if (!offlineTestFallback && !isMailerConfigured()) {
+      if (!supabaseConfigured && !offlineTestFallback) {
         return sendJson(res, 503, {
-          error: "Password reset email is not configured on this server. Set EMAIL_USER and EMAIL_PASS in environment variables.",
+          error: "Password reset email is not configured on this server. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY).",
         }, req);
       }
 
       const user = db.users.find((u) => u.email === email);
       if (user && user.status !== "suspended") {
-        const resetToken = crypto.randomBytes(3).toString("hex").toUpperCase();
-        user.resetToken = resetToken;
-        user.resetExpires = Date.now() + 15 * 60 * 1000;
-        user.resetAttempts = 0;
-        delete user.resetLockedUntil;
-        await saveDb(db, { syncTables: [] });
-        try {
-          await sendResetEmail(email, user.name, resetToken);
-        } catch (mailErr) {
-          console.error("Reset email send error:", mailErr.message);
-          return sendJson(res, 502, {
-            error: "Unable to send password reset email right now. Please check SMTP configuration.",
-          }, req);
+        if (supabaseConfigured) {
+          const resetSend = await sendPasswordResetOtp(email, {
+            name: user.name,
+            role: user.role,
+          });
+          if (!resetSend.ok) {
+            if (resetSend.rateLimited) {
+              return sendJson(res, 429, {
+                error: `Too many reset requests. Try again in ${resetSend.retryAfterSeconds}s.`,
+              }, req);
+            }
+            if (resetSend.status === 503) {
+              return sendJson(res, 503, { error: resetSend.error }, req);
+            }
+            console.error("Supabase reset email send error:", resetSend.error);
+            return sendJson(res, 502, {
+              error: "Unable to send password reset email right now. Please check Supabase Auth Custom SMTP configuration.",
+            }, req);
+          }
+
+          user.resetDeliveryMethod = "supabase";
+          user.resetVerifyType = resetSend.verifyType || "recovery";
+          user.resetExpires = Date.now() + 15 * 60 * 1000;
+          user.resetAttempts = 0;
+          delete user.resetToken;
+          delete user.resetLockedUntil;
+          await saveDb(db, { syncTables: [] });
+        } else {
+          const resetToken = crypto.randomBytes(3).toString("hex").toUpperCase();
+          user.resetDeliveryMethod = "local-test";
+          user.resetToken = resetToken;
+          user.resetExpires = Date.now() + 15 * 60 * 1000;
+          user.resetAttempts = 0;
+          delete user.resetVerifyType;
+          delete user.resetLockedUntil;
+          await saveDb(db, { syncTables: [] });
         }
       }
 
@@ -501,13 +529,16 @@ module.exports = async function handler(req, res) {
       if (newPassword.length < 6 || newPassword.length > 128) return sendJson(res, 400, { error: "New password must be between 6 and 128 characters." }, req);
 
       const user = db.users.find((u) => u.email === email);
-      if (!user || !user.resetToken || Date.now() > (user.resetExpires || 0)) {
+      if (!user || user.status === "suspended" || Date.now() > (user.resetExpires || 0)) {
         return sendJson(res, 400, { error: "Invalid or expired reset code." }, req);
       }
-      if (!code || !timingSafeStringEqual(user.resetToken, code)) {
+
+      const recordInvalidResetAttempt = async () => {
         user.resetAttempts = (user.resetAttempts || 0) + 1;
         if (user.resetAttempts >= 5) {
           delete user.resetToken;
+          delete user.resetDeliveryMethod;
+          delete user.resetVerifyType;
           delete user.resetExpires;
           delete user.resetAttempts;
           await saveDb(db, { syncTables: [] });
@@ -515,6 +546,35 @@ module.exports = async function handler(req, res) {
         }
         await saveDb(db, { syncTables: [] });
         return sendJson(res, 400, { error: "Invalid or expired reset code." }, req);
+      };
+
+      if (user.resetDeliveryMethod === "supabase") {
+        if (!isSupabaseAuthConfigured()) {
+          return sendJson(res, 503, {
+            error: "Password reset service is not configured on this server. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY).",
+          }, req);
+        }
+        if (!code) {
+          return recordInvalidResetAttempt();
+        }
+        const verifyRes = await verifyPasswordResetOtp(email, code, user.resetVerifyType || "recovery");
+        if (!verifyRes.ok) {
+          if (verifyRes.rateLimited) {
+            return sendJson(res, 429, {
+              error: `Too many invalid attempts. Try again in ${verifyRes.retryAfterSeconds}s.`,
+            }, req);
+          }
+          if (verifyRes.serviceError) {
+            return sendJson(res, verifyRes.status === 503 ? 503 : 502, {
+              error: "Unable to verify password reset code right now. Please try again.",
+            }, req);
+          }
+          return recordInvalidResetAttempt();
+        }
+      } else {
+        if (!user.resetToken || !code || !timingSafeStringEqual(user.resetToken, code)) {
+          return recordInvalidResetAttempt();
+        }
       }
 
       const { salt, hash } = hashPassword(newPassword);
@@ -523,6 +583,8 @@ module.exports = async function handler(req, res) {
       user.tokenVersion = (user.tokenVersion || 0) + 1; // Revoke all existing sessions
       clearFailedLogin(user);
       delete user.resetToken;
+      delete user.resetDeliveryMethod;
+      delete user.resetVerifyType;
       delete user.resetExpires;
       delete user.resetAttempts;
       delete user.resetLockedUntil;

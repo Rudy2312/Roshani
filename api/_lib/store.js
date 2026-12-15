@@ -1054,17 +1054,24 @@ function getSupabaseConfig() {
   return { baseUrl, secret };
 }
 
+function buildSupabaseHeaders(secret, extra = {}) {
+  const headers = {
+    apikey: secret,
+    ...extra,
+  };
+  if (secret && !String(secret).startsWith("sb_")) {
+    headers.Authorization = `Bearer ${secret}`;
+  }
+  return headers;
+}
+
 async function supabaseGet() {
   const { baseUrl, secret } = getSupabaseConfig();
   if (!baseUrl || !secret) return null;
 
   const res = await fetch(`${baseUrl}/rest/v1/roshani_store?id=eq.${encodeURIComponent(KV_KEY)}&select=data`, {
     cache: "no-store",
-    headers: {
-      apikey: secret,
-      Authorization: `Bearer ${secret}`,
-      "Cache-Control": "no-cache",
-    },
+    headers: buildSupabaseHeaders(secret, { "Cache-Control": "no-cache" }),
   });
   if (!res.ok) throw new Error(`Supabase GET error: ${res.status}`);
   const rows = await res.json();
@@ -1077,12 +1084,10 @@ async function supabaseUpsert(table, rows, conflictCol = "id") {
 
   const res = await fetch(`${baseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
     method: "POST",
-    headers: {
-      apikey: secret,
-      Authorization: `Bearer ${secret}`,
+    headers: buildSupabaseHeaders(secret, {
       "Content-Type": "application/json",
       Prefer: "resolution=merge-duplicates,return=minimal",
-    },
+    }),
     body: JSON.stringify(rows),
   });
   if (!res.ok) {
@@ -1097,12 +1102,10 @@ async function supabaseSet(db, options = {}) {
 
   const res = await fetch(`${baseUrl}/rest/v1/roshani_store?on_conflict=id`, {
     method: "POST",
-    headers: {
-      apikey: secret,
-      Authorization: `Bearer ${secret}`,
+    headers: buildSupabaseHeaders(secret, {
       "Content-Type": "application/json",
       Prefer: "resolution=merge-duplicates,return=minimal",
-    },
+    }),
     body: JSON.stringify({
       id: KV_KEY,
       data: db,

@@ -10,12 +10,22 @@ const TEMP_DB = path.join(os.tmpdir(), `roshani-api-test-${process.pid}.json`);
 process.env.ROSHANI_LOCAL_ONLY = "1";
 process.env.ROSHANI_DB_PATH = TEMP_DB;
 process.env.AUTH_SECRET = "test-only-api-auth-secret-32-chars!!";
-delete process.env.EMAIL_USER;
-delete process.env.EMAIL_PASS;
+delete process.env.SUPABASE_URL;
+delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+delete process.env.SUPABASE_PUBLISHABLE_KEY;
+delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+delete process.env.SUPABASE_ANON_KEY;
+delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+delete process.env.SUPABASE_SECRET_KEY;
+delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const server = require("../server");
-const nodemailer = require("nodemailer");
-const { sendResetEmail, isMailerConfigured } = require("../api/_lib/mailer");
+const {
+  isSupabaseAuthConfigured,
+  buildSupabaseAuthHeaders,
+  sendPasswordResetOtp,
+  verifyPasswordResetOtp,
+} = require("../api/_lib/supabase-auth");
 const { resetRateLimits } = require("../api/_lib/security");
 
 let baseUrl = "";
@@ -45,72 +55,109 @@ function readDbFile() {
   return JSON.parse(fs.readFileSync(TEMP_DB, "utf8"));
 }
 
-describe("Nodemailer Password Reset Mailer Tests (api/_lib/mailer.js)", () => {
-  it("reports configuration status cleanly without logging reset codes", async () => {
-    const prevUser = process.env.EMAIL_USER;
-    const prevPass = process.env.EMAIL_PASS;
-    const origLog = console.log;
-    const logged = [];
-    console.log = (...args) => logged.push(args.join(" "));
+describe("Supabase Auth Password Reset Helper Tests (api/_lib/supabase-auth.js)", () => {
+  it("detects configuration cleanly and omits non-JWT sb_* keys from Authorization header", () => {
+    const prevUrl = process.env.SUPABASE_URL;
+    const prevPub = process.env.SUPABASE_PUBLISHABLE_KEY;
+    const prevNextAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
     try {
-      delete process.env.EMAIL_USER;
-      delete process.env.EMAIL_PASS;
-      assert.equal(isMailerConfigured(), false);
+      delete process.env.SUPABASE_URL;
+      delete process.env.SUPABASE_PUBLISHABLE_KEY;
+      delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      assert.equal(isSupabaseAuthConfigured(), false);
 
-      const devRes = await sendResetEmail("user@example.com", "Test User", "ABC123");
-      assert.equal(devRes.ok, true);
-      assert.equal(logged.some((line) => line.includes("ABC123")), false, "Reset code must never be printed to terminal logs");
+      process.env.SUPABASE_URL = "https://mock.supabase.co/";
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiJ9.payload.sig";
+      assert.equal(isSupabaseAuthConfigured(), true);
 
-      // Outside isolated test mode, unconfigured SMTP must fail safely instead of logging/faking delivery
-      const prevLocalOnly = process.env.ROSHANI_LOCAL_ONLY;
-      try {
-        delete process.env.ROSHANI_LOCAL_ONLY;
-        await assert.rejects(() => sendResetEmail("user@example.com", "Test User", "ABC123"), /not configured/i);
-      } finally {
-        process.env.ROSHANI_LOCAL_ONLY = prevLocalOnly;
-      }
+      const pubHeaders = buildSupabaseAuthHeaders("sb_publishable_demo_key");
+      assert.equal(pubHeaders.apikey, "sb_publishable_demo_key");
+      assert.equal(pubHeaders.Authorization, undefined);
 
-      process.env.EMAIL_USER = "sender@gmail.com";
-      process.env.EMAIL_PASS = "apppass1234567890";
-      assert.equal(isMailerConfigured(), true);
+      const jwtHeaders = buildSupabaseAuthHeaders("eyJhbGciOiJIUzI1NiJ9.payload.sig");
+      assert.equal(jwtHeaders.apikey, "eyJhbGciOiJIUzI1NiJ9.payload.sig");
+      assert.equal(jwtHeaders.Authorization, "Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig");
     } finally {
-      console.log = origLog;
-      if (prevUser === undefined) delete process.env.EMAIL_USER;
-      else process.env.EMAIL_USER = prevUser;
-      if (prevPass === undefined) delete process.env.EMAIL_PASS;
-      else process.env.EMAIL_PASS = prevPass;
+      if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = prevUrl;
+      if (prevPub === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+      else process.env.SUPABASE_PUBLISHABLE_KEY = prevPub;
+      if (prevNextAnon === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevNextAnon;
     }
   });
 
-  it("delivers password reset email via Nodemailer transport when configured", async () => {
-    const prevUser = process.env.EMAIL_USER;
-    const prevPass = process.env.EMAIL_PASS;
-    const origCreateTransport = nodemailer.createTransport;
-    const sent = [];
+  it("sends reset codes via /auth/v1/recover (when secret present) or /auth/v1/otp and verifies cleanly without logging secrets", async () => {
+    const prevUrl = process.env.SUPABASE_URL;
+    const prevPub = process.env.SUPABASE_PUBLISHABLE_KEY;
+    const prevSec = process.env.SUPABASE_SECRET_KEY;
+    const origFetch = global.fetch;
+    const origLog = console.log;
+    const calls = [];
+    const logged = [];
 
-    process.env.EMAIL_USER = "sender@gmail.com";
-    process.env.EMAIL_PASS = "apppass1234567890";
-    nodemailer.createTransport = () => ({
-      sendMail: async (msg) => {
-        sent.push(msg);
-        return { messageId: "mock-reset-msg" };
-      },
-    });
+    console.log = (...args) => logged.push(args.join(" "));
+    process.env.SUPABASE_URL = "https://mock.supabase.test";
+    process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test_key";
+    process.env.SUPABASE_SECRET_KEY = "sb_secret_test_key";
+
+    global.fetch = async (url, opts) => {
+      calls.push({ url: String(url), opts });
+      if (String(url).endsWith("/auth/v1/verify")) {
+        const body = JSON.parse(opts.body);
+        if (body.token === "739201" && (body.type === "recovery" || body.type === "email")) {
+          return new Response(JSON.stringify({ access_token: "sb-access-jwt" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ error_code: "otp_expired", msg: "Token has expired or is invalid" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
 
     try {
-      const res = await sendResetEmail("student@example.com", "Roshani Student", "9F4A2C");
-      assert.equal(res.ok, true);
-      assert.equal(sent.length, 1);
-      assert.equal(sent[0].to, "student@example.com");
-      assert.match(sent[0].subject, /9F4A2C/);
-      assert.match(sent[0].text, /9F4A2C/);
+      // With secretKey: ensures auth user then invokes /auth/v1/recover
+      const recRes = await sendPasswordResetOtp("user@example.com", { name: "Test User", role: "student" });
+      assert.equal(recRes.ok, true);
+      assert.equal(recRes.verifyType, "recovery");
+      assert.equal(calls.length, 2);
+      assert.equal(calls[0].url, "https://mock.supabase.test/auth/v1/admin/users");
+      assert.equal(calls[0].opts.headers.Authorization, undefined);
+      assert.equal(calls[1].url, "https://mock.supabase.test/auth/v1/recover");
+
+      const okVerify = await verifyPasswordResetOtp("user@example.com", "739201", "recovery");
+      assert.equal(okVerify.ok, true);
+
+      // Without secretKey: falls back to /auth/v1/otp (create_user: true) using publishable/anon key only
+      delete process.env.SUPABASE_SECRET_KEY;
+      calls.length = 0;
+      const otpRes = await sendPasswordResetOtp("user2@example.com", { name: "User 2", role: "student" });
+      assert.equal(otpRes.ok, true);
+      assert.equal(otpRes.verifyType, "email");
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].url, "https://mock.supabase.test/auth/v1/otp");
+      assert.equal(JSON.parse(calls[0].opts.body).create_user, true);
+
+      const okEmailVerify = await verifyPasswordResetOtp("user2@example.com", "739201", "email");
+      assert.equal(okEmailVerify.ok, true);
+      assert.equal(logged.some((l) => l.includes("739201")), false, "Reset code must never appear in console logs");
     } finally {
-      nodemailer.createTransport = origCreateTransport;
-      if (prevUser === undefined) delete process.env.EMAIL_USER;
-      else process.env.EMAIL_USER = prevUser;
-      if (prevPass === undefined) delete process.env.EMAIL_PASS;
-      else process.env.EMAIL_PASS = prevPass;
+      global.fetch = origFetch;
+      console.log = origLog;
+      if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = prevUrl;
+      if (prevPub === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+      else process.env.SUPABASE_PUBLISHABLE_KEY = prevPub;
+      if (prevSec === undefined) delete process.env.SUPABASE_SECRET_KEY;
+      else process.env.SUPABASE_SECRET_KEY = prevSec;
     }
   });
 });
@@ -189,7 +236,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     assert.equal(verified.status, 200);
     assert.equal(verified.json.user.verified, true);
 
-    // Forgot & reset password revokes existing session cookie
+    // Forgot & reset password in isolated offline test mode revokes existing session cookie
     const forgot = await request("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -213,7 +260,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     const oldSessionCheck = await request("/api/profile", { headers: { Cookie: cookie } });
     assert.equal(oldSessionCheck.status, 401);
 
-    // Production forgot-password without Nodemailer SMTP configured returns 503
+    // Production forgot-password without Supabase Auth configured returns 503
     const prevNodeEnv = process.env.NODE_ENV;
     try {
       process.env.NODE_ENV = "production";
@@ -229,23 +276,41 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     }
   });
 
-  it("logs in directly without OTP (regular, demo, and Nodemailer forgot-password delivery)", async () => {
-    const prevUser = process.env.EMAIL_USER;
-    const prevPass = process.env.EMAIL_PASS;
-    const origCreateTransport = nodemailer.createTransport;
-    const deliveredResetEmails = [];
+  it("logs in directly without OTP and delivers/verifies forgot-password via Supabase Auth", async () => {
+    const prevUrl = process.env.SUPABASE_URL;
+    const prevPub = process.env.SUPABASE_PUBLISHABLE_KEY;
+    const origFetch = global.fetch;
+    const supaCalls = [];
 
-    process.env.EMAIL_USER = "sender@gmail.com";
-    process.env.EMAIL_PASS = "apppass1234567890";
-    nodemailer.createTransport = () => ({
-      sendMail: async (msg) => {
-        deliveredResetEmails.push(msg);
-        return { messageId: "mock-reset-api-id" };
-      },
-    });
+    process.env.SUPABASE_URL = "https://mock.supabase.test";
+    process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_integration_key";
+
+    global.fetch = async (url, opts) => {
+      const target = String(url);
+      if (target.startsWith("https://mock.supabase.test/auth/v1/")) {
+        const body = opts && opts.body ? JSON.parse(opts.body) : {};
+        supaCalls.push({ url: target, body });
+        if (target.endsWith("/otp") || target.endsWith("/recover")) {
+          return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (target.endsWith("/verify")) {
+          if (body.token === "847291" && body.type === "email") {
+            return new Response(JSON.stringify({ access_token: "sb-ok-jwt" }), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            });
+          }
+          return new Response(JSON.stringify({ error_code: "otp_expired", msg: "Token has expired or is invalid" }), {
+            status: 403,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+      }
+      return origFetch(url, opts);
+    };
 
     try {
-      // 1. Even with Nodemailer configured, password login signs in directly without OTP
+      // 1. Even with Supabase Auth configured, password login signs in directly without OTP
       const userLogin = await request("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -261,7 +326,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       assert.ok(userCookie);
       assert.equal((await request("/api/lms", { headers: { Cookie: userCookie } })).status, 200);
 
-      // 2. Demo login works directly for Admin and Faculty
+      // 2. Demo login works directly for Admin
       const admDemo = await request("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -276,7 +341,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       const admCookie = extractCookie(admDemo.headers, "rt_session");
       assert.equal((await request("/api/admin", { headers: { Cookie: admCookie } })).status, 200);
 
-      // 3. OTP endpoints are disabled
+      // 3. Login OTP endpoints remain disabled
       const otpDisabled = await request("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -284,37 +349,64 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       });
       assert.equal(otpDisabled.status, 410);
 
-      // 4. Forgot password sends reset code exclusively via Nodemailer and reset-password works
+      // 4. Forgot password triggers Supabase Auth email delivery without storing plaintext resetToken
       const forgotRes = await request("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "forgot-password", email: "verify@example.com" }),
       });
       assert.equal(forgotRes.status, 200);
-      assert.equal(deliveredResetEmails.length, 1);
-      assert.equal(deliveredResetEmails[0].to, "verify@example.com");
+      assert.equal(supaCalls.length, 1);
+      assert.equal(supaCalls[0].url, "https://mock.supabase.test/auth/v1/otp");
+      assert.equal(supaCalls[0].body.email, "verify@example.com");
 
-      const resetCode = readDbFile().users.find((u) => u.email === "verify@example.com").resetToken;
-      assert.match(deliveredResetEmails[0].text, new RegExp(resetCode));
+      const userRecord = readDbFile().users.find((u) => u.email === "verify@example.com");
+      assert.equal(userRecord.resetDeliveryMethod, "supabase");
+      assert.equal(userRecord.resetToken, undefined);
 
+      // Wrong reset code is rejected by Supabase verify check
+      const wrongReset = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset-password",
+          email: "verify@example.com",
+          code: "000000",
+          newPassword: "RecoveredPassword3!",
+        }),
+      });
+      assert.equal(wrongReset.status, 400);
+
+      // Valid Supabase code updates password and revokes existing session
       const resetRes = await request("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "reset-password",
           email: "verify@example.com",
-          code: resetCode,
+          code: "847291",
           newPassword: "RecoveredPassword3!",
         }),
       });
       assert.equal(resetRes.status, 200);
       assert.equal((await request("/api/profile", { headers: { Cookie: userCookie } })).status, 401);
+
+      const newLogin = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login",
+          email: "verify@example.com",
+          password: "RecoveredPassword3!",
+        }),
+      });
+      assert.equal(newLogin.status, 200);
     } finally {
-      nodemailer.createTransport = origCreateTransport;
-      if (prevUser === undefined) delete process.env.EMAIL_USER;
-      else process.env.EMAIL_USER = prevUser;
-      if (prevPass === undefined) delete process.env.EMAIL_PASS;
-      else process.env.EMAIL_PASS = prevPass;
+      global.fetch = origFetch;
+      if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = prevUrl;
+      if (prevPub === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+      else process.env.SUPABASE_PUBLISHABLE_KEY = prevPub;
     }
   });
 

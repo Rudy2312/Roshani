@@ -13,8 +13,14 @@ process.env.ROSHANI_DB_PATH = TEMP_DB;
 process.env.AUTH_SECRET = "test-only-auth-secret-32-chars-minimum!!";
 process.env.GOOGLE_CLIENT_ID = "test-google-client-id";
 process.env.GOOGLE_CLIENT_SECRET = "test-google-client-secret";
-delete process.env.EMAIL_USER;
-delete process.env.EMAIL_PASS;
+delete process.env.SUPABASE_URL;
+delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+delete process.env.SUPABASE_PUBLISHABLE_KEY;
+delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+delete process.env.SUPABASE_ANON_KEY;
+delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+delete process.env.SUPABASE_SECRET_KEY;
+delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const server = require("../server");
 const crypto = require("node:crypto");

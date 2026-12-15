@@ -334,7 +334,7 @@
           <div class="auth-field">
             <label class="auth-field-label" for="gResetCode">Reset Code</label>
             <div class="auth-input-group">
-              <input id="gResetCode" name="code" placeholder="6-character code">
+              <input id="gResetCode" name="code" placeholder="6 or 8-digit code" autocomplete="one-time-code">
             </div>
           </div>
           <div class="auth-field">
@@ -717,9 +717,7 @@
           const out = await res.json();
           if (!res.ok) throw new Error(out.error || "Could not send reset code.");
           pendingVerifyEmail = (data.email || "").trim().toLowerCase();
-          infoBanner = out.resetCode
-            ? `Reset code generated: ${out.resetCode} (valid 15 minutes).`
-            : out.message;
+          infoBanner = out.message || "If an account exists for this email, a password reset code has been sent.";
           currentView = "reset";
           renderAuthBox();
         } else if (currentView === "reset") {
