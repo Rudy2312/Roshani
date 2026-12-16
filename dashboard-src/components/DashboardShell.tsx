@@ -67,6 +67,7 @@ export default function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [seenNotifCount, setSeenNotifCount] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
   const onSelectTabRef = useRef(onSelectTab);
   onSelectTabRef.current = onSelectTab;
@@ -290,14 +291,18 @@ export default function DashboardShell({
               <button
                 type="button"
                 onClick={() => {
-                  setNotifOpen((v) => !v);
+                  setNotifOpen((v) => {
+                    const next = !v;
+                    if (next) setSeenNotifCount(notifications.length);
+                    return next;
+                  });
                   setProfileOpen(false);
                 }}
                 aria-label="Notifications"
                 className="relative flex h-8 w-8 items-center justify-center rounded-full border border-[#C9C4BA] bg-[#FFFFFF] text-[#003B3B] transition hover:bg-[#F6F0E4]"
               >
                 <BellIcon className="h-4 w-4" />
-                {notifications.length > 0 && (
+                {notifications.length > seenNotifCount && (
                   <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#C96B50]" />
                 )}
               </button>
