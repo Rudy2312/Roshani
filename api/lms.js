@@ -35,12 +35,15 @@ function normalizeCourseCategory(rawCategory) {
 function mapSeedCourseToLms(c, idx) {
   return {
     id: `crs-${c.slug || idx + 1}`,
+    slug: c.slug || undefined,
     title: c.name,
     category: normalizeCourseCategory(c.category),
     subtitle: c.description || "",
-    batch: `Batch ${new Date().getFullYear()}`,
-    instructor: "Roshani Faculty",
-    duration: "8 Weeks",
+    batch: c.batch || `Batch ${new Date().getFullYear()}`,
+    instructor: c.instructor || "Roshani Faculty",
+    duration: c.duration || "",
+    ...(c.coverImage ? { coverImage: c.coverImage } : {}),
+    ...(Array.isArray(c.topics) && c.topics.length ? { topics: c.topics } : {}),
     learners: 0,
     progress: 0,
     status: "In Progress",
@@ -150,6 +153,8 @@ function sanitizeDeep(val, depth = 0) {
       if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
       if (k === "meetUrl" || k === "publicWebsiteUrl") {
         out[k] = sanitizeUrl(val[k], { allowRelative: true, allowDataImage: false }) || "";
+      } else if (k === "coverImage") {
+        out[k] = sanitizeUrl(val[k], { allowRelative: true, allowDataImage: true, maxLen: 2 * 1024 * 1024 }) || "";
       } else if (k === "fileDataUrl" || k === "attachmentDataUrl") {
         out[k] = sanitizeFileDataUrl(val[k]);
       } else {

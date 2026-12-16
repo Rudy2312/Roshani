@@ -568,6 +568,52 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     });
     assert.equal(validCourse.status, 200);
 
+    // Admin creates a new course with AEC/PDM/Professional category and cover image (no duration required)
+    const badCatCourse = await request("/api/content", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        name: "Invalid Cat Course",
+        category: "RandomCategory",
+        description: "Should fail",
+      }),
+    });
+    assert.equal(badCatCourse.status, 400);
+
+    const tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const createdCourseRes = await request("/api/content", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        name: "Parametric BIM Studio",
+        category: "AEC",
+        description: "Landing-synced BIM workflow course.",
+        coverImage: tinyPng,
+        topics: ["BIM", "Parametric"],
+        batch: "Batch 2026-B",
+        instructor: "Roshani Faculty",
+      }),
+    });
+    assert.equal(createdCourseRes.status, 201);
+    assert.equal(createdCourseRes.json.course.category, "AEC");
+    assert.equal(createdCourseRes.json.course.coverImage, tinyPng);
+
+    // Public GET /api/content and authenticated GET /api/lms both include the newly created course
+    const publicContent = await request("/api/content");
+    assert.equal(publicContent.status, 200);
+    assert.ok(publicContent.json.courses.some((c) => c.slug === createdCourseRes.json.course.slug && c.coverImage === tinyPng));
+
+    const lmsWithCourse = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.ok(lmsWithCourse.json.lms.courses.some((c) => c.title === "Parametric BIM Studio" && c.category === "AEC" && c.coverImage === tinyPng));
+
+    const delCourseRes = await request(`/api/content?slug=${encodeURIComponent(createdCourseRes.json.course.slug)}`, {
+      method: "DELETE",
+      headers: { Cookie: admCookie },
+    });
+    assert.equal(delCourseRes.status, 200);
+    const publicAfterDel = await request("/api/content");
+    assert.equal(publicAfterDel.json.courses.some((c) => c.slug === createdCourseRes.json.course.slug), false);
+
     // Ensure db.lms is persisted so admin role/status/delete syncs to db.lms.users
     await request("/api/lms", {
       method: "PUT",

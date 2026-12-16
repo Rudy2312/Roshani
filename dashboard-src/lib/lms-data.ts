@@ -2,12 +2,15 @@ export type RoleKey = "student" | "faculty" | "admin";
 
 export interface CourseItem {
   id: string;
+  slug?: string;
   title: string;
   category: string;
   subtitle: string;
   batch: string;
   instructor: string;
-  duration: string;
+  duration?: string;
+  coverImage?: string;
+  topics?: string[];
   learners: number;
   progress: number;
   status: "In Progress" | "Completed";

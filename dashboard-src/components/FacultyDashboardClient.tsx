@@ -15,7 +15,7 @@ import {
   UserIcon,
   VideoIcon,
 } from "@/components/Icons";
-import { QuizQuestion, SubmissionItem } from "@/lib/lms-data";
+import { normalizeCourseCategory, QuizQuestion, SubmissionItem } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
@@ -800,18 +800,29 @@ export default function FacultyDashboardClient() {
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
               {facultyCourses.map((c) => (
                 <div key={c.id} className="rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-4">
+                  {c.coverImage && (
+                    <div className="mb-3 overflow-hidden rounded-lg border border-[#C9C4BA]/50 bg-[#FFFFFF]">
+                      <img
+                        src={c.coverImage}
+                        alt={c.title}
+                        className="h-24 w-full object-cover"
+                      />
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-sm font-bold text-[#003B3B]">{c.batch}</div>
                     <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold text-[#244C3A]">
-                      {c.category}
+                      {normalizeCourseCategory(c.category)}
                     </span>
                   </div>
                   <div className="mt-1 text-xs font-medium text-[#244C3A]/85">{c.title}</div>
                   <div className="mt-3 flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-[#244C3A]">{c.learners} enrolled</span>
-                    <span className="rounded-full bg-[#C96B50]/15 px-2 py-0.5 font-semibold text-[#C96B50]">
-                      {c.duration}
-                    </span>
+                    {c.duration && (
+                      <span className="rounded-full bg-[#C96B50]/15 px-2 py-0.5 font-semibold text-[#C96B50]">
+                        {c.duration}
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}

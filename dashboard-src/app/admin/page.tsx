@@ -38,6 +38,45 @@ import useDashboardTab from "@/lib/use-dashboard-tab";
 import { FilePreviewModal, PreviewFileItem } from "@/components/FilePreviewModal";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
 
+function compressCoverImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const rawUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!rawUrl) {
+        reject(new Error("Empty image file."));
+        return;
+      }
+      if (file.size <= 180 * 1024 && /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(rawUrl)) {
+        resolve(rawUrl);
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => resolve(rawUrl);
+      img.onload = () => {
+        const maxWidth = 960;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(rawUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.84);
+        resolve(compressed || rawUrl);
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function getInitials(fullName: string) {
   const cleaned = fullName.replace(/^(Mr\.|Ms\.|Mrs\.|Prof\.|Dr\.)\s+/i, "");
   const parts = cleaned.trim().split(/\s+/).filter(Boolean);
@@ -101,11 +140,14 @@ export default function AdminDashboardPage() {
   const [courseCategory, setCourseCategory] = useState("");
   const [courseBatch, setCourseBatch] = useState("");
   const [courseInstructor, setCourseInstructor] = useState("");
-  const [courseDuration, setCourseDuration] = useState("");
   const [courseSubtitle, setCourseSubtitle] = useState("");
+  const [courseCoverImage, setCourseCoverImage] = useState("");
+  const [courseTopics, setCourseTopics] = useState("");
   const [courseProgress, setCourseProgress] = useState("0");
   const [courseLearners, setCourseLearners] = useState("0");
   const [courseStatus, setCourseStatus] = useState<"In Progress" | "Completed">("In Progress");
+  const [courseModalError, setCourseModalError] = useState("");
+  const [courseModalSaving, setCourseModalSaving] = useState(false);
 
   // Upload Study Material Modal
   const [uploadMatOpen, setUploadMatOpen] = useState(false);
@@ -775,72 +817,201 @@ export default function AdminDashboardPage() {
   const openCourseModal = (existing?: CourseItem) => {
     setEditingCourse(existing ?? null);
     setCourseTitle(existing?.title ?? "");
-    setCourseCategory(existing?.category ?? "");
+    const normalizedCat = existing?.category ? normalizeCourseCategory(existing.category) : "";
+    setCourseCategory(
+      normalizedCat === "AEC" || normalizedCat === "PDM" || normalizedCat === "Professional"
+        ? normalizedCat
+        : ""
+    );
     setCourseBatch(existing?.batch ?? "");
     setCourseInstructor(existing?.instructor ?? "");
-    setCourseDuration(existing?.duration ?? "");
     setCourseSubtitle(existing?.subtitle ?? "");
+    setCourseCoverImage(existing?.coverImage ?? "");
+    setCourseTopics(Array.isArray(existing?.topics) ? existing.topics.join(", ") : "");
     setCourseProgress(existing ? String(existing.progress) : "0");
     setCourseLearners(existing ? String(existing.learners) : "0");
     setCourseStatus(existing?.status ?? "In Progress");
+    setCourseModalError("");
     setCourseModalOpen(true);
   };
 
-  const handleSaveCourse = (e: React.FormEvent) => {
+  const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
+    const category = normalizeCourseCategory(courseCategory);
     if (
       !courseTitle.trim() ||
-      !courseCategory.trim() ||
+      (category !== "AEC" && category !== "PDM" && category !== "Professional") ||
       !courseBatch.trim() ||
-      !courseInstructor.trim() ||
-      !courseDuration.trim()
+      !courseInstructor.trim()
     ) {
+      setCourseModalError("Please enter course title, category (AEC, PDM, or Professional), batch, and instructor.");
       return;
     }
     const title = courseTitle.trim();
     const batch = courseBatch.trim();
+    const instructor = courseInstructor.trim();
+    const subtitle = courseSubtitle.trim();
+    const topicsList = courseTopics
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 8);
     const progress = Math.max(0, Math.min(100, Number(courseProgress) || 0));
     const learners = Math.max(0, Number(courseLearners) || 0);
 
-    if (editingCourse) {
-      setState((prev) => ({
-        ...prev,
-        courses: prev.courses.map((c) =>
-          c.id === editingCourse.id
-            ? {
-                ...c,
-                title,
-                category: courseCategory.trim(),
-                subtitle: courseSubtitle.trim(),
+    setCourseModalError("");
+    setCourseModalSaving(true);
+    try {
+      if (editingCourse) {
+        const existingSlug =
+          editingCourse.slug ||
+          (editingCourse.id.startsWith("crs-") ? editingCourse.id.slice(4) : "");
+
+        let syncedSlug = existingSlug;
+        if (existingSlug) {
+          const putRes = await fetch("/api/content", {
+            method: "PUT",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "course",
+              course: {
+                id: editingCourse.id,
+                slug: existingSlug,
+                name: title,
+                category,
+                description: subtitle,
+                coverImage: courseCoverImage,
+                topics: topicsList,
                 batch,
-                instructor: courseInstructor.trim(),
-                duration: courseDuration.trim(),
-                progress,
-                learners,
-                status: courseStatus,
-              }
-            : c
-        ),
-      }));
-      logAudit("COURSE_UPDATED", `${title} • ${progress}%`, adminDisplayName);
-    } else {
-      const newCourse: CourseItem = {
-        id: `crs-${Date.now()}`,
-        title,
-        category: courseCategory.trim(),
-        subtitle: courseSubtitle.trim(),
-        batch,
-        instructor: courseInstructor.trim(),
-        duration: courseDuration.trim(),
-        learners,
-        progress,
-        status: courseStatus,
-      };
-      setState((prev) => ({ ...prev, courses: [newCourse, ...prev.courses] }));
-      logAudit("COURSE_CREATED", `${title} • ${batch}`, adminDisplayName);
+                instructor,
+              },
+            }),
+          });
+          if (putRes.status === 404) {
+            const postRes = await fetch("/api/content", {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: editingCourse.id,
+                slug: existingSlug,
+                name: title,
+                category,
+                description: subtitle,
+                coverImage: courseCoverImage,
+                topics: topicsList,
+                batch,
+                instructor,
+              }),
+            });
+            const postOut = await postRes.json().catch(() => null);
+            if (!postRes.ok) {
+              setCourseModalError((postOut && postOut.error) || "Could not update course.");
+              return;
+            }
+            syncedSlug = postOut?.course?.slug || existingSlug;
+          } else if (!putRes.ok) {
+            const putOut = await putRes.json().catch(() => null);
+            setCourseModalError((putOut && putOut.error) || "Could not update course.");
+            return;
+          }
+        } else {
+          const postRes = await fetch("/api/content", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: editingCourse.id,
+              name: title,
+              category,
+              description: subtitle,
+              coverImage: courseCoverImage,
+              topics: topicsList,
+              batch,
+              instructor,
+            }),
+          });
+          const postOut = await postRes.json().catch(() => null);
+          if (postRes.ok && postOut?.course?.slug) {
+            syncedSlug = postOut.course.slug;
+          }
+        }
+
+        setState((prev) => ({
+          ...prev,
+          courses: prev.courses.map((c) =>
+            c.id === editingCourse.id
+              ? {
+                  ...c,
+                  ...(syncedSlug ? { slug: syncedSlug } : {}),
+                  title,
+                  category,
+                  subtitle,
+                  batch,
+                  instructor,
+                  duration: "",
+                  coverImage: courseCoverImage || "",
+                  topics: topicsList,
+                  progress,
+                  learners,
+                  status: courseStatus,
+                }
+              : c
+          ),
+        }));
+        logAudit("COURSE_UPDATED", `${title} • ${progress}%`, adminDisplayName);
+      } else {
+        const res = await fetch("/api/content", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: title,
+            category,
+            description: subtitle,
+            coverImage: courseCoverImage,
+            topics: topicsList,
+            batch,
+            instructor,
+          }),
+        });
+        const out = await res.json().catch(() => null);
+        if (!res.ok) {
+          setCourseModalError((out && out.error) || "Could not create course.");
+          return;
+        }
+        const createdSlug = out?.course?.slug;
+        const newCourse: CourseItem = {
+          id: out?.lmsCourse?.id || (createdSlug ? `crs-${createdSlug}` : `crs-${Date.now()}`),
+          ...(createdSlug ? { slug: createdSlug } : {}),
+          title,
+          category,
+          subtitle,
+          batch,
+          instructor,
+          duration: "",
+          ...(courseCoverImage ? { coverImage: courseCoverImage } : {}),
+          ...(topicsList.length ? { topics: topicsList } : {}),
+          learners,
+          progress,
+          status: courseStatus,
+        };
+        setState((prev) => ({
+          ...prev,
+          courses: [newCourse, ...prev.courses.filter((item) => item.id !== newCourse.id)],
+        }));
+        logAudit("COURSE_CREATED", `${title} (${category}) • ${batch}`, adminDisplayName);
+      }
+      setCourseModalOpen(false);
+      setEditingCourse(null);
+      setCourseCoverImage("");
+      setCourseTopics("");
+    } catch {
+      setCourseModalError("Network error while saving course.");
+    } finally {
+      setCourseModalSaving(false);
     }
-    setCourseModalOpen(false);
-    setEditingCourse(null);
   };
 
   const handleUploadMaterial = (e: React.FormEvent) => {
@@ -1844,9 +2015,18 @@ export default function AdminDashboardPage() {
               {visibleCourses.map((c) => (
                 <div key={c.id} className="flex flex-col justify-between rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-4">
                   <div>
+                    {c.coverImage && (
+                      <div className="mb-3 overflow-hidden rounded-lg border border-[#C9C4BA]/50 bg-[#FFFFFF]">
+                        <img
+                          src={c.coverImage}
+                          alt={c.title}
+                          className="h-28 w-full object-cover"
+                        />
+                      </div>
+                    )}
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-semibold text-[#244C3A]">
-                        {c.category}
+                        {normalizeCourseCategory(c.category)}
                       </span>
                       <span className="font-semibold text-[#C96B50]">
                         {c.learners} learners &middot; {c.progress}%
@@ -1855,7 +2035,8 @@ export default function AdminDashboardPage() {
                     <div className="mt-2.5 text-xs font-bold text-[#003B3B]">{c.title}</div>
                     {c.subtitle && <p className="mt-1 text-[11px] text-[#244C3A]/75">{c.subtitle}</p>}
                     <div className="mt-2 text-[11px] font-medium text-[#244C3A]/85">
-                      {c.batch} &middot; {c.instructor} &middot; {c.duration}
+                      {c.batch} &middot; {c.instructor}
+                      {c.duration ? ` · ${c.duration}` : ""}
                     </div>
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-[#C9C4BA]/45 pt-2.5 text-[11px]">
@@ -1875,6 +2056,14 @@ export default function AdminDashboardPage() {
                             ...prev,
                             courses: prev.courses.filter((item) => item.id !== c.id),
                           }));
+                          const delSlug = c.slug || (c.id.startsWith("crs-") ? c.id.slice(4) : "");
+                          const qs = delSlug
+                            ? `slug=${encodeURIComponent(delSlug)}&id=${encodeURIComponent(c.id)}`
+                            : `id=${encodeURIComponent(c.id)}`;
+                          fetch(`/api/content?${qs}`, {
+                            method: "DELETE",
+                            credentials: "include",
+                          }).catch(() => {});
                           logAudit("COURSE_DELETED", c.title, adminDisplayName);
                         }}
                         className="font-semibold text-[#C96B50] hover:underline"
@@ -3679,27 +3868,19 @@ export default function AdminDashboardPage() {
                   className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-[#003B3B]">Category</label>
-                  <input
-                    required
-                    value={courseCategory}
-                    onChange={(e) => setCourseCategory(e.target.value)}
-                    placeholder="Enter category"
-                    className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-[#003B3B]">Duration</label>
-                  <input
-                    required
-                    value={courseDuration}
-                    onChange={(e) => setCourseDuration(e.target.value)}
-                    placeholder="Enter duration"
-                    className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
-                  />
-                </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">Category</label>
+                <select
+                  required
+                  value={courseCategory}
+                  onChange={(e) => setCourseCategory(e.target.value)}
+                  className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                >
+                  <option value="">Select category...</option>
+                  <option value="AEC">AEC (Architecture, Engineering &amp; Construction)</option>
+                  <option value="PDM">PDM (Product Designing &amp; Manufacturing)</option>
+                  <option value="Professional">Professional (Professional Courses)</option>
+                </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -3722,6 +3903,57 @@ export default function AdminDashboardPage() {
                     className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">
+                  Cover Image (Landing Page Display)
+                </label>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const dataUrl = await compressCoverImageFile(file);
+                      setCourseCoverImage(dataUrl);
+                      setCourseModalError("");
+                    } catch {
+                      setCourseModalError("Could not process the selected cover image.");
+                    }
+                  }}
+                  className="block w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 p-2 text-[#003B3B]"
+                />
+                {courseCoverImage && (
+                  <div className="mt-2 flex items-center gap-3 rounded-xl border border-[#C9C4BA]/70 bg-[#F6F0E4]/40 p-2">
+                    <img
+                      src={courseCoverImage}
+                      alt="Cover preview"
+                      className="h-14 w-24 shrink-0 rounded-lg border border-[#C9C4BA]/50 object-cover"
+                    />
+                    <div className="min-w-0 flex-1 text-[11px] text-[#244C3A]">
+                      <div className="font-semibold text-[#003B3B]">Cover image ready</div>
+                      <button
+                        type="button"
+                        onClick={() => setCourseCoverImage("")}
+                        className="mt-0.5 font-semibold text-[#C96B50] hover:underline"
+                      >
+                        Remove cover image
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">
+                  Key Topics / Tags (optional)
+                </label>
+                <input
+                  value={courseTopics}
+                  onChange={(e) => setCourseTopics(e.target.value)}
+                  placeholder="e.g. Part design, Assembly, Surfaces, Drafting"
+                  className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                />
               </div>
               {editingCourse && (
                 <div className="grid grid-cols-3 gap-2.5">
@@ -3769,24 +4001,31 @@ export default function AdminDashboardPage() {
                   className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                 />
               </div>
+              {courseModalError && (
+                <div className="rounded-xl border border-[#C96B50]/40 bg-[#C96B50]/10 px-3 py-2 text-[11px] font-medium text-[#B42318]">
+                  {courseModalError}
+                </div>
+              )}
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
+                disabled={courseModalSaving}
                 onClick={() => {
                   setCourseModalOpen(false);
                   setEditingCourse(null);
                 }}
-                className="rounded-full border border-[#C9C4BA] px-4 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                className="rounded-full border border-[#C9C4BA] px-4 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4] disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#003B3B]"
+                disabled={courseModalSaving}
+                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#003B3B] disabled:opacity-60"
               >
-                {editingCourse ? "Save Changes" : "Create Course"}
+                {courseModalSaving ? "Saving..." : editingCourse ? "Save Changes" : "Create Course"}
               </button>
             </div>
           </form>

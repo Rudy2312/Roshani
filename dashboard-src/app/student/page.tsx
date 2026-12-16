@@ -17,7 +17,7 @@ import {
   UserIcon,
   VideoIcon,
 } from "@/components/Icons";
-import { CertificateItem } from "@/lib/lms-data";
+import { CertificateItem, normalizeCourseCategory } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
@@ -777,7 +777,7 @@ export default function StudentDashboardPage() {
                   <div>
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-semibold text-[#244C3A]">
-                        {c.category}
+                        {normalizeCourseCategory(c.category)}
                       </span>
                       <span
                         className={`font-semibold ${
@@ -848,11 +848,22 @@ export default function StudentDashboardPage() {
                     className="flex flex-col justify-between rounded-xl border border-[#C9C4BA]/70 bg-[#F6F0E4]/65 p-5"
                   >
                     <div>
+                      {c.coverImage && (
+                        <div className="mb-3 overflow-hidden rounded-lg border border-[#C9C4BA]/50 bg-[#FFFFFF]">
+                          <img
+                            src={c.coverImage}
+                            alt={c.title}
+                            className="h-28 w-full object-cover"
+                          />
+                        </div>
+                      )}
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-semibold text-[#244C3A]">
-                          {c.category}
+                          {normalizeCourseCategory(c.category)}
                         </span>
-                        <span className="font-medium text-[#244C3A]/75">{c.duration}</span>
+                        {c.duration && (
+                          <span className="font-medium text-[#244C3A]/75">{c.duration}</span>
+                        )}
                       </div>
                       <h3 className="mt-3 text-sm font-bold text-[#003B3B]">{c.title}</h3>
                       <p className="mt-1 text-xs text-[#244C3A]/75">{c.subtitle}</p>
