@@ -12,7 +12,7 @@
   let pendingVerifyEmail = "";
   let pendingToken = "";      // short-lived token for OTP step
   let maskedEmail = "";       // e.g. "j***n@gmail.com"
-  let otpTtlSeconds = 300;    // countdown seed from server
+  let otpTtlSeconds = 900;    // 15-minute countdown seed (matches Supabase OTP expiry)
   let infoBanner = "";
   let initialError = "";
   let oauthConfig = { google: false, apple: false };
@@ -334,7 +334,7 @@
           <div class="auth-field">
             <label class="auth-field-label" for="gResetCode">Reset Code</label>
             <div class="auth-input-group">
-              <input id="gResetCode" name="code" placeholder="6 or 8-digit code" autocomplete="one-time-code">
+              <input id="gResetCode" name="code" placeholder="6-digit code" autocomplete="one-time-code">
             </div>
           </div>
           <div class="auth-field">
@@ -392,7 +392,7 @@
             </div>
           </div>
           <div class="auth-otp-timer" id="gOtpTimer">
-            Code expires in <span id="gOtpCountdown">05:00</span>
+            Code expires in <span id="gOtpCountdown">15:00</span>
           </div>
           <div class="auth-error" id="gErr" role="alert"></div>
           <button class="auth-submit" type="submit" id="gOtpVerifyBtn">Verify Code</button>
@@ -559,7 +559,7 @@
             } else {
               if (errEl) errEl.textContent = "";
               infoBanner = out.message || "New code sent.";
-              otpTtlSeconds = out.ttlSeconds || 300;
+              otpTtlSeconds = out.ttlSeconds || 900;
               renderAuthBox(); // re-render resets countdown
             }
           } catch {
@@ -661,7 +661,7 @@
             // First factor passed — move to OTP screen
             pendingToken = out.pendingToken || "";
             maskedEmail = out.maskedEmail || data.email;
-            otpTtlSeconds = out.ttlSeconds || 300;
+            otpTtlSeconds = out.ttlSeconds || 900;
             infoBanner = "";
             currentView = "otp";
             renderAuthBox();
@@ -794,7 +794,7 @@
       authInitHandledQuery = true;
       pendingToken = params.get("pt") || "";
       maskedEmail = params.get("em") || "";
-      otpTtlSeconds = 300;
+      otpTtlSeconds = 900;
       history.replaceState({}, "", window.location.pathname);
       openAuthScreen("otp", `A verification code has been sent to ${maskedEmail}.`);
     }
