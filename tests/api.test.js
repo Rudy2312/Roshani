@@ -702,7 +702,19 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       400
     );
 
-    // Admin creates faculty credentials
+    const admLmsBefore = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.equal(admLmsBefore.status, 200);
+    const allCourses = admLmsBefore.json.lms.courses || [];
+    assert.ok(allCourses.length >= 58, `Expected full catalog of 58 courses, got ${allCourses.length}`);
+    const aecCourse = allCourses.find((c) => c.id === "crs-autocad" && c.category === "AEC");
+    const pdmCourse = allCourses.find((c) => c.id === "crs-catia" && c.category === "PDM");
+    const proCourse = allCourses.find((c) => c.id === "crs-prayojanarthak-nirman" && c.category === "Professional");
+    assert.ok(aecCourse && pdmCourse && proCourse);
+    const seedCourses = [aecCourse, pdmCourse, proCourse];
+    const assignedCourseIds = seedCourses.map((c) => c.id);
+    const assignedCourseTitles = seedCourses.map((c) => c.title);
+
+    // Admin creates faculty credentials with assigned courses
     const createFac = await request("/api/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: admCookie },
@@ -713,6 +725,8 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
         phone: "9876543210",
         password: "FacultyCreds#2026",
         specialization: "BIM & Revit Architecture",
+        assignedCourseIds,
+        assignedCourses: assignedCourseTitles,
       }),
     });
     assert.equal(createFac.status, 201);
@@ -722,6 +736,8 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     assert.equal(createFac.json.user.passwordHash, undefined);
     assert.equal(createFac.json.lmsUser.role, "Faculty");
     assert.equal(createFac.json.lmsUser.batch, "BIM & Revit Architecture");
+    assert.deepEqual(createFac.json.lmsUser.assignedCourseIds, assignedCourseIds);
+    assert.deepEqual(createFac.json.lmsUser.assignedCourses, assignedCourseTitles);
 
     // Duplicate email rejected cleanly
     assert.equal(
@@ -741,7 +757,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       409
     );
 
-    // Newly created faculty signs in using provided credentials
+    // Newly created faculty signs in using provided credentials and sees assigned courses
     const facLogin = await request("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -759,6 +775,24 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
 
     const facLms = await request("/api/lms", { headers: { Cookie: facCookie } });
     assert.equal(facLms.status, 200);
-    assert.ok(facLms.json.lms.users.some((u) => u.email === "aarav.faculty@roshani.net" && u.phone === "9876543210"));
+    const lmsFacEntry = facLms.json.lms.users.find(
+      (u) => u.email === "aarav.faculty@roshani.net" && u.phone === "9876543210"
+    );
+    assert.ok(lmsFacEntry);
+    assert.deepEqual(lmsFacEntry.assignedCourseIds, assignedCourseIds);
+
+    // Admin updates assigned courses via PATCH /api/admin
+    const patchCourses = await request("/api/admin", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        userId: createFac.json.user.id,
+        assignedCourseIds: assignedCourseIds.slice(0, 1),
+      }),
+    });
+    assert.equal(patchCourses.status, 200);
+    const facLmsAfter = await request("/api/lms", { headers: { Cookie: facCookie } });
+    const lmsFacAfter = facLmsAfter.json.lms.users.find((u) => u.id === createFac.json.user.id);
+    assert.deepEqual(lmsFacAfter.assignedCourseIds, assignedCourseIds.slice(0, 1));
   });
 });

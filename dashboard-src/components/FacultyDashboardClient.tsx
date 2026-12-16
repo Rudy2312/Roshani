@@ -140,18 +140,34 @@ export default function FacultyDashboardClient() {
     facultyProfile.name.replace(/^(Mr\.|Ms\.|Mrs\.|Prof\.|Dr\.)\s+/i, "").trim().split(/\s+/)[0] || "";
 
   const controls = state.portalControls;
-  const isCurrentFacultyBlocked = state.users.some(
+  const currentFacultyUser = state.users.find(
     (u) =>
       u.role === "Faculty" &&
-      u.status === "Blocked" &&
       ((facultyProfile.email.trim() &&
         u.email.toLowerCase() === facultyProfile.email.trim().toLowerCase()) ||
         (facultyProfile.name.trim() &&
           u.name.toLowerCase() === facultyProfile.name.trim().toLowerCase()))
   );
+  const isCurrentFacultyBlocked = currentFacultyUser?.status === "Blocked";
   const portalRestricted = !controls.facultyPortalEnabled || isCurrentFacultyBlocked;
 
-  const totalLearners = state.courses.reduce((sum, c) => sum + c.learners, 0);
+  const hasExplicitAssignments = Array.isArray(currentFacultyUser?.assignedCourseIds);
+  const assignedCourseIdSet = new Set(currentFacultyUser?.assignedCourseIds ?? []);
+  const assignedCourseTitleSet = new Set(
+    (currentFacultyUser?.assignedCourses ?? []).map((t) => t.trim().toLowerCase())
+  );
+  const normalizedFacultyName = facultyProfile.name.trim().toLowerCase();
+  const facultyCourses = hasExplicitAssignments
+    ? state.courses.filter(
+        (c) =>
+          assignedCourseIdSet.has(c.id) ||
+          assignedCourseTitleSet.has(c.title.trim().toLowerCase()) ||
+          (Boolean(normalizedFacultyName) &&
+            c.instructor.trim().toLowerCase() === normalizedFacultyName)
+      )
+    : state.courses;
+
+  const totalLearners = facultyCourses.reduce((sum, c) => sum + c.learners, 0);
   const pendingCount = state.submissions.filter((s) => s.score === null).length;
 
   const facultyNotifs = state.notifications.filter(
@@ -612,9 +628,9 @@ export default function FacultyDashboardClient() {
             <KpiCard
               icon={<BookIcon className="h-4 w-4 text-[#244C3A]" />}
               iconBg="bg-[#F6F0E4]"
-              badgeText={state.courses.length > 0 ? "Active" : "None yet"}
+              badgeText={facultyCourses.length > 0 ? "Active" : "None yet"}
               badgeColor="green"
-              value={state.courses.length}
+              value={facultyCourses.length}
               label="Assigned Courses"
             />
             <KpiCard
@@ -622,7 +638,7 @@ export default function FacultyDashboardClient() {
               iconBg="bg-[#C9C4BA]/35"
               badgeText={`${totalLearners} learners`}
               badgeColor="teal"
-              value={state.courses.length}
+              value={facultyCourses.length}
               label="Active Batches"
             />
             <KpiCard
@@ -768,18 +784,29 @@ export default function FacultyDashboardClient() {
         <div className="rounded-2xl border border-[#C9C4BA]/70 bg-[#FFFFFF] p-6">
           <div className="border-b border-[#C9C4BA]/50 pb-4">
             <h1 className="text-lg font-bold text-[#003B3B]">My Active Batches ({totalLearners} Learners)</h1>
-            <p className="text-xs text-[#244C3A]/75">Cohorts created across courses</p>
+            <p className="text-xs text-[#244C3A]/75">
+              {hasExplicitAssignments
+                ? "Courses and batch cohorts assigned to your faculty profile"
+                : "Cohorts created across courses"}
+            </p>
           </div>
-          {state.courses.length === 0 ? (
+          {facultyCourses.length === 0 ? (
             <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
-              No active batches yet. Add a course first to see its batch cohort.
+              {hasExplicitAssignments
+                ? "No courses or batches assigned to you yet. Ask an administrator to assign courses to your faculty account."
+                : "No active batches yet. Add a course first to see its batch cohort."}
             </div>
           ) : (
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
-              {state.courses.map((c) => (
+              {facultyCourses.map((c) => (
                 <div key={c.id} className="rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-4">
-                  <div className="text-sm font-bold text-[#003B3B]">{c.batch}</div>
-                  <div className="mt-1 text-xs text-[#244C3A]/80">{c.title}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-bold text-[#003B3B]">{c.batch}</div>
+                    <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold text-[#244C3A]">
+                      {c.category}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-xs font-medium text-[#244C3A]/85">{c.title}</div>
                   <div className="mt-3 flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-[#244C3A]">{c.learners} enrolled</span>
                     <span className="rounded-full bg-[#C96B50]/15 px-2 py-0.5 font-semibold text-[#C96B50]">
@@ -1837,7 +1864,7 @@ export default function FacultyDashboardClient() {
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-[#003B3B]">Course</label>
-                {state.courses.length > 0 ? (
+                {facultyCourses.length > 0 ? (
                   <select
                     required
                     value={lecCourse}
@@ -1845,7 +1872,7 @@ export default function FacultyDashboardClient() {
                     className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                   >
                     <option value="">Select course...</option>
-                    {state.courses.map((c) => (
+                    {facultyCourses.map((c) => (
                       <option key={c.id} value={c.title}>
                         {c.title}
                       </option>
@@ -1965,7 +1992,7 @@ export default function FacultyDashboardClient() {
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-[#003B3B]">Course</label>
-                {state.courses.length > 0 ? (
+                {facultyCourses.length > 0 ? (
                   <select
                     required
                     value={matCourse}
@@ -1973,7 +2000,7 @@ export default function FacultyDashboardClient() {
                     className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                   >
                     <option value="">Select course...</option>
-                    {state.courses.map((c) => (
+                    {facultyCourses.map((c) => (
                       <option key={c.id} value={c.title}>
                         {c.title}
                       </option>
@@ -2055,7 +2082,7 @@ export default function FacultyDashboardClient() {
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-[#003B3B]">Course</label>
-                {state.courses.length > 0 ? (
+                {facultyCourses.length > 0 ? (
                   <select
                     required
                     value={asgCourse}
@@ -2063,7 +2090,7 @@ export default function FacultyDashboardClient() {
                     className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                   >
                     <option value="">Select course...</option>
-                    {state.courses.map((c) => (
+                    {facultyCourses.map((c) => (
                       <option key={c.id} value={c.title}>
                         {c.title}
                       </option>
@@ -2190,7 +2217,7 @@ export default function FacultyDashboardClient() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block font-semibold text-[#003B3B]">Course</label>
-                  {state.courses.length > 0 ? (
+                  {facultyCourses.length > 0 ? (
                     <select
                       required
                       value={quizCourse}
@@ -2198,7 +2225,7 @@ export default function FacultyDashboardClient() {
                       className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                     >
                       <option value="">Select course...</option>
-                      {state.courses.map((c) => (
+                      {facultyCourses.map((c) => (
                         <option key={c.id} value={c.title}>
                           {c.title}
                         </option>

@@ -865,7 +865,7 @@ const DEFAULT_COURSES = [
   {
     slug: "code-warrior",
     name: "Code Warrior",
-    category: "Special Courses",
+    category: "Professional Courses",
     description: "Specialised programming and coding course for problem-solving and software development.",
     topics: ["Programming", "Problem solving", "Logic", "Project work"],
     modules: [
@@ -874,6 +874,20 @@ const DEFAULT_COURSES = [
       "Coding logic",
       "Hands-on projects",
       "Code review",
+    ],
+  },
+  {
+    slug: "prayojanarthak-nirman",
+    name: "Prayojanarthak Nirman",
+    category: "Professional Courses",
+    description: "Specialised course for purposeful planning and construction project delivery.",
+    topics: ["Prayojanarthak Nirman", "Construction", "Coordination", "Project work"],
+    modules: [
+      "Course orientation",
+      "Purpose and planning",
+      "Construction workflows",
+      "Project coordination",
+      "Final project review",
     ],
   },
 ];
@@ -1499,4 +1513,5 @@ module.exports = {
   addNotification,
   addActivity,
   DEFAULT_CATEGORIES,
+  DEFAULT_COURSES,
 };

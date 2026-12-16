@@ -26,6 +26,8 @@ import {
   CmsSectionItem,
   CourseItem,
   DirectoryUser,
+  LANDING_COURSE_CATALOG,
+  normalizeCourseCategory,
   PaymentItem,
   QuizQuestion,
   SubmissionItem,
@@ -69,6 +71,11 @@ export default function AdminDashboardPage() {
   const [userTrackDraft, setUserTrackDraft] = useState("");
   const [userPasswordDraft, setUserPasswordDraft] = useState("");
   const [showUserPassword, setShowUserPassword] = useState(false);
+  const [userAssignedCourseIds, setUserAssignedCourseIds] = useState<string[]>([]);
+  const [courseAssignSearch, setCourseAssignSearch] = useState("");
+  const [courseAssignCategory, setCourseAssignCategory] = useState<
+    "All" | "AEC" | "PDM" | "Professional"
+  >("All");
   const [userModalError, setUserModalError] = useState("");
   const [userModalSaving, setUserModalSaving] = useState(false);
   const [createdFacultyCreds, setCreatedFacultyCreds] = useState<{
@@ -76,6 +83,7 @@ export default function AdminDashboardPage() {
     email: string;
     phone: string;
     password: string;
+    assignedCourses?: string[];
   } | null>(null);
   const [credsCopied, setCredsCopied] = useState(false);
 
@@ -319,6 +327,57 @@ export default function AdminDashboardPage() {
     },
   ];
 
+  const assignableCourses: CourseItem[] = (() => {
+    const merged: CourseItem[] = [];
+    const seenIds = new Set<string>();
+    const seenTitles = new Set<string>();
+    for (const c of state.courses) {
+      const normalizedCat = normalizeCourseCategory(c.category);
+      const item = normalizedCat === c.category ? c : { ...c, category: normalizedCat };
+      merged.push(item);
+      if (c.id) seenIds.add(c.id);
+      if (c.title) seenTitles.add(c.title.trim().toLowerCase());
+    }
+    for (const catCourse of LANDING_COURSE_CATALOG) {
+      const titleKey = catCourse.title.trim().toLowerCase();
+      if (seenIds.has(catCourse.id) || seenTitles.has(titleKey)) continue;
+      merged.push(catCourse);
+      seenIds.add(catCourse.id);
+      seenTitles.add(titleKey);
+    }
+    return merged;
+  })();
+
+  const courseSearchNorm = courseAssignSearch.trim().toLowerCase();
+  const filteredAssignableCourses = assignableCourses.filter((c) => {
+    const matchesCat =
+      courseAssignCategory === "All" ||
+      normalizeCourseCategory(c.category) === courseAssignCategory;
+    if (!matchesCat) return false;
+    if (!courseSearchNorm) return true;
+    return (
+      c.title.toLowerCase().includes(courseSearchNorm) ||
+      c.category.toLowerCase().includes(courseSearchNorm) ||
+      c.batch.toLowerCase().includes(courseSearchNorm) ||
+      (c.subtitle || "").toLowerCase().includes(courseSearchNorm)
+    );
+  });
+
+  const getFacultyAssignedCourses = (u: DirectoryUser) => {
+    const idSet = new Set(u.assignedCourseIds ?? []);
+    const titleSet = new Set((u.assignedCourses ?? []).map((t) => t.trim().toLowerCase()));
+    const matched = assignableCourses.filter(
+      (c) => idSet.has(c.id) || titleSet.has(c.title.trim().toLowerCase())
+    );
+    return matched.length > 0 ? matched.map((c) => c.title) : u.assignedCourses ?? [];
+  };
+
+  const toggleCourseAssignment = (courseId: string) => {
+    setUserAssignedCourseIds((prev) =>
+      prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId]
+    );
+  };
+
   const openUserModal = (role: "Student" | "Faculty", existing?: DirectoryUser) => {
     setUserModalRole(role);
     setEditingUser(existing ?? null);
@@ -328,6 +387,20 @@ export default function AdminDashboardPage() {
     setUserTrackDraft(existing?.batch ?? "");
     setUserPasswordDraft("");
     setShowUserPassword(false);
+    setCourseAssignSearch("");
+    setCourseAssignCategory("All");
+    const initialCourseIds = Array.isArray(existing?.assignedCourseIds)
+      ? existing.assignedCourseIds.filter((id) => assignableCourses.some((c) => c.id === id))
+      : Array.isArray(existing?.assignedCourses)
+        ? assignableCourses
+            .filter((c) =>
+              existing.assignedCourses!.some(
+                (t) => t.trim().toLowerCase() === c.title.trim().toLowerCase()
+              )
+            )
+            .map((c) => c.id)
+        : [];
+    setUserAssignedCourseIds(role === "Faculty" ? initialCourseIds : []);
     setUserModalError("");
   };
 
@@ -360,6 +433,15 @@ export default function AdminDashboardPage() {
         return;
       }
 
+      const selectedCourses = assignableCourses.filter((c) => userAssignedCourseIds.includes(c.id));
+      const selectedCourseIds = selectedCourses.map((c) => c.id);
+      const selectedCourseTitles = selectedCourses.map((c) => c.title);
+      const ensureSelectedCoursesInState = (existingCourses: CourseItem[]) => {
+        const existingIds = new Set(existingCourses.map((c) => c.id));
+        const additions = selectedCourses.filter((c) => !existingIds.has(c.id));
+        return additions.length > 0 ? [...existingCourses, ...additions] : existingCourses;
+      };
+
       setUserModalSaving(true);
       try {
         if (editingUser) {
@@ -373,6 +455,8 @@ export default function AdminDashboardPage() {
               email: cleanEmail,
               phone: cleanPhoneRaw,
               batch: cleanTrack,
+              assignedCourseIds: selectedCourseIds,
+              assignedCourses: selectedCourseTitles,
               ...(cleanPassword ? { password: cleanPassword } : {}),
             }),
           });
@@ -389,6 +473,8 @@ export default function AdminDashboardPage() {
                 phone: cleanPhoneRaw,
                 password: cleanPassword,
                 specialization: cleanTrack,
+                assignedCourseIds: selectedCourseIds,
+                assignedCourses: selectedCourseTitles,
               }),
             });
             const createOut = await createRes.json().catch(() => null);
@@ -396,17 +482,22 @@ export default function AdminDashboardPage() {
               setUserModalError((createOut && createOut.error) || "Could not save faculty credentials.");
               return;
             }
-            const provisioned: DirectoryUser = createOut?.lmsUser || {
-              id: createOut?.user?.id || editingUser.id,
-              name: cleanName,
-              role: "Faculty",
-              batch: cleanTrack,
-              email: cleanEmail,
-              phone: cleanPhoneRaw,
-              status: "Verified",
+            const provisioned: DirectoryUser = {
+              ...(createOut?.lmsUser || {
+                id: createOut?.user?.id || editingUser.id,
+                name: cleanName,
+                role: "Faculty",
+                batch: cleanTrack,
+                email: cleanEmail,
+                phone: cleanPhoneRaw,
+                status: "Verified",
+              }),
+              assignedCourseIds: selectedCourseIds,
+              assignedCourses: selectedCourseTitles,
             };
             setState((prev) => ({
               ...prev,
+              courses: ensureSelectedCoursesInState(prev.courses),
               users: prev.users.map((u) => (u.id === editingUser.id ? provisioned : u)),
             }));
             logAudit("FACULTY_CREDENTIALS_CREATED", `${cleanName} (${cleanEmail})`, adminDisplayName);
@@ -415,6 +506,7 @@ export default function AdminDashboardPage() {
               email: cleanEmail,
               phone: cleanPhoneRaw,
               password: cleanPassword,
+              assignedCourses: selectedCourseTitles,
             });
             setCredsCopied(false);
           } else {
@@ -425,9 +517,18 @@ export default function AdminDashboardPage() {
             }
             setState((prev) => ({
               ...prev,
+              courses: ensureSelectedCoursesInState(prev.courses),
               users: prev.users.map((u) =>
                 u.id === editingUser.id
-                  ? { ...u, name: cleanName, email: cleanEmail, phone: cleanPhoneRaw, batch: cleanTrack }
+                  ? {
+                      ...u,
+                      name: cleanName,
+                      email: cleanEmail,
+                      phone: cleanPhoneRaw,
+                      batch: cleanTrack,
+                      assignedCourseIds: selectedCourseIds,
+                      assignedCourses: selectedCourseTitles,
+                    }
                   : u
               ),
             }));
@@ -438,6 +539,7 @@ export default function AdminDashboardPage() {
                 email: cleanEmail,
                 phone: cleanPhoneRaw,
                 password: cleanPassword,
+                assignedCourses: selectedCourseTitles,
               });
               setCredsCopied(false);
             }
@@ -454,6 +556,8 @@ export default function AdminDashboardPage() {
               phone: cleanPhoneRaw,
               password: cleanPassword,
               specialization: cleanTrack,
+              assignedCourseIds: selectedCourseIds,
+              assignedCourses: selectedCourseTitles,
             }),
           });
           const out = await res.json().catch(() => null);
@@ -461,17 +565,22 @@ export default function AdminDashboardPage() {
             setUserModalError((out && out.error) || "Could not create faculty credentials.");
             return;
           }
-          const createdUser: DirectoryUser = out?.lmsUser || {
-            id: out?.user?.id || `FAC-${Math.floor(100 + Math.random() * 899)}`,
-            name: cleanName,
-            role: "Faculty",
-            batch: cleanTrack,
-            email: cleanEmail,
-            phone: cleanPhoneRaw,
-            status: "Verified",
+          const createdUser: DirectoryUser = {
+            ...(out?.lmsUser || {
+              id: out?.user?.id || `FAC-${Math.floor(100 + Math.random() * 899)}`,
+              name: cleanName,
+              role: "Faculty",
+              batch: cleanTrack,
+              email: cleanEmail,
+              phone: cleanPhoneRaw,
+              status: "Verified",
+            }),
+            assignedCourseIds: selectedCourseIds,
+            assignedCourses: selectedCourseTitles,
           };
           setState((prev) => ({
             ...prev,
+            courses: ensureSelectedCoursesInState(prev.courses),
             users: [createdUser, ...prev.users.filter((u) => u.email.toLowerCase() !== cleanEmail)],
           }));
           logAudit(
@@ -484,12 +593,16 @@ export default function AdminDashboardPage() {
             email: cleanEmail,
             phone: cleanPhoneRaw,
             password: cleanPassword,
+            assignedCourses: selectedCourseTitles,
           });
           setCredsCopied(false);
         }
         setUserModalRole(null);
         setEditingUser(null);
         setUserPasswordDraft("");
+        setUserAssignedCourseIds([]);
+        setCourseAssignSearch("");
+        setCourseAssignCategory("All");
       } catch {
         setUserModalError("Network error while saving faculty credentials.");
       } finally {
@@ -1596,6 +1709,7 @@ export default function AdminDashboardPage() {
                     <th className="py-2 pr-4 font-semibold">Faculty Name</th>
                     <th className="py-2 pr-4 font-semibold">Contact</th>
                     <th className="py-2 pr-4 font-semibold">Specialization</th>
+                    <th className="py-2 pr-4 font-semibold">Assigned Courses</th>
                     <th className="py-2 pr-4 font-semibold">Status</th>
                     <th className="py-2 text-right font-semibold">Controls</th>
                   </tr>
@@ -1605,6 +1719,7 @@ export default function AdminDashboardPage() {
                     const isBlocked = u.status === "Blocked";
                     const isCurrentActive =
                       state.facultyProfile.email.toLowerCase() === u.email.toLowerCase();
+                    const assignedTitles = getFacultyAssignedCourses(u);
                     return (
                       <tr key={u.id} className="border-b border-[#C9C4BA]/40">
                         <td className="py-3 pr-4 font-mono text-[11px] text-[#244C3A]/75">{u.id}</td>
@@ -1614,6 +1729,22 @@ export default function AdminDashboardPage() {
                           <div>{u.phone}</div>
                         </td>
                         <td className="py-3 pr-4 text-[#244C3A]/85">{u.batch}</td>
+                        <td className="py-3 pr-4">
+                          {assignedTitles.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {assignedTitles.map((title) => (
+                                <span
+                                  key={title}
+                                  className="rounded-full bg-[#F6F0E4] px-2 py-0.5 text-[10.5px] font-semibold text-[#003B3B]"
+                                >
+                                  {title}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-[#244C3A]/55">None assigned</span>
+                          )}
+                        </td>
                         <td className="py-3 pr-4">
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -3066,7 +3197,7 @@ export default function AdminDashboardPage() {
           <form
             onSubmit={handleSaveUser}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
           >
             <h3 className="text-base font-bold text-[#003B3B]">
               {editingUser ? `Edit ${userModalRole}` : `Add New ${userModalRole}`}
@@ -3136,45 +3267,167 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
               {userModalRole === "Faculty" && (
-                <div>
-                  <div className="mb-1 flex items-center justify-between">
-                    <label className="font-semibold text-[#003B3B]">
-                      {editingUser ? "New Sign-In Password (optional)" : "Sign-In Password *"}
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUserPasswordDraft(generateFacultyPassword());
-                        setShowUserPassword(true);
-                      }}
-                      className="text-[11px] font-semibold text-[#C96B50] hover:underline"
-                    >
-                      Generate
-                    </button>
+                <>
+                  <div>
+                    <div className="mb-1 flex items-center justify-between">
+                      <label className="font-semibold text-[#003B3B]">
+                        {editingUser ? "New Sign-In Password (optional)" : "Sign-In Password *"}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserPasswordDraft(generateFacultyPassword());
+                          setShowUserPassword(true);
+                        }}
+                        className="text-[11px] font-semibold text-[#C96B50] hover:underline"
+                      >
+                        Generate
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showUserPassword ? "text" : "password"}
+                        required={!editingUser}
+                        minLength={6}
+                        maxLength={128}
+                        value={userPasswordDraft}
+                        onChange={(e) => setUserPasswordDraft(e.target.value)}
+                        placeholder={
+                          editingUser ? "Leave blank to keep current password" : "Minimum 6 characters"
+                        }
+                        autoComplete="new-password"
+                        className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowUserPassword((v) => !v)}
+                        className="shrink-0 rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-2 text-[11px] font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                      >
+                        {showUserPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label className="font-semibold text-[#003B3B]">
+                        Assign Courses ({userAssignedCourseIds.length} selected)
+                      </label>
+                      <div className="flex items-center gap-2.5">
+                        {filteredAssignableCourses.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const visibleIds = filteredAssignableCourses.map((c) => c.id);
+                              const allVisibleSelected = visibleIds.every((id) =>
+                                userAssignedCourseIds.includes(id)
+                              );
+                              setUserAssignedCourseIds((prev) => {
+                                if (allVisibleSelected) {
+                                  const visibleSet = new Set(visibleIds);
+                                  return prev.filter((id) => !visibleSet.has(id));
+                                }
+                                const next = new Set(prev);
+                                visibleIds.forEach((id) => next.add(id));
+                                return Array.from(next);
+                              });
+                            }}
+                            className="text-[11px] font-semibold text-[#244C3A] hover:underline"
+                          >
+                            {filteredAssignableCourses.every((c) =>
+                              userAssignedCourseIds.includes(c.id)
+                            )
+                              ? "Uncheck visible"
+                              : "Select visible"}
+                          </button>
+                        )}
+                        {userAssignedCourseIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setUserAssignedCourseIds([])}
+                            className="text-[11px] font-semibold text-[#C96B50] hover:underline"
+                          >
+                            Clear all
+                          </button>
+                        )}
+                      </div>
+                    </div>
                     <input
-                      type={showUserPassword ? "text" : "password"}
-                      required={!editingUser}
-                      minLength={6}
-                      maxLength={128}
-                      value={userPasswordDraft}
-                      onChange={(e) => setUserPasswordDraft(e.target.value)}
-                      placeholder={
-                        editingUser ? "Leave blank to keep current password" : "Minimum 6 characters"
-                      }
-                      autoComplete="new-password"
-                      className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                      type="search"
+                      value={courseAssignSearch}
+                      onChange={(e) => setCourseAssignSearch(e.target.value)}
+                      placeholder="Search courses (AEC, PDM, Professional)..."
+                      aria-label="Search courses to assign"
+                      className="mb-2 w-full rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs text-[#003B3B] placeholder:text-[#244C3A]/55"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowUserPassword((v) => !v)}
-                      className="shrink-0 rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-2 text-[11px] font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
-                    >
-                      {showUserPassword ? "Hide" : "Show"}
-                    </button>
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {(["All", "AEC", "PDM", "Professional"] as const).map((cat) => {
+                        const count =
+                          cat === "All"
+                            ? assignableCourses.length
+                            : assignableCourses.filter(
+                                (c) => normalizeCourseCategory(c.category) === cat
+                              ).length;
+                        const active = courseAssignCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setCourseAssignCategory(cat)}
+                            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition ${
+                              active
+                                ? "bg-[#244C3A] text-[#FFFFFF]"
+                                : "border border-[#C9C4BA] bg-[#FFFFFF] text-[#244C3A] hover:bg-[#F6F0E4]"
+                            }`}
+                          >
+                            {cat} ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {filteredAssignableCourses.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/40 px-3 py-3 text-center text-[11px] text-[#244C3A]/75">
+                        No courses match &ldquo;{courseAssignSearch.trim()}&rdquo;.
+                      </div>
+                    ) : (
+                      <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 p-2.5">
+                        {filteredAssignableCourses.map((c) => {
+                          const checked = userAssignedCourseIds.includes(c.id);
+                          const catLabel = normalizeCourseCategory(c.category);
+                          return (
+                            <label
+                              key={c.id}
+                              className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-2.5 py-2 transition ${
+                                checked
+                                  ? "border-[#244C3A] bg-[#FFFFFF]"
+                                  : "border-transparent hover:bg-[#FFFFFF]/70"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleCourseAssignment(c.id)}
+                                className="mt-0.5 h-3.5 w-3.5 rounded border-[#C9C4BA] accent-[#244C3A]"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center justify-between gap-2">
+                                  <span className="truncate font-semibold text-[#003B3B]">
+                                    {c.title}
+                                  </span>
+                                  <span className="shrink-0 rounded-full bg-[#F6F0E4] px-2 py-0.5 text-[10px] font-semibold text-[#244C3A]">
+                                    {catLabel}
+                                  </span>
+                                </span>
+                                <span className="block truncate text-[10.5px] text-[#244C3A]/75">
+                                  {c.batch}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </div>
+                </>
               )}
               {userModalError && (
                 <div className="rounded-xl border border-[#C96B50]/40 bg-[#C96B50]/10 px-3 py-2 text-[11px] font-medium text-[#B42318]">
@@ -3238,6 +3491,12 @@ export default function AdminDashboardPage() {
                 <span className="font-semibold">Password:</span>{" "}
                 <span className="font-mono">{createdFacultyCreds.password}</span>
               </div>
+              {createdFacultyCreds.assignedCourses && createdFacultyCreds.assignedCourses.length > 0 && (
+                <div>
+                  <span className="font-semibold">Assigned Courses:</span>{" "}
+                  <span>{createdFacultyCreds.assignedCourses.join(", ")}</span>
+                </div>
+              )}
             </div>
             <p className="mt-2.5 text-[11px] text-[#244C3A]/75">
               Copy and share these credentials now. For security, the password is encrypted and cannot be viewed again after closing.
@@ -3255,6 +3514,10 @@ export default function AdminDashboardPage() {
                     `Email: ${createdFacultyCreds.email}`,
                     `Phone: ${createdFacultyCreds.phone}`,
                     `Password: ${createdFacultyCreds.password}`,
+                    ...(createdFacultyCreds.assignedCourses &&
+                    createdFacultyCreds.assignedCourses.length > 0
+                      ? [`Assigned Courses: ${createdFacultyCreds.assignedCourses.join(", ")}`]
+                      : []),
                   ].join("\n");
                   if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
                     navigator.clipboard.writeText(text).then(() => setCredsCopied(true)).catch(() => {});

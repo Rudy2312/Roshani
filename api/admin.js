@@ -6,7 +6,43 @@ const { checkRateLimit, validateOrigin, sanitizePlainText } = require("./_lib/se
 const VALID_ROLES = new Set(["student", "faculty", "trainer", "guest", "admin"]);
 const CREATABLE_ROLES = new Set(["faculty", "student", "trainer", "guest"]);
 
-function syncLmsDirectoryUser(db, target, batch) {
+function sanitizeStringList(list, maxLen = 120) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const clean = sanitizePlainText(String(item || ""), maxLen);
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+    if (out.length >= 100) break;
+  }
+  return out;
+}
+
+function resolveCourseTitles(db, courseIds, fallbackTitles) {
+  const courses = db.lms && Array.isArray(db.lms.courses) ? db.lms.courses : [];
+  const byId = new Map(courses.filter((c) => c && c.id).map((c) => [c.id, c.title]));
+  const titles = [];
+  const seen = new Set();
+  for (const id of courseIds) {
+    const t = byId.get(id);
+    if (t && !seen.has(t)) {
+      seen.add(t);
+      titles.push(t);
+    }
+  }
+  for (const t of fallbackTitles) {
+    if (t && !seen.has(t)) {
+      seen.add(t);
+      titles.push(t);
+    }
+  }
+  return titles;
+}
+
+function syncLmsDirectoryUser(db, target, batch, assignment) {
   if (!db.lms || typeof db.lms !== "object" || !Array.isArray(db.lms.users)) return null;
   const mappedRole =
     target.role === "admin"
@@ -25,6 +61,10 @@ function syncLmsDirectoryUser(db, target, batch) {
     lmsUser.role = mappedRole;
     lmsUser.status = mappedStatus;
     if (batch) lmsUser.batch = batch;
+    if (assignment && Array.isArray(assignment.assignedCourseIds)) {
+      lmsUser.assignedCourseIds = assignment.assignedCourseIds;
+      lmsUser.assignedCourses = assignment.assignedCourses;
+    }
     return lmsUser;
   }
   lmsUser = {
@@ -35,6 +75,14 @@ function syncLmsDirectoryUser(db, target, batch) {
     email: target.email,
     phone: target.phone || "",
     status: mappedStatus,
+    ...(assignment && Array.isArray(assignment.assignedCourseIds)
+      ? {
+          assignedCourseIds: assignment.assignedCourseIds,
+          assignedCourses: assignment.assignedCourses,
+        }
+      : mappedRole === "Faculty"
+        ? { assignedCourseIds: [], assignedCourses: [] }
+        : {}),
   };
   db.lms.users.unshift(lmsUser);
   return lmsUser;
@@ -131,7 +179,19 @@ module.exports = async function handler(req, res) {
       };
       db.users.push(newUser);
 
-      const syncedLms = syncLmsDirectoryUser(db, newUser, batch);
+      const assignedCourseIds = Array.isArray(body.assignedCourseIds)
+        ? sanitizeStringList(body.assignedCourseIds, 120)
+        : [];
+      const fallbackCourseTitles = Array.isArray(body.assignedCourses)
+        ? sanitizeStringList(body.assignedCourses, 160)
+        : [];
+      const assignedCourses = resolveCourseTitles(db, assignedCourseIds, fallbackCourseTitles);
+      const assignmentPayload =
+        roleRaw === "faculty" || Array.isArray(body.assignedCourseIds)
+          ? { assignedCourseIds, assignedCourses }
+          : null;
+
+      const syncedLms = syncLmsDirectoryUser(db, newUser, batch, assignmentPayload);
       const lmsUser = syncedLms || {
         id: newUser.id,
         name: newUser.name,
@@ -140,6 +200,7 @@ module.exports = async function handler(req, res) {
         email: newUser.email,
         phone: newUser.phone || "Not provided",
         status: "Verified",
+        ...(assignmentPayload || {}),
       };
 
       addNotification(
@@ -252,6 +313,19 @@ module.exports = async function handler(req, res) {
         updated = true;
       }
 
+      let assignmentUpdate = null;
+      if (Array.isArray(body.assignedCourseIds)) {
+        const nextIds = sanitizeStringList(body.assignedCourseIds, 120);
+        const fallbackTitles = Array.isArray(body.assignedCourses)
+          ? sanitizeStringList(body.assignedCourses, 160)
+          : [];
+        assignmentUpdate = {
+          assignedCourseIds: nextIds,
+          assignedCourses: resolveCourseTitles(db, nextIds, fallbackTitles),
+        };
+        updated = true;
+      }
+
       if (!updated) {
         return sendJson(res, 400, { error: "Provide a valid role or status update." }, req);
       }
@@ -263,7 +337,7 @@ module.exports = async function handler(req, res) {
         if (existingLms) {
           existingLms.id = target.id;
         }
-        syncLmsDirectoryUser(db, target, cleanBatch || undefined);
+        syncLmsDirectoryUser(db, target, cleanBatch || undefined, assignmentUpdate);
       }
 
       await saveDb(db);
