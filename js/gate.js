@@ -323,7 +323,7 @@
         <h2 class="auth-card-title">Set new password</h2>
         <p class="auth-card-sub">Enter the reset code and choose a new password.</p>
         ${bannerHtml}
-        <form id="gf" class="auth-form" novalidate>
+        <form id="gf" class="auth-form" novalidate autocomplete="off">
           <div class="auth-field">
             <label class="auth-field-label" for="gResetEmail">Email</label>
             <div class="auth-input-group">
@@ -341,7 +341,7 @@
             <label class="auth-field-label" for="gResetPw">New Password</label>
             <div class="auth-input-group">
               <span class="auth-input-icon">${ICON_LOCK}</span>
-              <input id="gResetPw" name="newPassword" type="password" placeholder="Minimum 6 characters">
+              <input id="gResetPw" name="newPassword" type="password" value="" placeholder="Minimum 6 characters" autocomplete="new-password" readonly data-no-autofill="1">
               <button type="button" class="auth-eye" data-eye="gResetPw">Show</button>
             </div>
           </div>
