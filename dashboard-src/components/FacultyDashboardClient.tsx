@@ -59,6 +59,9 @@ export default function FacultyDashboardClient() {
 
   // Schedule Lecture modal (Faculty)
   const [addLectureOpen, setAddLectureOpen] = useState(false);
+  const [liveCourse, setLiveCourse] = useState("");
+  const [liveTitle, setLiveTitle] = useState("");
+  const [liveMeetUrl, setLiveMeetUrl] = useState("");
   const [lecTitle, setLecTitle] = useState("");
   const [lecCourse, setLecCourse] = useState("");
   const [lecDate, setLecDate] = useState("");
@@ -836,9 +839,97 @@ export default function FacultyDashboardClient() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9C4BA]/50 pb-4">
             <div>
               <h1 className="text-lg font-bold text-[#003B3B]">Live Classes Console</h1>
-              <p className="text-xs text-[#244C3A]/75">Launch Google Meet streams for scheduled classes</p>
+              <p className="text-xs text-[#244C3A]/75">Add a Google Meet link for a course or launch scheduled classes</p>
             </div>
           </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const course = liveCourse.trim();
+              const meetUrl = liveMeetUrl.trim();
+              if (!course || !meetUrl) return;
+              const title = liveTitle.trim() || `${course} Live Class`;
+              const today = new Date().toLocaleDateString("en-CA");
+              setState((prev) => ({
+                ...prev,
+                lectures: [
+                  {
+                    id: `lec-${Date.now()}`,
+                    title,
+                    course,
+                    date: today,
+                    time: "Live",
+                    instructor: facultyDisplayName,
+                    mode: "Online",
+                    meetUrl,
+                  },
+                  ...prev.lectures,
+                ],
+              }));
+              pushNotification("student", `Live class link added: ${title}`, `${course} • Google Meet`);
+              logAudit("LIVE_MEET_ADDED", `${title} (${course})`, facultyDisplayName);
+              setLiveCourse("");
+              setLiveTitle("");
+              setLiveMeetUrl("");
+            }}
+            className="mt-4 grid gap-3 rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/60 p-4 text-xs sm:grid-cols-4"
+          >
+            <div>
+              <label className="mb-1 block font-semibold text-[#003B3B]">Course</label>
+              {state.courses.length > 0 ? (
+                <select
+                  required
+                  value={liveCourse}
+                  onChange={(e) => setLiveCourse(e.target.value)}
+                  className="w-full rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-2 text-[#003B3B]"
+                >
+                  <option value="">Select course...</option>
+                  {state.courses.map((c) => (
+                    <option key={c.id} value={c.title}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  required
+                  value={liveCourse}
+                  onChange={(e) => setLiveCourse(e.target.value)}
+                  placeholder="Enter course name"
+                  className="w-full rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-2 text-[#003B3B]"
+                />
+              )}
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-[#003B3B]">Session Title (optional)</label>
+              <input
+                value={liveTitle}
+                onChange={(e) => setLiveTitle(e.target.value)}
+                placeholder="e.g. Doubt Solving"
+                className="w-full rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-2 text-[#003B3B]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-[#003B3B]">Google Meet Link</label>
+              <input
+                type="url"
+                required
+                value={liveMeetUrl}
+                onChange={(e) => setLiveMeetUrl(e.target.value)}
+                placeholder="https://meet.google.com/..."
+                className="w-full rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-2 text-[#003B3B]"
+              />
+            </div>
+            <div className="flex items-end">
+              <button
+                type="submit"
+                className="w-full rounded-full bg-[#244C3A] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+              >
+                + Add Meet Link
+              </button>
+            </div>
+          </form>
           {filteredLectures.length === 0 ? (
             <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
               No live classes scheduled yet.
@@ -1905,6 +1996,7 @@ export default function FacultyDashboardClient() {
                   <input
                     type="date"
                     required
+                    min={new Date().toLocaleDateString("en-CA")}
                     value={lecDate}
                     onChange={(e) => setLecDate(e.target.value)}
                     className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
@@ -2123,6 +2215,7 @@ export default function FacultyDashboardClient() {
                   <input
                     type="date"
                     required
+                    min={new Date().toLocaleDateString("en-CA")}
                     value={asgDueDate}
                     onChange={(e) => setAsgDueDate(e.target.value)}
                     className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"

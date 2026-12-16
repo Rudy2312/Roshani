@@ -12,6 +12,7 @@ export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
   const { state, setState, logAudit, pushNotification } = useLmsStore();
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [selectedTicket, setSelectedTicket] = useState<SupportTicketItem | null>(null);
 
   const controls = state.portalControls;
   const hasContactDetails = Boolean(
@@ -160,15 +161,17 @@ export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTicket(t)}
+                      className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition hover:opacity-90 ${
                         t.status === "Resolved"
                           ? "bg-[#244C3A]/15 text-[#244C3A]"
                           : "bg-[#C96B50] text-[#FFFFFF]"
                       }`}
                     >
                       {t.status}
-                    </span>
+                    </button>
                     {role === "admin" && (
                       <button
                         type="button"
@@ -197,6 +200,61 @@ export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
           )}
         </div>
       </div>
+
+      {selectedTicket && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
+          onClick={() => setSelectedTicket(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
+          >
+            <div className="border-b border-[#C9C4BA]/50 pb-3">
+              <div className="text-[11px] font-semibold text-[#244C3A]/75">
+                {selectedTicket.id} &middot; {selectedTicket.createdAt}
+              </div>
+              <h3 className="mt-0.5 text-base font-bold text-[#003B3B]">
+                {selectedTicket.subject}
+              </h3>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs text-[#003B3B]">
+              <div className="rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-3">
+                <div className="text-[11px] font-semibold text-[#244C3A]/75">
+                  Submitted by {selectedTicket.submittedBy} ({selectedTicket.role})
+                </div>
+                <p className="mt-1.5 leading-relaxed text-[#003B3B]">
+                  {selectedTicket.message}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/40 p-3">
+                <div className="text-[11px] font-semibold text-[#244C3A]">
+                  Current State: {selectedTicket.status}
+                </div>
+                <div className="mt-1 text-[11px] text-[#244C3A]/80">
+                  {selectedTicket.adminNote
+                    ? `Admin Reply: ${selectedTicket.adminNote}`
+                    : selectedTicket.status === "Resolved"
+                      ? "This ticket has been marked as resolved."
+                      : "Your request is open and awaiting review from the support team."}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedTicket(null)}
+                className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
