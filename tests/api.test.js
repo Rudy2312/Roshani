@@ -598,12 +598,17 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     assert.equal(createdCourseRes.json.course.category, "AEC");
     assert.equal(createdCourseRes.json.course.coverImage, tinyPng);
 
-    // Public GET /api/content and authenticated GET /api/lms both include the newly created course
+    // Public GET /api/content and authenticated GET /api/lms include all existing 58 catalog courses plus the newly created course
     const publicContent = await request("/api/content");
     assert.equal(publicContent.status, 200);
+    assert.ok(publicContent.json.courses.length >= 59, `Expected >= 59 courses with new course, got ${publicContent.json.courses.length}`);
+    assert.ok(publicContent.json.courses.some((c) => c.slug === "autocad"));
+    assert.ok(publicContent.json.courses.some((c) => c.slug === "catia"));
+    assert.ok(publicContent.json.courses.some((c) => c.slug === "prayojanarthak-nirman"));
     assert.ok(publicContent.json.courses.some((c) => c.slug === createdCourseRes.json.course.slug && c.coverImage === tinyPng));
 
     const lmsWithCourse = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.ok(lmsWithCourse.json.lms.courses.length >= 59);
     assert.ok(lmsWithCourse.json.lms.courses.some((c) => c.title === "Parametric BIM Studio" && c.category === "AEC" && c.coverImage === tinyPng));
 
     const delCourseRes = await request(`/api/content?slug=${encodeURIComponent(createdCourseRes.json.course.slug)}`, {
@@ -613,6 +618,10 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     assert.equal(delCourseRes.status, 200);
     const publicAfterDel = await request("/api/content");
     assert.equal(publicAfterDel.json.courses.some((c) => c.slug === createdCourseRes.json.course.slug), false);
+    assert.ok(publicAfterDel.json.courses.length >= 58);
+    assert.ok(publicAfterDel.json.deletedCourseSlugs.includes(createdCourseRes.json.course.slug));
+    const lmsAfterDel = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.equal(lmsAfterDel.json.lms.courses.some((c) => c.slug === createdCourseRes.json.course.slug), false);
 
     // Ensure db.lms is persisted so admin role/status/delete syncs to db.lms.users
     await request("/api/lms", {

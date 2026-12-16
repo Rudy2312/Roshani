@@ -1,4 +1,4 @@
-const { loadDb, saveDb, addActivity } = require("./_lib/store");
+const { loadDb, saveDb, addActivity, ensureCoursesCatalog } = require("./_lib/store");
 const { getSessionUser, readBody, sendJson } = require("./_lib/auth");
 const { checkRateLimit, validateOrigin, sanitizePlainText, sanitizeUrl } = require("./_lib/security");
 
@@ -82,12 +82,14 @@ function syncCourseToLms(db, courseObj, lmsId) {
 module.exports = async function handler(req, res) {
   try {
     const db = await loadDb();
+    ensureCoursesCatalog(db);
 
     if (req.method === "GET") {
       return sendJson(res, 200, {
         courses: db.courses || [],
         services: db.services || [],
         categories: db.categories || [],
+        deletedCourseSlugs: db.deletedCourseSlugs || [],
       }, req);
     }
 
@@ -148,6 +150,11 @@ module.exports = async function handler(req, res) {
       };
 
       db.courses.unshift(created);
+      if (Array.isArray(db.deletedCourseSlugs)) {
+        db.deletedCourseSlugs = db.deletedCourseSlugs.filter(
+          (s) => String(s || "").toLowerCase() !== slug.toLowerCase()
+        );
+      }
       const lmsCourse = syncCourseToLms(db, created, cleanId);
       addActivity(db, user, "Created course", `${name} (${normalizedCat})`);
       await saveDb(db);
@@ -240,6 +247,12 @@ module.exports = async function handler(req, res) {
       db.courses = Array.isArray(db.courses) ? db.courses : [];
       const prevLen = db.courses.length;
       db.courses = db.courses.filter((c) => c && c.slug !== targetSlug);
+
+      db.deletedCourseSlugs = Array.isArray(db.deletedCourseSlugs) ? db.deletedCourseSlugs : [];
+      if (!db.deletedCourseSlugs.includes(targetSlug)) {
+        db.deletedCourseSlugs.unshift(targetSlug);
+        if (db.deletedCourseSlugs.length > 500) db.deletedCourseSlugs.length = 500;
+      }
 
       if (db.lms && Array.isArray(db.lms.courses)) {
         db.lms.courses = db.lms.courses.filter(

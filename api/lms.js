@@ -1,6 +1,6 @@
 "use strict";
 
-const { loadDb, saveDb, DEFAULT_COURSES } = require("./_lib/store");
+const { loadDb, saveDb, DEFAULT_COURSES, ensureCoursesCatalog } = require("./_lib/store");
 const { getSessionUser, readBody, sendJson } = require("./_lib/auth");
 const {
   checkRateLimit,
@@ -50,33 +50,48 @@ function mapSeedCourseToLms(c, idx) {
   };
 }
 
-function mergeSeedCatalogIntoCourses(existingCourses, sourceCatalog) {
+function mergeSeedCatalogIntoCourses(existingCourses, sourceCatalog, deletedCourseSlugs) {
+  const deletedSet = new Set(
+    (Array.isArray(deletedCourseSlugs) ? deletedCourseSlugs : []).map((s) =>
+      String(s || "").trim().toLowerCase()
+    )
+  );
   const catalog = Array.isArray(sourceCatalog) && sourceCatalog.length ? sourceCatalog : DEFAULT_COURSES;
   const fullCatalog = [...catalog];
-  const seenSlugs = new Set(catalog.map((c) => c && c.slug).filter(Boolean));
+  const seenSlugs = new Set(catalog.map((c) => c && c.slug && String(c.slug).toLowerCase()).filter(Boolean));
   for (const def of DEFAULT_COURSES || []) {
-    if (def && def.slug && !seenSlugs.has(def.slug)) {
+    if (!def || !def.slug) continue;
+    const key = def.slug.toLowerCase();
+    if (!seenSlugs.has(key) && !deletedSet.has(key)) {
       fullCatalog.push(def);
-      seenSlugs.add(def.slug);
+      seenSlugs.add(key);
     }
   }
 
-  const list = Array.isArray(existingCourses) ? [...existingCourses] : [];
+  const list = (Array.isArray(existingCourses) ? [...existingCourses] : []).filter((item) => {
+    if (!item || typeof item !== "object") return false;
+    const itemSlug =
+      (item.slug && String(item.slug).toLowerCase()) ||
+      (item.id && String(item.id).startsWith("crs-") ? String(item.id).slice(4).toLowerCase() : "");
+    return !itemSlug || !deletedSet.has(itemSlug);
+  });
   const byId = new Map();
   const byTitle = new Map();
   list.forEach((item) => {
-    if (!item || typeof item !== "object") return;
     if (item.category) item.category = normalizeCourseCategory(item.category);
     if (item.id) byId.set(item.id, item);
     if (item.title) byTitle.set(String(item.title).trim().toLowerCase(), item);
   });
 
   fullCatalog.forEach((c, idx) => {
+    if (c && c.slug && deletedSet.has(String(c.slug).toLowerCase())) return;
     const mapped = mapSeedCourseToLms(c, idx);
     const titleKey = String(mapped.title || "").trim().toLowerCase();
     const existing = byId.get(mapped.id) || (titleKey ? byTitle.get(titleKey) : null);
     if (existing) {
       existing.category = mapped.category;
+      if (mapped.slug && !existing.slug) existing.slug = mapped.slug;
+      if (mapped.coverImage && !existing.coverImage) existing.coverImage = mapped.coverImage;
       return;
     }
     list.push(mapped);
@@ -88,7 +103,7 @@ function mergeSeedCatalogIntoCourses(existingCourses, sourceCatalog) {
 }
 
 function createInitialLmsState(db) {
-  const courses = mergeSeedCatalogIntoCourses([], db.courses);
+  const courses = mergeSeedCatalogIntoCourses([], db.courses, db.deletedCourseSlugs);
 
   const users = (db.users || []).map((u) => ({
     id: u.id,
@@ -167,13 +182,12 @@ function sanitizeDeep(val, depth = 0) {
 }
 
 function ensureLms(db) {
+  ensureCoursesCatalog(db);
   if (!db.lms || typeof db.lms !== "object") {
     db.lms = createInitialLmsState(db);
   }
-  if (!db.lms._catalogSeededAll) {
-    db.lms.courses = mergeSeedCatalogIntoCourses(db.lms.courses, db.courses);
-    db.lms._catalogSeededAll = true;
-  }
+  db.lms.courses = mergeSeedCatalogIntoCourses(db.lms.courses, db.courses, db.deletedCourseSlugs);
+  db.lms._catalogSeededAll = true;
   // Keep directory users synced with newly signed-up accounts
   const existingEmails = new Set((db.lms.users || []).map((u) => String(u.email || "").toLowerCase()));
   for (const u of db.users || []) {
@@ -495,6 +509,8 @@ module.exports = async function handler(req, res) {
       if (user.role !== "admin") {
         return sendJson(res, 403, { error: "Administrator access required." }, req);
       }
+      db.deletedCourseSlugs = [];
+      ensureCoursesCatalog(db);
       db.lms = createInitialLmsState(db);
       await saveDb(db);
       return sendJson(res, 200, { ok: true, lms: db.lms }, req);

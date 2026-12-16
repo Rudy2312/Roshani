@@ -207,9 +207,20 @@
       const data = await res.json().catch(() => null);
       if (!data || !Array.isArray(data.courses) || data.courses.length === 0) return;
 
-      const nextList = data.courses
+      const deletedSlugs = new Set(
+        Array.isArray(data.deletedCourseSlugs)
+          ? data.deletedCourseSlugs.map((s) => String(s || "").trim().toLowerCase())
+          : []
+      );
+      const seenSlugs = new Set();
+      const nextList = [];
+
+      data.courses
         .filter((item) => item && item.slug && item.name)
-        .map((item) => {
+        .forEach((item) => {
+          const slugKey = String(item.slug).trim().toLowerCase();
+          if (deletedSlugs.has(slugKey) || seenSlugs.has(slugKey)) return;
+          seenSlugs.add(slugKey);
           const fallback = STATIC_COURSES_BY_SLUG.get(item.slug);
           const landingCategory = mapApiCategoryToLanding(item.category);
           const topics =
@@ -221,7 +232,7 @@
               ? item.modules
               : (fallback && fallback[5]) || [item.description || `${item.name} overview`];
           const coverImage = getSafeCourseCoverUrl(item.coverImage);
-          return [
+          nextList.push([
             item.slug,
             item.name,
             landingCategory,
@@ -229,8 +240,16 @@
             topics,
             modules,
             coverImage,
-          ];
+          ]);
         });
+
+      STATIC_COURSES_BY_SLUG.forEach((tuple, slug) => {
+        const slugKey = String(slug).trim().toLowerCase();
+        if (!seenSlugs.has(slugKey) && !deletedSlugs.has(slugKey)) {
+          seenSlugs.add(slugKey);
+          nextList.push(tuple);
+        }
+      });
 
       if (nextList.length > 0) {
         COURSES.length = 0;
