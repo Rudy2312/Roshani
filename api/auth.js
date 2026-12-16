@@ -32,7 +32,7 @@ const {
   clearFailedLogin,
 } = require("./_lib/security");
 
-const ALLOWED_SIGNUP_ROLES = new Set(["student", "faculty", "trainer", "guest"]);
+const ALLOWED_SIGNUP_ROLES = new Set(["student", "trainer", "guest"]);
 
 function syncUserToLmsDirectory(db, user) {
   if (!db.lms || typeof db.lms !== "object" || !Array.isArray(db.lms.users)) return;

@@ -97,13 +97,44 @@
     });
   }
 
+  const STATIC_COURSES_BY_SLUG = new Map(COURSES.map((c) => [c[0], c]));
+  let refreshCourseConsumers = () => {};
+
+  function mapApiCategoryToLanding(rawCategory) {
+    const cat = String(rawCategory || "").trim();
+    const low = cat.toLowerCase();
+    if (low === "aec" || low.includes("architecture, engineering")) return AEC;
+    if (low === "pdm" || low.includes("product designing and manufacturing")) return PDM;
+    if (low === "professional" || low === "professional courses" || low === "special courses") {
+      return SPECIAL;
+    }
+    return PDM;
+  }
+
+  function getSafeCourseCoverUrl(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    if (s.startsWith("/") && !s.startsWith("//")) return s;
+    if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+    try {
+      const parsed = new URL(s);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.toString();
+    } catch {
+      return "";
+    }
+    return "";
+  }
+
   // Tries the next image type for a course card when the current file does not exist
   RT.courseImgFallback = (img) => {
     const exts = ["png", "jpeg", "webp", "svg"];
     const n = +img.dataset.n;
     if (n < exts.length) {
       img.dataset.n = n + 1;
-      img.src = `/assets/images/courses/${img.dataset.b}.${exts[n]}`;
+      img.src = `/assets/images/courses/${encodeURIComponent(img.dataset.b)}.${exts[n]}`;
+    } else if (!img.dataset.fallbackDone) {
+      img.dataset.fallbackDone = "1";
+      img.src = img.dataset.catFallback || "/assets/images/banner-cad.jpg";
     } else {
       img.onerror = null;
     }
@@ -124,7 +155,7 @@
     let list = COURSES.filter(
       (c) =>
         (activeCategory === "All" || c[2] === activeCategory) &&
-        (c[1] + c[3] + c[5].join() + c[4].join()).toLowerCase().includes(query)
+        (c[1] + c[3] + (c[5] || []).join() + (c[4] || []).join()).toLowerCase().includes(query)
     );
 
     const sortMode = sortEl.value;
@@ -140,15 +171,26 @@
             ? RT.COURSE_IMAGES[c[0]]
             : c[0]
           ).replace(/\.[^.]+$/, "");
-          const thumbSrc = `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
+          const catFallback =
+            c[2] === AEC
+              ? "/assets/images/arch-bim.jpg"
+              : c[2] === SPECIAL
+                ? "/assets/images/studio-training.jpg"
+                : "/assets/images/mech-design.jpg";
+          const safeCover = getSafeCourseCoverUrl(c[6]);
+          const thumbSrc = safeCover || `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
+          const onErrorAttr = safeCover
+            ? `this.onerror=null;this.src='${esc(catFallback)}'`
+            : `RT.courseImgFallback(this)`;
+          const topicsHtml = (c[4] || []).map((t) => `<span>${esc(t)}</span>`).join("");
           return `<article class="cc rv in">
             <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${esc(c[1])} course details"></a>
-            <div class="th"><img src="${thumbSrc}" data-b="${esc(imgBase)}" data-n="0" onerror="RT.courseImgFallback(this)" alt="${esc(c[1])}" loading="lazy"></div>
+            <div class="th"><img src="${esc(thumbSrc)}" data-b="${esc(imgBase)}" data-n="0" data-cat-fallback="${esc(catFallback)}" onerror="${onErrorAttr}" alt="${esc(c[1])}" loading="lazy"></div>
             <div class="cb">
               <small>${esc(c[2])}</small>
               <h3>${esc(c[1])}</h3>
               <p>${esc(c[3])}</p>
-              <div class="tp">${c[4].map((t) => `<span>${esc(t)}</span>`).join("")}</div>
+              ${topicsHtml ? `<div class="tp">${topicsHtml}</div>` : ""}
               <div class="ac">
                 <a class="btn" href="/contact?enquiry=course&course=${encodeURIComponent(c[0])}" data-route="/contact" data-course-slug="${esc(c[0])}">Enquire Now</a>
               </div>
@@ -156,6 +198,60 @@
           </article>`;
         })
         .join("") || '<p style="color:var(--mu)">No matching courses.</p>';
+  }
+
+  async function syncCoursesFromApi() {
+    try {
+      const res = await fetch("/api/content", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data || !Array.isArray(data.courses) || data.courses.length === 0) return;
+
+      const nextList = data.courses
+        .filter((item) => item && item.slug && item.name)
+        .map((item) => {
+          const fallback = STATIC_COURSES_BY_SLUG.get(item.slug);
+          const landingCategory = mapApiCategoryToLanding(item.category);
+          const topics =
+            Array.isArray(item.topics) && item.topics.length
+              ? item.topics
+              : (fallback && fallback[4]) || [];
+          const modules =
+            Array.isArray(item.modules) && item.modules.length
+              ? item.modules
+              : (fallback && fallback[5]) || [item.description || `${item.name} overview`];
+          const coverImage = getSafeCourseCoverUrl(item.coverImage);
+          return [
+            item.slug,
+            item.name,
+            landingCategory,
+            item.description || (fallback && fallback[3]) || "",
+            topics,
+            modules,
+            coverImage,
+          ];
+        });
+
+      if (nextList.length > 0) {
+        COURSES.length = 0;
+        COURSES.push(...nextList);
+        renderCourses();
+        const courseSelect = $("#cs");
+        if (courseSelect) {
+          const prevVal = courseSelect.value;
+          courseSelect.innerHTML =
+            '<option value="">Select course</option>' +
+            COURSES.map((c) => `<option>${esc(c[1])}</option>`).join("");
+          if (prevVal) courseSelect.value = prevVal;
+        }
+        refreshCourseConsumers();
+        if (location.pathname.startsWith("/courses/")) {
+          route();
+        }
+      }
+    } catch {
+      // Fall back silently to static RT.COURSES
+    }
   }
 
   function initCourses() {
@@ -562,6 +658,15 @@
     RT.setEnquiryCourse = setEnquiryCourse;
     RT.setEnquiryService = setEnquiryService;
 
+    refreshCourseConsumers = () => {
+      if (form.dataset.type === "course" && typeSelect && typeSelect.value) {
+        const prevCourse = courseSelect ? courseSelect.value : "";
+        populateCoursesByCategory(typeSelect.value);
+        if (courseSelect && prevCourse) courseSelect.value = prevCourse;
+      }
+      applyEnquiryPreset();
+    };
+
     if (enquiryTypeSelect) {
       enquiryTypeSelect.addEventListener("change", () => {
         applyEnquiryType(enquiryTypeSelect.value);
@@ -835,26 +940,28 @@
       const course = COURSES.find((c) => c[0] === slug);
       if (course) {
         const related = COURSES.filter((x) => x[2] === course[2] && x !== course).slice(0, 3);
+        const safeCover = getSafeCourseCoverUrl(course[6]);
         $("#det").style.display = "block";
         $("#dc").innerHTML = `<a href="/services" data-route="/services" class="btn">← Back to Services &amp; Courses</a>
-          <div class="eyebrow" style="margin-top:36px">${course[2]}</div>
-          <h2 class="rv in">${course[1]}</h2>
-          <p style="color:var(--mu);max-width:60ch;font-size:1.15rem">${course[3]}</p>
+          <div class="eyebrow" style="margin-top:36px">${esc(course[2])}</div>
+          <h2 class="rv in">${esc(course[1])}</h2>
+          <p style="color:var(--mu);max-width:60ch;font-size:1.15rem">${esc(course[3])}</p>
+          ${safeCover ? `<div style="margin-top:24px;max-width:680px;border-radius:18px;overflow:hidden;border:1px solid var(--ln)"><img src="${esc(safeCover)}" alt="${esc(course[1])}" style="width:100%;max-height:340px;object-fit:cover;display:block"></div>` : ""}
           <div class="two" style="margin-top:44px">
             <div>
               <h3 style="margin-bottom:10px">Curriculum outline</h3>
               <p class="note">Course topics from foundational workflows to practical project application.</p>
-              ${course[5].map((m, i) => `<div class="dm"><b>0${i + 1}</b>${m}</div>`).join("")}
+              ${(course[5] || []).map((m, i) => `<div class="dm"><b>0${i + 1}</b>${esc(m)}</div>`).join("")}
               <h3 style="margin:34px 0 12px">Skills developed</h3>
-              <div class="tp">${course[4].map((t) => `<span>${t}</span>`).join("")}</div>
+              <div class="tp">${(course[4] || []).map((t) => `<span>${esc(t)}</span>`).join("")}</div>
               <p style="color:var(--mu)">Batch dates and fees: contact our team for current details.</p>
             </div>
             <div>
-              <h3 style="margin-bottom:14px">Enquire about ${course[1]}</h3>
+              <h3 style="margin-bottom:14px">Enquire about ${esc(course[1])}</h3>
               <p class="note">Use our enquiry form and our team will respond with schedule options.</p>
-              <p><a class="btn p" href="/contact?enquiry=course&course=${course[0]}" data-route="/contact" data-course-slug="${course[0]}">Enquire Now</a></p>
+              <p><a class="btn p" href="/contact?enquiry=course&course=${encodeURIComponent(course[0])}" data-route="/contact" data-course-slug="${esc(course[0])}">Enquire Now</a></p>
               <h3 style="margin:34px 0 12px">Related courses</h3>
-              ${related.map((r) => `<p><a href="${coursePath(r[0])}" data-route="${coursePath(r[0])}" style="color:var(--or)">${r[1]} →</a></p>`).join("")}
+              ${related.map((r) => `<p><a href="${coursePath(r[0])}" data-route="${coursePath(r[0])}" style="color:var(--or)">${esc(r[1])} →</a></p>`).join("")}
             </div>
           </div>`;
 
@@ -1165,4 +1272,5 @@
     });
   })();
   initNavigation();
+  syncCoursesFromApi();
 })(window.RT);

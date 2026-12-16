@@ -568,6 +568,52 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     });
     assert.equal(validCourse.status, 200);
 
+    // Admin creates a new course with AEC/PDM/Professional category and cover image (no duration required)
+    const badCatCourse = await request("/api/content", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        name: "Invalid Cat Course",
+        category: "RandomCategory",
+        description: "Should fail",
+      }),
+    });
+    assert.equal(badCatCourse.status, 400);
+
+    const tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const createdCourseRes = await request("/api/content", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        name: "Parametric BIM Studio",
+        category: "AEC",
+        description: "Landing-synced BIM workflow course.",
+        coverImage: tinyPng,
+        topics: ["BIM", "Parametric"],
+        batch: "Batch 2026-B",
+        instructor: "Roshani Faculty",
+      }),
+    });
+    assert.equal(createdCourseRes.status, 201);
+    assert.equal(createdCourseRes.json.course.category, "AEC");
+    assert.equal(createdCourseRes.json.course.coverImage, tinyPng);
+
+    // Public GET /api/content and authenticated GET /api/lms both include the newly created course
+    const publicContent = await request("/api/content");
+    assert.equal(publicContent.status, 200);
+    assert.ok(publicContent.json.courses.some((c) => c.slug === createdCourseRes.json.course.slug && c.coverImage === tinyPng));
+
+    const lmsWithCourse = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.ok(lmsWithCourse.json.lms.courses.some((c) => c.title === "Parametric BIM Studio" && c.category === "AEC" && c.coverImage === tinyPng));
+
+    const delCourseRes = await request(`/api/content?slug=${encodeURIComponent(createdCourseRes.json.course.slug)}`, {
+      method: "DELETE",
+      headers: { Cookie: admCookie },
+    });
+    assert.equal(delCourseRes.status, 200);
+    const publicAfterDel = await request("/api/content");
+    assert.equal(publicAfterDel.json.courses.some((c) => c.slug === createdCourseRes.json.course.slug), false);
+
     // Ensure db.lms is persisted so admin role/status/delete syncs to db.lms.users
     await request("/api/lms", {
       method: "PUT",
@@ -620,5 +666,179 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     const admListAfter = await request("/api/admin", { headers: { Cookie: admCookie } });
     assert.equal(admListAfter.status, 200);
     assert.equal(admListAfter.json.users.some((u) => u.email === "student@roshani.net"), false);
+  });
+
+  it("blocks faculty self-signup and lets admin create faculty credentials with email, phone, and password", async () => {
+    // Public signup must not grant faculty role
+    const facSignup = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "signup",
+        name: "Public User",
+        email: "public.faculty.attempt@example.com",
+        role: "faculty",
+        password: "Password123!",
+        confirmPassword: "Password123!",
+        agreed: true,
+      }),
+    });
+    assert.equal(facSignup.status, 201);
+    assert.equal(facSignup.json.user.role, "student");
+    const nonAdminCookie = extractCookie(facSignup.headers, "rt_session");
+
+    // Non-admin cannot create accounts via POST /api/admin
+    const forbiddenCreate = await request("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: nonAdminCookie },
+      body: JSON.stringify({
+        role: "faculty",
+        name: "Unauth Faculty",
+        email: "unauth.fac@example.com",
+        phone: "9876543210",
+        password: "FacultyPass!2026",
+      }),
+    });
+    assert.equal(forbiddenCreate.status, 403);
+
+    // Log in as admin
+    const admLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "admin@roshani.net",
+        password: process.env.ADMIN_PASSWORD || "Roshani@Admin2026",
+      }),
+    });
+    assert.equal(admLogin.status, 200);
+    const admCookie = extractCookie(admLogin.headers, "rt_session");
+
+    // Admin validation: requires valid phone and password >= 6 chars, blocks admin role creation
+    assert.equal(
+      (
+        await request("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: admCookie },
+          body: JSON.stringify({
+            role: "faculty",
+            name: "Bad Phone Faculty",
+            email: "badphone@roshani.net",
+            phone: "123",
+            password: "FacultyPass!2026",
+          }),
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await request("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: admCookie },
+          body: JSON.stringify({
+            role: "admin",
+            name: "Escalated Admin",
+            email: "esc@roshani.net",
+            phone: "9876543210",
+            password: "AdminPass!2026",
+          }),
+        })
+      ).status,
+      400
+    );
+
+    const admLmsBefore = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.equal(admLmsBefore.status, 200);
+    const allCourses = admLmsBefore.json.lms.courses || [];
+    assert.ok(allCourses.length >= 58, `Expected full catalog of 58 courses, got ${allCourses.length}`);
+    const aecCourse = allCourses.find((c) => c.id === "crs-autocad" && c.category === "AEC");
+    const pdmCourse = allCourses.find((c) => c.id === "crs-catia" && c.category === "PDM");
+    const proCourse = allCourses.find((c) => c.id === "crs-prayojanarthak-nirman" && c.category === "Professional");
+    assert.ok(aecCourse && pdmCourse && proCourse);
+    const seedCourses = [aecCourse, pdmCourse, proCourse];
+    const assignedCourseIds = seedCourses.map((c) => c.id);
+    const assignedCourseTitles = seedCourses.map((c) => c.title);
+
+    // Admin creates faculty credentials with assigned courses
+    const createFac = await request("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        role: "faculty",
+        name: "Prof. Aarav Shah",
+        email: "aarav.faculty@roshani.net",
+        phone: "9876543210",
+        password: "FacultyCreds#2026",
+        specialization: "BIM & Revit Architecture",
+        assignedCourseIds,
+        assignedCourses: assignedCourseTitles,
+      }),
+    });
+    assert.equal(createFac.status, 201);
+    assert.equal(createFac.json.user.role, "faculty");
+    assert.equal(createFac.json.user.phone, "9876543210");
+    assert.equal(createFac.json.user.verified, true);
+    assert.equal(createFac.json.user.passwordHash, undefined);
+    assert.equal(createFac.json.lmsUser.role, "Faculty");
+    assert.equal(createFac.json.lmsUser.batch, "BIM & Revit Architecture");
+    assert.deepEqual(createFac.json.lmsUser.assignedCourseIds, assignedCourseIds);
+    assert.deepEqual(createFac.json.lmsUser.assignedCourses, assignedCourseTitles);
+
+    // Duplicate email rejected cleanly
+    assert.equal(
+      (
+        await request("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: admCookie },
+          body: JSON.stringify({
+            role: "faculty",
+            name: "Duplicate",
+            email: "aarav.faculty@roshani.net",
+            phone: "9876543210",
+            password: "AnotherPass#2026",
+          }),
+        })
+      ).status,
+      409
+    );
+
+    // Newly created faculty signs in using provided credentials and sees assigned courses
+    const facLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "aarav.faculty@roshani.net",
+        password: "FacultyCreds#2026",
+      }),
+    });
+    assert.equal(facLogin.status, 200);
+    assert.equal(facLogin.json.user.role, "faculty");
+    assert.equal(facLogin.json.user.phone, "9876543210");
+    const facCookie = extractCookie(facLogin.headers, "rt_session");
+    assert.ok(facCookie);
+
+    const facLms = await request("/api/lms", { headers: { Cookie: facCookie } });
+    assert.equal(facLms.status, 200);
+    const lmsFacEntry = facLms.json.lms.users.find(
+      (u) => u.email === "aarav.faculty@roshani.net" && u.phone === "9876543210"
+    );
+    assert.ok(lmsFacEntry);
+    assert.deepEqual(lmsFacEntry.assignedCourseIds, assignedCourseIds);
+
+    // Admin updates assigned courses via PATCH /api/admin
+    const patchCourses = await request("/api/admin", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        userId: createFac.json.user.id,
+        assignedCourseIds: assignedCourseIds.slice(0, 1),
+      }),
+    });
+    assert.equal(patchCourses.status, 200);
+    const facLmsAfter = await request("/api/lms", { headers: { Cookie: facCookie } });
+    const lmsFacAfter = facLmsAfter.json.lms.users.find((u) => u.id === createFac.json.user.id);
+    assert.deepEqual(lmsFacAfter.assignedCourseIds, assignedCourseIds.slice(0, 1));
   });
 });

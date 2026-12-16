@@ -26,6 +26,8 @@ import {
   CmsSectionItem,
   CourseItem,
   DirectoryUser,
+  LANDING_COURSE_CATALOG,
+  normalizeCourseCategory,
   PaymentItem,
   QuizQuestion,
   SubmissionItem,
@@ -36,12 +38,62 @@ import useDashboardTab from "@/lib/use-dashboard-tab";
 import { FilePreviewModal, PreviewFileItem } from "@/components/FilePreviewModal";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
 
+function compressCoverImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const rawUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!rawUrl) {
+        reject(new Error("Empty image file."));
+        return;
+      }
+      if (file.size <= 180 * 1024 && /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(rawUrl)) {
+        resolve(rawUrl);
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => resolve(rawUrl);
+      img.onload = () => {
+        const maxWidth = 960;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(rawUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.84);
+        resolve(compressed || rawUrl);
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function getInitials(fullName: string) {
   const cleaned = fullName.replace(/^(Mr\.|Ms\.|Mrs\.|Prof\.|Dr\.)\s+/i, "");
   const parts = cleaned.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "AD";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function generateFacultyPassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#$!";
+  const arr = new Uint32Array(10);
+  if (typeof window !== "undefined" && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 100000);
+  }
+  return "RT@" + Array.from(arr, (v) => chars[v % chars.length]).join("");
 }
 
 export default function AdminDashboardPage() {
@@ -56,6 +108,23 @@ export default function AdminDashboardPage() {
   const [userEmailDraft, setUserEmailDraft] = useState("");
   const [userPhoneDraft, setUserPhoneDraft] = useState("");
   const [userTrackDraft, setUserTrackDraft] = useState("");
+  const [userPasswordDraft, setUserPasswordDraft] = useState("");
+  const [showUserPassword, setShowUserPassword] = useState(false);
+  const [userAssignedCourseIds, setUserAssignedCourseIds] = useState<string[]>([]);
+  const [courseAssignSearch, setCourseAssignSearch] = useState("");
+  const [courseAssignCategory, setCourseAssignCategory] = useState<
+    "All" | "AEC" | "PDM" | "Professional"
+  >("All");
+  const [userModalError, setUserModalError] = useState("");
+  const [userModalSaving, setUserModalSaving] = useState(false);
+  const [createdFacultyCreds, setCreatedFacultyCreds] = useState<{
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    assignedCourses?: string[];
+  } | null>(null);
+  const [credsCopied, setCredsCopied] = useState(false);
 
   // Add Enrolment Request Modal
   const [addEnrolOpen, setAddEnrolOpen] = useState(false);
@@ -71,11 +140,14 @@ export default function AdminDashboardPage() {
   const [courseCategory, setCourseCategory] = useState("");
   const [courseBatch, setCourseBatch] = useState("");
   const [courseInstructor, setCourseInstructor] = useState("");
-  const [courseDuration, setCourseDuration] = useState("");
   const [courseSubtitle, setCourseSubtitle] = useState("");
+  const [courseCoverImage, setCourseCoverImage] = useState("");
+  const [courseTopics, setCourseTopics] = useState("");
   const [courseProgress, setCourseProgress] = useState("0");
   const [courseLearners, setCourseLearners] = useState("0");
   const [courseStatus, setCourseStatus] = useState<"In Progress" | "Completed">("In Progress");
+  const [courseModalError, setCourseModalError] = useState("");
+  const [courseModalSaving, setCourseModalSaving] = useState(false);
 
   // Upload Study Material Modal
   const [uploadMatOpen, setUploadMatOpen] = useState(false);
@@ -297,6 +369,57 @@ export default function AdminDashboardPage() {
     },
   ];
 
+  const assignableCourses: CourseItem[] = (() => {
+    const merged: CourseItem[] = [];
+    const seenIds = new Set<string>();
+    const seenTitles = new Set<string>();
+    for (const c of state.courses) {
+      const normalizedCat = normalizeCourseCategory(c.category);
+      const item = normalizedCat === c.category ? c : { ...c, category: normalizedCat };
+      merged.push(item);
+      if (c.id) seenIds.add(c.id);
+      if (c.title) seenTitles.add(c.title.trim().toLowerCase());
+    }
+    for (const catCourse of LANDING_COURSE_CATALOG) {
+      const titleKey = catCourse.title.trim().toLowerCase();
+      if (seenIds.has(catCourse.id) || seenTitles.has(titleKey)) continue;
+      merged.push(catCourse);
+      seenIds.add(catCourse.id);
+      seenTitles.add(titleKey);
+    }
+    return merged;
+  })();
+
+  const courseSearchNorm = courseAssignSearch.trim().toLowerCase();
+  const filteredAssignableCourses = assignableCourses.filter((c) => {
+    const matchesCat =
+      courseAssignCategory === "All" ||
+      normalizeCourseCategory(c.category) === courseAssignCategory;
+    if (!matchesCat) return false;
+    if (!courseSearchNorm) return true;
+    return (
+      c.title.toLowerCase().includes(courseSearchNorm) ||
+      c.category.toLowerCase().includes(courseSearchNorm) ||
+      c.batch.toLowerCase().includes(courseSearchNorm) ||
+      (c.subtitle || "").toLowerCase().includes(courseSearchNorm)
+    );
+  });
+
+  const getFacultyAssignedCourses = (u: DirectoryUser) => {
+    const idSet = new Set(u.assignedCourseIds ?? []);
+    const titleSet = new Set((u.assignedCourses ?? []).map((t) => t.trim().toLowerCase()));
+    const matched = assignableCourses.filter(
+      (c) => idSet.has(c.id) || titleSet.has(c.title.trim().toLowerCase())
+    );
+    return matched.length > 0 ? matched.map((c) => c.title) : u.assignedCourses ?? [];
+  };
+
+  const toggleCourseAssignment = (courseId: string) => {
+    setUserAssignedCourseIds((prev) =>
+      prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId]
+    );
+  };
+
   const openUserModal = (role: "Student" | "Faculty", existing?: DirectoryUser) => {
     setUserModalRole(role);
     setEditingUser(existing ?? null);
@@ -304,17 +427,231 @@ export default function AdminDashboardPage() {
     setUserEmailDraft(existing?.email ?? "");
     setUserPhoneDraft(existing?.phone === "Not provided" ? "" : existing?.phone ?? "");
     setUserTrackDraft(existing?.batch ?? "");
+    setUserPasswordDraft("");
+    setShowUserPassword(false);
+    setCourseAssignSearch("");
+    setCourseAssignCategory("All");
+    const initialCourseIds = Array.isArray(existing?.assignedCourseIds)
+      ? existing.assignedCourseIds.filter((id) => assignableCourses.some((c) => c.id === id))
+      : Array.isArray(existing?.assignedCourses)
+        ? assignableCourses
+            .filter((c) =>
+              existing.assignedCourses!.some(
+                (t) => t.trim().toLowerCase() === c.title.trim().toLowerCase()
+              )
+            )
+            .map((c) => c.id)
+        : [];
+    setUserAssignedCourseIds(role === "Faculty" ? initialCourseIds : []);
+    setUserModalError("");
   };
 
-  const handleSaveUser = (e: React.FormEvent) => {
+  const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userModalRole || !userNameDraft.trim() || !userEmailDraft.trim() || !userTrackDraft.trim()) {
+      setUserModalError("Please fill in all required fields.");
       return;
     }
     const cleanName = userNameDraft.trim();
-    const cleanEmail = userEmailDraft.trim();
-    const cleanPhone = userPhoneDraft.trim() || "Not provided";
+    const cleanEmail = userEmailDraft.trim().toLowerCase();
+    const cleanPhoneRaw = userPhoneDraft.trim();
+    const cleanPhone = cleanPhoneRaw || "Not provided";
     const cleanTrack = userTrackDraft.trim();
+    const cleanPassword = userPasswordDraft;
+
+    setUserModalError("");
+
+    if (userModalRole === "Faculty") {
+      if (cleanPhoneRaw.replace(/\D/g, "").length < 10) {
+        setUserModalError("Please enter a valid 10-digit phone number for faculty credentials.");
+        return;
+      }
+      if (!editingUser && (cleanPassword.length < 6 || cleanPassword.length > 128)) {
+        setUserModalError("Login password must be between 6 and 128 characters.");
+        return;
+      }
+      if (editingUser && cleanPassword && (cleanPassword.length < 6 || cleanPassword.length > 128)) {
+        setUserModalError("New password must be between 6 and 128 characters.");
+        return;
+      }
+
+      const selectedCourses = assignableCourses.filter((c) => userAssignedCourseIds.includes(c.id));
+      const selectedCourseIds = selectedCourses.map((c) => c.id);
+      const selectedCourseTitles = selectedCourses.map((c) => c.title);
+      const ensureSelectedCoursesInState = (existingCourses: CourseItem[]) => {
+        const existingIds = new Set(existingCourses.map((c) => c.id));
+        const additions = selectedCourses.filter((c) => !existingIds.has(c.id));
+        return additions.length > 0 ? [...existingCourses, ...additions] : existingCourses;
+      };
+
+      setUserModalSaving(true);
+      try {
+        if (editingUser) {
+          const patchRes = await fetch("/api/admin", {
+            method: "PATCH",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: editingUser.id,
+              name: cleanName,
+              email: cleanEmail,
+              phone: cleanPhoneRaw,
+              batch: cleanTrack,
+              assignedCourseIds: selectedCourseIds,
+              assignedCourses: selectedCourseTitles,
+              ...(cleanPassword ? { password: cleanPassword } : {}),
+            }),
+          });
+
+          if (patchRes.status === 404 && cleanPassword) {
+            const createRes = await fetch("/api/admin", {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                role: "faculty",
+                name: cleanName,
+                email: cleanEmail,
+                phone: cleanPhoneRaw,
+                password: cleanPassword,
+                specialization: cleanTrack,
+                assignedCourseIds: selectedCourseIds,
+                assignedCourses: selectedCourseTitles,
+              }),
+            });
+            const createOut = await createRes.json().catch(() => null);
+            if (!createRes.ok) {
+              setUserModalError((createOut && createOut.error) || "Could not save faculty credentials.");
+              return;
+            }
+            const provisioned: DirectoryUser = {
+              ...(createOut?.lmsUser || {
+                id: createOut?.user?.id || editingUser.id,
+                name: cleanName,
+                role: "Faculty",
+                batch: cleanTrack,
+                email: cleanEmail,
+                phone: cleanPhoneRaw,
+                status: "Verified",
+              }),
+              assignedCourseIds: selectedCourseIds,
+              assignedCourses: selectedCourseTitles,
+            };
+            setState((prev) => ({
+              ...prev,
+              courses: ensureSelectedCoursesInState(prev.courses),
+              users: prev.users.map((u) => (u.id === editingUser.id ? provisioned : u)),
+            }));
+            logAudit("FACULTY_CREDENTIALS_CREATED", `${cleanName} (${cleanEmail})`, adminDisplayName);
+            setCreatedFacultyCreds({
+              name: cleanName,
+              email: cleanEmail,
+              phone: cleanPhoneRaw,
+              password: cleanPassword,
+              assignedCourses: selectedCourseTitles,
+            });
+            setCredsCopied(false);
+          } else {
+            if (!patchRes.ok && patchRes.status !== 404) {
+              const patchOut = await patchRes.json().catch(() => null);
+              setUserModalError((patchOut && patchOut.error) || "Could not update faculty details.");
+              return;
+            }
+            setState((prev) => ({
+              ...prev,
+              courses: ensureSelectedCoursesInState(prev.courses),
+              users: prev.users.map((u) =>
+                u.id === editingUser.id
+                  ? {
+                      ...u,
+                      name: cleanName,
+                      email: cleanEmail,
+                      phone: cleanPhoneRaw,
+                      batch: cleanTrack,
+                      assignedCourseIds: selectedCourseIds,
+                      assignedCourses: selectedCourseTitles,
+                    }
+                  : u
+              ),
+            }));
+            logAudit("USER_UPDATED", `${cleanName} (${editingUser.id})`, adminDisplayName);
+            if (cleanPassword) {
+              setCreatedFacultyCreds({
+                name: cleanName,
+                email: cleanEmail,
+                phone: cleanPhoneRaw,
+                password: cleanPassword,
+                assignedCourses: selectedCourseTitles,
+              });
+              setCredsCopied(false);
+            }
+          }
+        } else {
+          const res = await fetch("/api/admin", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              role: "faculty",
+              name: cleanName,
+              email: cleanEmail,
+              phone: cleanPhoneRaw,
+              password: cleanPassword,
+              specialization: cleanTrack,
+              assignedCourseIds: selectedCourseIds,
+              assignedCourses: selectedCourseTitles,
+            }),
+          });
+          const out = await res.json().catch(() => null);
+          if (!res.ok) {
+            setUserModalError((out && out.error) || "Could not create faculty credentials.");
+            return;
+          }
+          const createdUser: DirectoryUser = {
+            ...(out?.lmsUser || {
+              id: out?.user?.id || `FAC-${Math.floor(100 + Math.random() * 899)}`,
+              name: cleanName,
+              role: "Faculty",
+              batch: cleanTrack,
+              email: cleanEmail,
+              phone: cleanPhoneRaw,
+              status: "Verified",
+            }),
+            assignedCourseIds: selectedCourseIds,
+            assignedCourses: selectedCourseTitles,
+          };
+          setState((prev) => ({
+            ...prev,
+            courses: ensureSelectedCoursesInState(prev.courses),
+            users: [createdUser, ...prev.users.filter((u) => u.email.toLowerCase() !== cleanEmail)],
+          }));
+          logAudit(
+            "FACULTY_ADDED",
+            `${createdUser.name} (${createdUser.id}) • ${createdUser.batch}`,
+            adminDisplayName
+          );
+          setCreatedFacultyCreds({
+            name: cleanName,
+            email: cleanEmail,
+            phone: cleanPhoneRaw,
+            password: cleanPassword,
+            assignedCourses: selectedCourseTitles,
+          });
+          setCredsCopied(false);
+        }
+        setUserModalRole(null);
+        setEditingUser(null);
+        setUserPasswordDraft("");
+        setUserAssignedCourseIds([]);
+        setCourseAssignSearch("");
+        setCourseAssignCategory("All");
+      } catch {
+        setUserModalError("Network error while saving faculty credentials.");
+      } finally {
+        setUserModalSaving(false);
+      }
+      return;
+    }
 
     if (editingUser) {
       setState((prev) => ({
@@ -327,21 +664,19 @@ export default function AdminDashboardPage() {
       }));
       logAudit("USER_UPDATED", `${cleanName} (${editingUser.id})`, adminDisplayName);
     } else {
-      const isStudent = userModalRole === "Student";
-      const idPrefix = isStudent ? "STU" : "FAC";
-      const newId = `${idPrefix}-${Math.floor(100 + Math.random() * 899)}`;
+      const newId = `STU-${Math.floor(100 + Math.random() * 899)}`;
       const user: DirectoryUser = {
         id: newId,
         name: cleanName,
-        role: userModalRole,
+        role: "Student",
         batch: cleanTrack,
         email: cleanEmail,
         phone: cleanPhone,
-        status: isStudent ? "Active" : "Verified",
+        status: "Active",
       };
       setState((prev) => ({ ...prev, users: [user, ...prev.users] }));
       logAudit(
-        isStudent ? "STUDENT_ADDED" : "FACULTY_ADDED",
+        "STUDENT_ADDED",
         `${user.name} (${user.id}) • ${user.batch}`,
         adminDisplayName
       );
@@ -360,6 +695,15 @@ export default function AdminDashboardPage() {
         u.id === user.id ? { ...u, status: willBlock ? "Blocked" : restoredStatus } : u
       ),
     }));
+    fetch("/api/admin", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: user.id,
+        status: willBlock ? "suspended" : "active",
+      }),
+    }).catch(() => {});
     logAudit(
       willBlock ? "USER_BLOCKED" : "USER_UNBLOCKED",
       `${user.name} (${user.id}) • ${user.role}`,
@@ -372,6 +716,10 @@ export default function AdminDashboardPage() {
       ...prev,
       users: prev.users.filter((u) => u.id !== user.id),
     }));
+    fetch(`/api/admin?userId=${encodeURIComponent(user.id)}`, {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => {});
     logAudit("USER_REMOVED", `${user.name} (${user.id}) • ${user.role}`, adminDisplayName);
   };
 
@@ -469,72 +817,201 @@ export default function AdminDashboardPage() {
   const openCourseModal = (existing?: CourseItem) => {
     setEditingCourse(existing ?? null);
     setCourseTitle(existing?.title ?? "");
-    setCourseCategory(existing?.category ?? "");
+    const normalizedCat = existing?.category ? normalizeCourseCategory(existing.category) : "";
+    setCourseCategory(
+      normalizedCat === "AEC" || normalizedCat === "PDM" || normalizedCat === "Professional"
+        ? normalizedCat
+        : ""
+    );
     setCourseBatch(existing?.batch ?? "");
     setCourseInstructor(existing?.instructor ?? "");
-    setCourseDuration(existing?.duration ?? "");
     setCourseSubtitle(existing?.subtitle ?? "");
+    setCourseCoverImage(existing?.coverImage ?? "");
+    setCourseTopics(Array.isArray(existing?.topics) ? existing.topics.join(", ") : "");
     setCourseProgress(existing ? String(existing.progress) : "0");
     setCourseLearners(existing ? String(existing.learners) : "0");
     setCourseStatus(existing?.status ?? "In Progress");
+    setCourseModalError("");
     setCourseModalOpen(true);
   };
 
-  const handleSaveCourse = (e: React.FormEvent) => {
+  const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
+    const category = normalizeCourseCategory(courseCategory);
     if (
       !courseTitle.trim() ||
-      !courseCategory.trim() ||
+      (category !== "AEC" && category !== "PDM" && category !== "Professional") ||
       !courseBatch.trim() ||
-      !courseInstructor.trim() ||
-      !courseDuration.trim()
+      !courseInstructor.trim()
     ) {
+      setCourseModalError("Please enter course title, category (AEC, PDM, or Professional), batch, and instructor.");
       return;
     }
     const title = courseTitle.trim();
     const batch = courseBatch.trim();
+    const instructor = courseInstructor.trim();
+    const subtitle = courseSubtitle.trim();
+    const topicsList = courseTopics
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 8);
     const progress = Math.max(0, Math.min(100, Number(courseProgress) || 0));
     const learners = Math.max(0, Number(courseLearners) || 0);
 
-    if (editingCourse) {
-      setState((prev) => ({
-        ...prev,
-        courses: prev.courses.map((c) =>
-          c.id === editingCourse.id
-            ? {
-                ...c,
-                title,
-                category: courseCategory.trim(),
-                subtitle: courseSubtitle.trim(),
+    setCourseModalError("");
+    setCourseModalSaving(true);
+    try {
+      if (editingCourse) {
+        const existingSlug =
+          editingCourse.slug ||
+          (editingCourse.id.startsWith("crs-") ? editingCourse.id.slice(4) : "");
+
+        let syncedSlug = existingSlug;
+        if (existingSlug) {
+          const putRes = await fetch("/api/content", {
+            method: "PUT",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "course",
+              course: {
+                id: editingCourse.id,
+                slug: existingSlug,
+                name: title,
+                category,
+                description: subtitle,
+                coverImage: courseCoverImage,
+                topics: topicsList,
                 batch,
-                instructor: courseInstructor.trim(),
-                duration: courseDuration.trim(),
-                progress,
-                learners,
-                status: courseStatus,
-              }
-            : c
-        ),
-      }));
-      logAudit("COURSE_UPDATED", `${title} • ${progress}%`, adminDisplayName);
-    } else {
-      const newCourse: CourseItem = {
-        id: `crs-${Date.now()}`,
-        title,
-        category: courseCategory.trim(),
-        subtitle: courseSubtitle.trim(),
-        batch,
-        instructor: courseInstructor.trim(),
-        duration: courseDuration.trim(),
-        learners,
-        progress,
-        status: courseStatus,
-      };
-      setState((prev) => ({ ...prev, courses: [newCourse, ...prev.courses] }));
-      logAudit("COURSE_CREATED", `${title} • ${batch}`, adminDisplayName);
+                instructor,
+              },
+            }),
+          });
+          if (putRes.status === 404) {
+            const postRes = await fetch("/api/content", {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: editingCourse.id,
+                slug: existingSlug,
+                name: title,
+                category,
+                description: subtitle,
+                coverImage: courseCoverImage,
+                topics: topicsList,
+                batch,
+                instructor,
+              }),
+            });
+            const postOut = await postRes.json().catch(() => null);
+            if (!postRes.ok) {
+              setCourseModalError((postOut && postOut.error) || "Could not update course.");
+              return;
+            }
+            syncedSlug = postOut?.course?.slug || existingSlug;
+          } else if (!putRes.ok) {
+            const putOut = await putRes.json().catch(() => null);
+            setCourseModalError((putOut && putOut.error) || "Could not update course.");
+            return;
+          }
+        } else {
+          const postRes = await fetch("/api/content", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: editingCourse.id,
+              name: title,
+              category,
+              description: subtitle,
+              coverImage: courseCoverImage,
+              topics: topicsList,
+              batch,
+              instructor,
+            }),
+          });
+          const postOut = await postRes.json().catch(() => null);
+          if (postRes.ok && postOut?.course?.slug) {
+            syncedSlug = postOut.course.slug;
+          }
+        }
+
+        setState((prev) => ({
+          ...prev,
+          courses: prev.courses.map((c) =>
+            c.id === editingCourse.id
+              ? {
+                  ...c,
+                  ...(syncedSlug ? { slug: syncedSlug } : {}),
+                  title,
+                  category,
+                  subtitle,
+                  batch,
+                  instructor,
+                  duration: "",
+                  coverImage: courseCoverImage || "",
+                  topics: topicsList,
+                  progress,
+                  learners,
+                  status: courseStatus,
+                }
+              : c
+          ),
+        }));
+        logAudit("COURSE_UPDATED", `${title} • ${progress}%`, adminDisplayName);
+      } else {
+        const res = await fetch("/api/content", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: title,
+            category,
+            description: subtitle,
+            coverImage: courseCoverImage,
+            topics: topicsList,
+            batch,
+            instructor,
+          }),
+        });
+        const out = await res.json().catch(() => null);
+        if (!res.ok) {
+          setCourseModalError((out && out.error) || "Could not create course.");
+          return;
+        }
+        const createdSlug = out?.course?.slug;
+        const newCourse: CourseItem = {
+          id: out?.lmsCourse?.id || (createdSlug ? `crs-${createdSlug}` : `crs-${Date.now()}`),
+          ...(createdSlug ? { slug: createdSlug } : {}),
+          title,
+          category,
+          subtitle,
+          batch,
+          instructor,
+          duration: "",
+          ...(courseCoverImage ? { coverImage: courseCoverImage } : {}),
+          ...(topicsList.length ? { topics: topicsList } : {}),
+          learners,
+          progress,
+          status: courseStatus,
+        };
+        setState((prev) => ({
+          ...prev,
+          courses: [newCourse, ...prev.courses.filter((item) => item.id !== newCourse.id)],
+        }));
+        logAudit("COURSE_CREATED", `${title} (${category}) • ${batch}`, adminDisplayName);
+      }
+      setCourseModalOpen(false);
+      setEditingCourse(null);
+      setCourseCoverImage("");
+      setCourseTopics("");
+    } catch {
+      setCourseModalError("Network error while saving course.");
+    } finally {
+      setCourseModalSaving(false);
     }
-    setCourseModalOpen(false);
-    setEditingCourse(null);
   };
 
   const handleUploadMaterial = (e: React.FormEvent) => {
@@ -1403,6 +1880,7 @@ export default function AdminDashboardPage() {
                     <th className="py-2 pr-4 font-semibold">Faculty Name</th>
                     <th className="py-2 pr-4 font-semibold">Contact</th>
                     <th className="py-2 pr-4 font-semibold">Specialization</th>
+                    <th className="py-2 pr-4 font-semibold">Assigned Courses</th>
                     <th className="py-2 pr-4 font-semibold">Status</th>
                     <th className="py-2 text-right font-semibold">Controls</th>
                   </tr>
@@ -1412,6 +1890,7 @@ export default function AdminDashboardPage() {
                     const isBlocked = u.status === "Blocked";
                     const isCurrentActive =
                       state.facultyProfile.email.toLowerCase() === u.email.toLowerCase();
+                    const assignedTitles = getFacultyAssignedCourses(u);
                     return (
                       <tr key={u.id} className="border-b border-[#C9C4BA]/40">
                         <td className="py-3 pr-4 font-mono text-[11px] text-[#244C3A]/75">{u.id}</td>
@@ -1421,6 +1900,22 @@ export default function AdminDashboardPage() {
                           <div>{u.phone}</div>
                         </td>
                         <td className="py-3 pr-4 text-[#244C3A]/85">{u.batch}</td>
+                        <td className="py-3 pr-4">
+                          {assignedTitles.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {assignedTitles.map((title) => (
+                                <span
+                                  key={title}
+                                  className="rounded-full bg-[#F6F0E4] px-2 py-0.5 text-[10.5px] font-semibold text-[#003B3B]"
+                                >
+                                  {title}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-[#244C3A]/55">None assigned</span>
+                          )}
+                        </td>
                         <td className="py-3 pr-4">
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -1520,9 +2015,18 @@ export default function AdminDashboardPage() {
               {visibleCourses.map((c) => (
                 <div key={c.id} className="flex flex-col justify-between rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-4">
                   <div>
+                    {c.coverImage && (
+                      <div className="mb-3 overflow-hidden rounded-lg border border-[#C9C4BA]/50 bg-[#FFFFFF]">
+                        <img
+                          src={c.coverImage}
+                          alt={c.title}
+                          className="h-28 w-full object-cover"
+                        />
+                      </div>
+                    )}
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-semibold text-[#244C3A]">
-                        {c.category}
+                        {normalizeCourseCategory(c.category)}
                       </span>
                       <span className="font-semibold text-[#C96B50]">
                         {c.learners} learners &middot; {c.progress}%
@@ -1531,7 +2035,8 @@ export default function AdminDashboardPage() {
                     <div className="mt-2.5 text-xs font-bold text-[#003B3B]">{c.title}</div>
                     {c.subtitle && <p className="mt-1 text-[11px] text-[#244C3A]/75">{c.subtitle}</p>}
                     <div className="mt-2 text-[11px] font-medium text-[#244C3A]/85">
-                      {c.batch} &middot; {c.instructor} &middot; {c.duration}
+                      {c.batch} &middot; {c.instructor}
+                      {c.duration ? ` · ${c.duration}` : ""}
                     </div>
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-[#C9C4BA]/45 pt-2.5 text-[11px]">
@@ -1551,6 +2056,14 @@ export default function AdminDashboardPage() {
                             ...prev,
                             courses: prev.courses.filter((item) => item.id !== c.id),
                           }));
+                          const delSlug = c.slug || (c.id.startsWith("crs-") ? c.id.slice(4) : "");
+                          const qs = delSlug
+                            ? `slug=${encodeURIComponent(delSlug)}&id=${encodeURIComponent(c.id)}`
+                            : `id=${encodeURIComponent(c.id)}`;
+                          fetch(`/api/content?${qs}`, {
+                            method: "DELETE",
+                            credentials: "include",
+                          }).catch(() => {});
                           logAudit("COURSE_DELETED", c.title, adminDisplayName);
                         }}
                         className="font-semibold text-[#C96B50] hover:underline"
@@ -2860,6 +3373,7 @@ export default function AdminDashboardPage() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
           onClick={() => {
+            if (userModalSaving) return;
             setUserModalRole(null);
             setEditingUser(null);
           }}
@@ -2867,11 +3381,18 @@ export default function AdminDashboardPage() {
           <form
             onSubmit={handleSaveUser}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
           >
             <h3 className="text-base font-bold text-[#003B3B]">
               {editingUser ? `Edit ${userModalRole}` : `Add New ${userModalRole}`}
             </h3>
+            {userModalRole === "Faculty" && (
+              <p className="mt-1 text-[11px] text-[#244C3A]/80">
+                {editingUser
+                  ? "Update faculty contact details or set a new sign-in password."
+                  : "Create sign-in credentials (email, phone number & password) to share with this faculty member."}
+              </p>
+            )}
             <div className="mt-4 space-y-3 text-xs">
               <div>
                 <label className="mb-1 block font-semibold text-[#003B3B]">Full Name</label>
@@ -2896,12 +3417,15 @@ export default function AdminDashboardPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block font-semibold text-[#003B3B]">Phone</label>
+                  <label className="mb-1 block font-semibold text-[#003B3B]">
+                    Phone{userModalRole === "Faculty" ? " *" : ""}
+                  </label>
                   <input
                     type="tel"
                     inputMode="numeric"
                     maxLength={10}
                     pattern="[0-9]{10}"
+                    required={userModalRole === "Faculty"}
                     title="Enter a 10-digit phone number (digits only)"
                     value={userPhoneDraft}
                     onChange={(e) =>
@@ -2926,26 +3450,276 @@ export default function AdminDashboardPage() {
                   />
                 </div>
               </div>
+              {userModalRole === "Faculty" && (
+                <>
+                  <div>
+                    <div className="mb-1 flex items-center justify-between">
+                      <label className="font-semibold text-[#003B3B]">
+                        {editingUser ? "New Sign-In Password (optional)" : "Sign-In Password *"}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserPasswordDraft(generateFacultyPassword());
+                          setShowUserPassword(true);
+                        }}
+                        className="text-[11px] font-semibold text-[#C96B50] hover:underline"
+                      >
+                        Generate
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showUserPassword ? "text" : "password"}
+                        required={!editingUser}
+                        minLength={6}
+                        maxLength={128}
+                        value={userPasswordDraft}
+                        onChange={(e) => setUserPasswordDraft(e.target.value)}
+                        placeholder={
+                          editingUser ? "Leave blank to keep current password" : "Minimum 6 characters"
+                        }
+                        autoComplete="new-password"
+                        className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowUserPassword((v) => !v)}
+                        className="shrink-0 rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-2 text-[11px] font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                      >
+                        {showUserPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label className="font-semibold text-[#003B3B]">
+                        Assign Courses ({userAssignedCourseIds.length} selected)
+                      </label>
+                      <div className="flex items-center gap-2.5">
+                        {filteredAssignableCourses.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const visibleIds = filteredAssignableCourses.map((c) => c.id);
+                              const allVisibleSelected = visibleIds.every((id) =>
+                                userAssignedCourseIds.includes(id)
+                              );
+                              setUserAssignedCourseIds((prev) => {
+                                if (allVisibleSelected) {
+                                  const visibleSet = new Set(visibleIds);
+                                  return prev.filter((id) => !visibleSet.has(id));
+                                }
+                                const next = new Set(prev);
+                                visibleIds.forEach((id) => next.add(id));
+                                return Array.from(next);
+                              });
+                            }}
+                            className="text-[11px] font-semibold text-[#244C3A] hover:underline"
+                          >
+                            {filteredAssignableCourses.every((c) =>
+                              userAssignedCourseIds.includes(c.id)
+                            )
+                              ? "Uncheck visible"
+                              : "Select visible"}
+                          </button>
+                        )}
+                        {userAssignedCourseIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setUserAssignedCourseIds([])}
+                            className="text-[11px] font-semibold text-[#C96B50] hover:underline"
+                          >
+                            Clear all
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <input
+                      type="search"
+                      value={courseAssignSearch}
+                      onChange={(e) => setCourseAssignSearch(e.target.value)}
+                      placeholder="Search courses (AEC, PDM, Professional)..."
+                      aria-label="Search courses to assign"
+                      className="mb-2 w-full rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs text-[#003B3B] placeholder:text-[#244C3A]/55"
+                    />
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {(["All", "AEC", "PDM", "Professional"] as const).map((cat) => {
+                        const count =
+                          cat === "All"
+                            ? assignableCourses.length
+                            : assignableCourses.filter(
+                                (c) => normalizeCourseCategory(c.category) === cat
+                              ).length;
+                        const active = courseAssignCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setCourseAssignCategory(cat)}
+                            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition ${
+                              active
+                                ? "bg-[#244C3A] text-[#FFFFFF]"
+                                : "border border-[#C9C4BA] bg-[#FFFFFF] text-[#244C3A] hover:bg-[#F6F0E4]"
+                            }`}
+                          >
+                            {cat} ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {filteredAssignableCourses.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/40 px-3 py-3 text-center text-[11px] text-[#244C3A]/75">
+                        No courses match &ldquo;{courseAssignSearch.trim()}&rdquo;.
+                      </div>
+                    ) : (
+                      <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 p-2.5">
+                        {filteredAssignableCourses.map((c) => {
+                          const checked = userAssignedCourseIds.includes(c.id);
+                          const catLabel = normalizeCourseCategory(c.category);
+                          return (
+                            <label
+                              key={c.id}
+                              className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-2.5 py-2 transition ${
+                                checked
+                                  ? "border-[#244C3A] bg-[#FFFFFF]"
+                                  : "border-transparent hover:bg-[#FFFFFF]/70"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleCourseAssignment(c.id)}
+                                className="mt-0.5 h-3.5 w-3.5 rounded border-[#C9C4BA] accent-[#244C3A]"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center justify-between gap-2">
+                                  <span className="truncate font-semibold text-[#003B3B]">
+                                    {c.title}
+                                  </span>
+                                  <span className="shrink-0 rounded-full bg-[#F6F0E4] px-2 py-0.5 text-[10px] font-semibold text-[#244C3A]">
+                                    {catLabel}
+                                  </span>
+                                </span>
+                                <span className="block truncate text-[10.5px] text-[#244C3A]/75">
+                                  {c.batch}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+              {userModalError && (
+                <div className="rounded-xl border border-[#C96B50]/40 bg-[#C96B50]/10 px-3 py-2 text-[11px] font-medium text-[#B42318]">
+                  {userModalError}
+                </div>
+              )}
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
+                disabled={userModalSaving}
                 onClick={() => {
                   setUserModalRole(null);
                   setEditingUser(null);
                 }}
-                className="rounded-full border border-[#C9C4BA] px-4 py-1.5 text-xs font-semibold text-[#244C3A]"
+                className="rounded-full border border-[#C9C4BA] px-4 py-1.5 text-xs font-semibold text-[#244C3A] disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                disabled={userModalSaving}
+                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B] disabled:opacity-60"
               >
-                {editingUser ? "Save Changes" : `Create ${userModalRole}`}
+                {userModalSaving
+                  ? "Saving..."
+                  : editingUser
+                    ? "Save Changes"
+                    : `Create ${userModalRole}`}
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Faculty Credentials Share Modal */}
+      {createdFacultyCreds && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
+          onClick={() => setCreatedFacultyCreds(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
+          >
+            <h3 className="text-base font-bold text-[#003B3B]">Faculty Sign-In Credentials Ready</h3>
+            <p className="mt-1 text-xs text-[#244C3A]/80">
+              Provide these credentials to <strong>{createdFacultyCreds.name}</strong> so they can sign in at{" "}
+              <span className="font-mono">/login</span>.
+            </p>
+            <div className="mt-4 space-y-2 rounded-xl border border-[#C9C4BA]/70 bg-[#F6F0E4]/75 p-4 text-xs text-[#003B3B]">
+              <div>
+                <span className="font-semibold">Email:</span>{" "}
+                <span className="font-mono">{createdFacultyCreds.email}</span>
+              </div>
+              <div>
+                <span className="font-semibold">Phone:</span>{" "}
+                <span className="font-mono">{createdFacultyCreds.phone}</span>
+              </div>
+              <div>
+                <span className="font-semibold">Password:</span>{" "}
+                <span className="font-mono">{createdFacultyCreds.password}</span>
+              </div>
+              {createdFacultyCreds.assignedCourses && createdFacultyCreds.assignedCourses.length > 0 && (
+                <div>
+                  <span className="font-semibold">Assigned Courses:</span>{" "}
+                  <span>{createdFacultyCreds.assignedCourses.join(", ")}</span>
+                </div>
+              )}
+            </div>
+            <p className="mt-2.5 text-[11px] text-[#244C3A]/75">
+              Copy and share these credentials now. For security, the password is encrypted and cannot be viewed again after closing.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const loginUrl =
+                    typeof window !== "undefined" ? `${window.location.origin}/login` : "/login";
+                  const text = [
+                    "Roshani Technologies – Faculty Sign-In Credentials",
+                    `Name: ${createdFacultyCreds.name}`,
+                    `Login URL: ${loginUrl}`,
+                    `Email: ${createdFacultyCreds.email}`,
+                    `Phone: ${createdFacultyCreds.phone}`,
+                    `Password: ${createdFacultyCreds.password}`,
+                    ...(createdFacultyCreds.assignedCourses &&
+                    createdFacultyCreds.assignedCourses.length > 0
+                      ? [`Assigned Courses: ${createdFacultyCreds.assignedCourses.join(", ")}`]
+                      : []),
+                  ].join("\n");
+                  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                    navigator.clipboard.writeText(text).then(() => setCredsCopied(true)).catch(() => {});
+                  }
+                }}
+                className="rounded-full border border-[#244C3A] bg-[#FFFFFF] px-4 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+              >
+                {credsCopied ? "Copied!" : "Copy Credentials"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreatedFacultyCreds(null)}
+                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+              >
+                Done
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -3089,27 +3863,19 @@ export default function AdminDashboardPage() {
                   className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-[#003B3B]">Category</label>
-                  <input
-                    required
-                    value={courseCategory}
-                    onChange={(e) => setCourseCategory(e.target.value)}
-                    placeholder="Enter category"
-                    className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-[#003B3B]">Duration</label>
-                  <input
-                    required
-                    value={courseDuration}
-                    onChange={(e) => setCourseDuration(e.target.value)}
-                    placeholder="Enter duration"
-                    className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
-                  />
-                </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">Category</label>
+                <select
+                  required
+                  value={courseCategory}
+                  onChange={(e) => setCourseCategory(e.target.value)}
+                  className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                >
+                  <option value="">Select category...</option>
+                  <option value="AEC">AEC (Architecture, Engineering &amp; Construction)</option>
+                  <option value="PDM">PDM (Product Designing &amp; Manufacturing)</option>
+                  <option value="Professional">Professional (Professional Courses)</option>
+                </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -3132,6 +3898,57 @@ export default function AdminDashboardPage() {
                     className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">
+                  Cover Image (Landing Page Display)
+                </label>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const dataUrl = await compressCoverImageFile(file);
+                      setCourseCoverImage(dataUrl);
+                      setCourseModalError("");
+                    } catch {
+                      setCourseModalError("Could not process the selected cover image.");
+                    }
+                  }}
+                  className="block w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 p-2 text-[#003B3B]"
+                />
+                {courseCoverImage && (
+                  <div className="mt-2 flex items-center gap-3 rounded-xl border border-[#C9C4BA]/70 bg-[#F6F0E4]/40 p-2">
+                    <img
+                      src={courseCoverImage}
+                      alt="Cover preview"
+                      className="h-14 w-24 shrink-0 rounded-lg border border-[#C9C4BA]/50 object-cover"
+                    />
+                    <div className="min-w-0 flex-1 text-[11px] text-[#244C3A]">
+                      <div className="font-semibold text-[#003B3B]">Cover image ready</div>
+                      <button
+                        type="button"
+                        onClick={() => setCourseCoverImage("")}
+                        className="mt-0.5 font-semibold text-[#C96B50] hover:underline"
+                      >
+                        Remove cover image
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">
+                  Key Topics / Tags (optional)
+                </label>
+                <input
+                  value={courseTopics}
+                  onChange={(e) => setCourseTopics(e.target.value)}
+                  placeholder="e.g. Part design, Assembly, Surfaces, Drafting"
+                  className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                />
               </div>
               {editingCourse && (
                 <div className="grid grid-cols-3 gap-2.5">
@@ -3179,24 +3996,31 @@ export default function AdminDashboardPage() {
                   className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                 />
               </div>
+              {courseModalError && (
+                <div className="rounded-xl border border-[#C96B50]/40 bg-[#C96B50]/10 px-3 py-2 text-[11px] font-medium text-[#B42318]">
+                  {courseModalError}
+                </div>
+              )}
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
+                disabled={courseModalSaving}
                 onClick={() => {
                   setCourseModalOpen(false);
                   setEditingCourse(null);
                 }}
-                className="rounded-full border border-[#C9C4BA] px-4 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                className="rounded-full border border-[#C9C4BA] px-4 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4] disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#003B3B]"
+                disabled={courseModalSaving}
+                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#003B3B] disabled:opacity-60"
               >
-                {editingCourse ? "Save Changes" : "Create Course"}
+                {courseModalSaving ? "Saving..." : editingCourse ? "Save Changes" : "Create Course"}
               </button>
             </div>
           </form>

@@ -1,6 +1,14 @@
+<<<<<<< HEAD
 :HL["/dashboard/_next/static/chunks/2p-c1771rjdpj.css","style"]
+=======
+:HL["/dashboard/_next/static/chunks/2s98_hw01phxl.css","style"]
+>>>>>>> d0436a7563b6b6edeca138c4c4c64f6638d61c94
 :HL["/dashboard/_next/static/chunks/0diui06fs15zx.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"student","h":96,"c":"$Q2"}]]
+<<<<<<< HEAD
 0:{"b":"7ghO1Vj-lxNJ8dvJbFUzs","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+=======
+0:{"b":"T-DwaF8_FdKgX4rnITKcg","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+>>>>>>> d0436a7563b6b6edeca138c4c4c64f6638d61c94

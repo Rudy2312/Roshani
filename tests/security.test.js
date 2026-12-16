@@ -142,6 +142,22 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     const setCookie = res.headers.get("set-cookie") || "";
     assert.match(setCookie, /HttpOnly/i);
     assert.match(setCookie, /SameSite=Lax/i);
+
+    const facultySignupAttempt = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "signup",
+        name: "Attempted Faculty",
+        email: "self.faculty@example.com",
+        role: "faculty",
+        password: "StrongPassword123!",
+        confirmPassword: "StrongPassword123!",
+        agreed: true,
+      }),
+    });
+    assert.equal(facultySignupAttempt.status, 201);
+    assert.equal(facultySignupAttempt.json.user.role, "student");
   });
 
   it("rejects pending2fa tokens on authenticated endpoints (prevents 2FA bypass)", async () => {
