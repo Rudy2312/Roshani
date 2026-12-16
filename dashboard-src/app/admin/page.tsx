@@ -44,6 +44,17 @@ function getInitials(fullName: string) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function generateFacultyPassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#$!";
+  const arr = new Uint32Array(10);
+  if (typeof window !== "undefined" && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 100000);
+  }
+  return "RT@" + Array.from(arr, (v) => chars[v % chars.length]).join("");
+}
+
 export default function AdminDashboardPage() {
   const { state, hydrated, setState, logAudit, pushNotification, resetAllData } = useLmsStore();
   const [activeTab, setActiveTab] = useDashboardTab("overview");
@@ -56,6 +67,17 @@ export default function AdminDashboardPage() {
   const [userEmailDraft, setUserEmailDraft] = useState("");
   const [userPhoneDraft, setUserPhoneDraft] = useState("");
   const [userTrackDraft, setUserTrackDraft] = useState("");
+  const [userPasswordDraft, setUserPasswordDraft] = useState("");
+  const [showUserPassword, setShowUserPassword] = useState(false);
+  const [userModalError, setUserModalError] = useState("");
+  const [userModalSaving, setUserModalSaving] = useState(false);
+  const [createdFacultyCreds, setCreatedFacultyCreds] = useState<{
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+  } | null>(null);
+  const [credsCopied, setCredsCopied] = useState(false);
 
   // Add Enrolment Request Modal
   const [addEnrolOpen, setAddEnrolOpen] = useState(false);
@@ -304,17 +326,177 @@ export default function AdminDashboardPage() {
     setUserEmailDraft(existing?.email ?? "");
     setUserPhoneDraft(existing?.phone === "Not provided" ? "" : existing?.phone ?? "");
     setUserTrackDraft(existing?.batch ?? "");
+    setUserPasswordDraft("");
+    setShowUserPassword(false);
+    setUserModalError("");
   };
 
-  const handleSaveUser = (e: React.FormEvent) => {
+  const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userModalRole || !userNameDraft.trim() || !userEmailDraft.trim() || !userTrackDraft.trim()) {
+      setUserModalError("Please fill in all required fields.");
       return;
     }
     const cleanName = userNameDraft.trim();
-    const cleanEmail = userEmailDraft.trim();
-    const cleanPhone = userPhoneDraft.trim() || "Not provided";
+    const cleanEmail = userEmailDraft.trim().toLowerCase();
+    const cleanPhoneRaw = userPhoneDraft.trim();
+    const cleanPhone = cleanPhoneRaw || "Not provided";
     const cleanTrack = userTrackDraft.trim();
+    const cleanPassword = userPasswordDraft;
+
+    setUserModalError("");
+
+    if (userModalRole === "Faculty") {
+      if (cleanPhoneRaw.replace(/\D/g, "").length < 10) {
+        setUserModalError("Please enter a valid 10-digit phone number for faculty credentials.");
+        return;
+      }
+      if (!editingUser && (cleanPassword.length < 6 || cleanPassword.length > 128)) {
+        setUserModalError("Login password must be between 6 and 128 characters.");
+        return;
+      }
+      if (editingUser && cleanPassword && (cleanPassword.length < 6 || cleanPassword.length > 128)) {
+        setUserModalError("New password must be between 6 and 128 characters.");
+        return;
+      }
+
+      setUserModalSaving(true);
+      try {
+        if (editingUser) {
+          const patchRes = await fetch("/api/admin", {
+            method: "PATCH",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: editingUser.id,
+              name: cleanName,
+              email: cleanEmail,
+              phone: cleanPhoneRaw,
+              batch: cleanTrack,
+              ...(cleanPassword ? { password: cleanPassword } : {}),
+            }),
+          });
+
+          if (patchRes.status === 404 && cleanPassword) {
+            const createRes = await fetch("/api/admin", {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                role: "faculty",
+                name: cleanName,
+                email: cleanEmail,
+                phone: cleanPhoneRaw,
+                password: cleanPassword,
+                specialization: cleanTrack,
+              }),
+            });
+            const createOut = await createRes.json().catch(() => null);
+            if (!createRes.ok) {
+              setUserModalError((createOut && createOut.error) || "Could not save faculty credentials.");
+              return;
+            }
+            const provisioned: DirectoryUser = createOut?.lmsUser || {
+              id: createOut?.user?.id || editingUser.id,
+              name: cleanName,
+              role: "Faculty",
+              batch: cleanTrack,
+              email: cleanEmail,
+              phone: cleanPhoneRaw,
+              status: "Verified",
+            };
+            setState((prev) => ({
+              ...prev,
+              users: prev.users.map((u) => (u.id === editingUser.id ? provisioned : u)),
+            }));
+            logAudit("FACULTY_CREDENTIALS_CREATED", `${cleanName} (${cleanEmail})`, adminDisplayName);
+            setCreatedFacultyCreds({
+              name: cleanName,
+              email: cleanEmail,
+              phone: cleanPhoneRaw,
+              password: cleanPassword,
+            });
+            setCredsCopied(false);
+          } else {
+            if (!patchRes.ok && patchRes.status !== 404) {
+              const patchOut = await patchRes.json().catch(() => null);
+              setUserModalError((patchOut && patchOut.error) || "Could not update faculty details.");
+              return;
+            }
+            setState((prev) => ({
+              ...prev,
+              users: prev.users.map((u) =>
+                u.id === editingUser.id
+                  ? { ...u, name: cleanName, email: cleanEmail, phone: cleanPhoneRaw, batch: cleanTrack }
+                  : u
+              ),
+            }));
+            logAudit("USER_UPDATED", `${cleanName} (${editingUser.id})`, adminDisplayName);
+            if (cleanPassword) {
+              setCreatedFacultyCreds({
+                name: cleanName,
+                email: cleanEmail,
+                phone: cleanPhoneRaw,
+                password: cleanPassword,
+              });
+              setCredsCopied(false);
+            }
+          }
+        } else {
+          const res = await fetch("/api/admin", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              role: "faculty",
+              name: cleanName,
+              email: cleanEmail,
+              phone: cleanPhoneRaw,
+              password: cleanPassword,
+              specialization: cleanTrack,
+            }),
+          });
+          const out = await res.json().catch(() => null);
+          if (!res.ok) {
+            setUserModalError((out && out.error) || "Could not create faculty credentials.");
+            return;
+          }
+          const createdUser: DirectoryUser = out?.lmsUser || {
+            id: out?.user?.id || `FAC-${Math.floor(100 + Math.random() * 899)}`,
+            name: cleanName,
+            role: "Faculty",
+            batch: cleanTrack,
+            email: cleanEmail,
+            phone: cleanPhoneRaw,
+            status: "Verified",
+          };
+          setState((prev) => ({
+            ...prev,
+            users: [createdUser, ...prev.users.filter((u) => u.email.toLowerCase() !== cleanEmail)],
+          }));
+          logAudit(
+            "FACULTY_ADDED",
+            `${createdUser.name} (${createdUser.id}) • ${createdUser.batch}`,
+            adminDisplayName
+          );
+          setCreatedFacultyCreds({
+            name: cleanName,
+            email: cleanEmail,
+            phone: cleanPhoneRaw,
+            password: cleanPassword,
+          });
+          setCredsCopied(false);
+        }
+        setUserModalRole(null);
+        setEditingUser(null);
+        setUserPasswordDraft("");
+      } catch {
+        setUserModalError("Network error while saving faculty credentials.");
+      } finally {
+        setUserModalSaving(false);
+      }
+      return;
+    }
 
     if (editingUser) {
       setState((prev) => ({
@@ -327,21 +509,19 @@ export default function AdminDashboardPage() {
       }));
       logAudit("USER_UPDATED", `${cleanName} (${editingUser.id})`, adminDisplayName);
     } else {
-      const isStudent = userModalRole === "Student";
-      const idPrefix = isStudent ? "STU" : "FAC";
-      const newId = `${idPrefix}-${Math.floor(100 + Math.random() * 899)}`;
+      const newId = `STU-${Math.floor(100 + Math.random() * 899)}`;
       const user: DirectoryUser = {
         id: newId,
         name: cleanName,
-        role: userModalRole,
+        role: "Student",
         batch: cleanTrack,
         email: cleanEmail,
         phone: cleanPhone,
-        status: isStudent ? "Active" : "Verified",
+        status: "Active",
       };
       setState((prev) => ({ ...prev, users: [user, ...prev.users] }));
       logAudit(
-        isStudent ? "STUDENT_ADDED" : "FACULTY_ADDED",
+        "STUDENT_ADDED",
         `${user.name} (${user.id}) • ${user.batch}`,
         adminDisplayName
       );
@@ -360,6 +540,15 @@ export default function AdminDashboardPage() {
         u.id === user.id ? { ...u, status: willBlock ? "Blocked" : restoredStatus } : u
       ),
     }));
+    fetch("/api/admin", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: user.id,
+        status: willBlock ? "suspended" : "active",
+      }),
+    }).catch(() => {});
     logAudit(
       willBlock ? "USER_BLOCKED" : "USER_UNBLOCKED",
       `${user.name} (${user.id}) • ${user.role}`,
@@ -372,6 +561,10 @@ export default function AdminDashboardPage() {
       ...prev,
       users: prev.users.filter((u) => u.id !== user.id),
     }));
+    fetch(`/api/admin?userId=${encodeURIComponent(user.id)}`, {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => {});
     logAudit("USER_REMOVED", `${user.name} (${user.id}) • ${user.role}`, adminDisplayName);
   };
 
@@ -2865,6 +3058,7 @@ export default function AdminDashboardPage() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
           onClick={() => {
+            if (userModalSaving) return;
             setUserModalRole(null);
             setEditingUser(null);
           }}
@@ -2877,6 +3071,13 @@ export default function AdminDashboardPage() {
             <h3 className="text-base font-bold text-[#003B3B]">
               {editingUser ? `Edit ${userModalRole}` : `Add New ${userModalRole}`}
             </h3>
+            {userModalRole === "Faculty" && (
+              <p className="mt-1 text-[11px] text-[#244C3A]/80">
+                {editingUser
+                  ? "Update faculty contact details or set a new sign-in password."
+                  : "Create sign-in credentials (email, phone number & password) to share with this faculty member."}
+              </p>
+            )}
             <div className="mt-4 space-y-3 text-xs">
               <div>
                 <label className="mb-1 block font-semibold text-[#003B3B]">Full Name</label>
@@ -2901,12 +3102,15 @@ export default function AdminDashboardPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block font-semibold text-[#003B3B]">Phone</label>
+                  <label className="mb-1 block font-semibold text-[#003B3B]">
+                    Phone{userModalRole === "Faculty" ? " *" : ""}
+                  </label>
                   <input
                     type="tel"
                     inputMode="numeric"
                     maxLength={10}
                     pattern="[0-9]{10}"
+                    required={userModalRole === "Faculty"}
                     title="Enter a 10-digit phone number (digits only)"
                     value={userPhoneDraft}
                     onChange={(e) =>
@@ -2931,26 +3135,144 @@ export default function AdminDashboardPage() {
                   />
                 </div>
               </div>
+              {userModalRole === "Faculty" && (
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="font-semibold text-[#003B3B]">
+                      {editingUser ? "New Sign-In Password (optional)" : "Sign-In Password *"}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserPasswordDraft(generateFacultyPassword());
+                        setShowUserPassword(true);
+                      }}
+                      className="text-[11px] font-semibold text-[#C96B50] hover:underline"
+                    >
+                      Generate
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type={showUserPassword ? "text" : "password"}
+                      required={!editingUser}
+                      minLength={6}
+                      maxLength={128}
+                      value={userPasswordDraft}
+                      onChange={(e) => setUserPasswordDraft(e.target.value)}
+                      placeholder={
+                        editingUser ? "Leave blank to keep current password" : "Minimum 6 characters"
+                      }
+                      autoComplete="new-password"
+                      className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowUserPassword((v) => !v)}
+                      className="shrink-0 rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-2 text-[11px] font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+                    >
+                      {showUserPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {userModalError && (
+                <div className="rounded-xl border border-[#C96B50]/40 bg-[#C96B50]/10 px-3 py-2 text-[11px] font-medium text-[#B42318]">
+                  {userModalError}
+                </div>
+              )}
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
+                disabled={userModalSaving}
                 onClick={() => {
                   setUserModalRole(null);
                   setEditingUser(null);
                 }}
-                className="rounded-full border border-[#C9C4BA] px-4 py-1.5 text-xs font-semibold text-[#244C3A]"
+                className="rounded-full border border-[#C9C4BA] px-4 py-1.5 text-xs font-semibold text-[#244C3A] disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                disabled={userModalSaving}
+                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B] disabled:opacity-60"
               >
-                {editingUser ? "Save Changes" : `Create ${userModalRole}`}
+                {userModalSaving
+                  ? "Saving..."
+                  : editingUser
+                    ? "Save Changes"
+                    : `Create ${userModalRole}`}
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Faculty Credentials Share Modal */}
+      {createdFacultyCreds && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
+          onClick={() => setCreatedFacultyCreds(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
+          >
+            <h3 className="text-base font-bold text-[#003B3B]">Faculty Sign-In Credentials Ready</h3>
+            <p className="mt-1 text-xs text-[#244C3A]/80">
+              Provide these credentials to <strong>{createdFacultyCreds.name}</strong> so they can sign in at{" "}
+              <span className="font-mono">/login</span>.
+            </p>
+            <div className="mt-4 space-y-2 rounded-xl border border-[#C9C4BA]/70 bg-[#F6F0E4]/75 p-4 text-xs text-[#003B3B]">
+              <div>
+                <span className="font-semibold">Email:</span>{" "}
+                <span className="font-mono">{createdFacultyCreds.email}</span>
+              </div>
+              <div>
+                <span className="font-semibold">Phone:</span>{" "}
+                <span className="font-mono">{createdFacultyCreds.phone}</span>
+              </div>
+              <div>
+                <span className="font-semibold">Password:</span>{" "}
+                <span className="font-mono">{createdFacultyCreds.password}</span>
+              </div>
+            </div>
+            <p className="mt-2.5 text-[11px] text-[#244C3A]/75">
+              Copy and share these credentials now. For security, the password is encrypted and cannot be viewed again after closing.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const loginUrl =
+                    typeof window !== "undefined" ? `${window.location.origin}/login` : "/login";
+                  const text = [
+                    "Roshani Technologies – Faculty Sign-In Credentials",
+                    `Name: ${createdFacultyCreds.name}`,
+                    `Login URL: ${loginUrl}`,
+                    `Email: ${createdFacultyCreds.email}`,
+                    `Phone: ${createdFacultyCreds.phone}`,
+                    `Password: ${createdFacultyCreds.password}`,
+                  ].join("\n");
+                  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                    navigator.clipboard.writeText(text).then(() => setCredsCopied(true)).catch(() => {});
+                  }
+                }}
+                className="rounded-full border border-[#244C3A] bg-[#FFFFFF] px-4 py-1.5 text-xs font-semibold text-[#244C3A] hover:bg-[#F6F0E4]"
+              >
+                {credsCopied ? "Copied!" : "Copy Credentials"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreatedFacultyCreds(null)}
+                className="rounded-full bg-[#244C3A] px-5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+              >
+                Done
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

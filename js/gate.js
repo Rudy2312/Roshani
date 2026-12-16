@@ -239,7 +239,7 @@
       bodyHtml = `
         ${topNav}
         <h2 class="auth-card-title">Create account</h2>
-        <p class="auth-card-sub">Register as a Student, Faculty, Trainer or Guest</p>
+        <p class="auth-card-sub">Register as a Student, Trainer or Guest</p>
         ${bannerHtml}
         <form id="gf" class="auth-form" novalidate>
           <div class="auth-field">
@@ -263,7 +263,6 @@
             <div class="auth-input-group">
               <select id="gRegRole" name="role">
                 <option value="student">Student</option>
-                <option value="faculty">Faculty</option>
                 <option value="trainer">Trainer</option>
                 <option value="guest">Guest</option>
               </select>

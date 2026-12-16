@@ -621,4 +621,144 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     assert.equal(admListAfter.status, 200);
     assert.equal(admListAfter.json.users.some((u) => u.email === "student@roshani.net"), false);
   });
+
+  it("blocks faculty self-signup and lets admin create faculty credentials with email, phone, and password", async () => {
+    // Public signup must not grant faculty role
+    const facSignup = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "signup",
+        name: "Public User",
+        email: "public.faculty.attempt@example.com",
+        role: "faculty",
+        password: "Password123!",
+        confirmPassword: "Password123!",
+        agreed: true,
+      }),
+    });
+    assert.equal(facSignup.status, 201);
+    assert.equal(facSignup.json.user.role, "student");
+    const nonAdminCookie = extractCookie(facSignup.headers, "rt_session");
+
+    // Non-admin cannot create accounts via POST /api/admin
+    const forbiddenCreate = await request("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: nonAdminCookie },
+      body: JSON.stringify({
+        role: "faculty",
+        name: "Unauth Faculty",
+        email: "unauth.fac@example.com",
+        phone: "9876543210",
+        password: "FacultyPass!2026",
+      }),
+    });
+    assert.equal(forbiddenCreate.status, 403);
+
+    // Log in as admin
+    const admLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "admin@roshani.net",
+        password: process.env.ADMIN_PASSWORD || "Roshani@Admin2026",
+      }),
+    });
+    assert.equal(admLogin.status, 200);
+    const admCookie = extractCookie(admLogin.headers, "rt_session");
+
+    // Admin validation: requires valid phone and password >= 6 chars, blocks admin role creation
+    assert.equal(
+      (
+        await request("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: admCookie },
+          body: JSON.stringify({
+            role: "faculty",
+            name: "Bad Phone Faculty",
+            email: "badphone@roshani.net",
+            phone: "123",
+            password: "FacultyPass!2026",
+          }),
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await request("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: admCookie },
+          body: JSON.stringify({
+            role: "admin",
+            name: "Escalated Admin",
+            email: "esc@roshani.net",
+            phone: "9876543210",
+            password: "AdminPass!2026",
+          }),
+        })
+      ).status,
+      400
+    );
+
+    // Admin creates faculty credentials
+    const createFac = await request("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        role: "faculty",
+        name: "Prof. Aarav Shah",
+        email: "aarav.faculty@roshani.net",
+        phone: "9876543210",
+        password: "FacultyCreds#2026",
+        specialization: "BIM & Revit Architecture",
+      }),
+    });
+    assert.equal(createFac.status, 201);
+    assert.equal(createFac.json.user.role, "faculty");
+    assert.equal(createFac.json.user.phone, "9876543210");
+    assert.equal(createFac.json.user.verified, true);
+    assert.equal(createFac.json.user.passwordHash, undefined);
+    assert.equal(createFac.json.lmsUser.role, "Faculty");
+    assert.equal(createFac.json.lmsUser.batch, "BIM & Revit Architecture");
+
+    // Duplicate email rejected cleanly
+    assert.equal(
+      (
+        await request("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: admCookie },
+          body: JSON.stringify({
+            role: "faculty",
+            name: "Duplicate",
+            email: "aarav.faculty@roshani.net",
+            phone: "9876543210",
+            password: "AnotherPass#2026",
+          }),
+        })
+      ).status,
+      409
+    );
+
+    // Newly created faculty signs in using provided credentials
+    const facLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "aarav.faculty@roshani.net",
+        password: "FacultyCreds#2026",
+      }),
+    });
+    assert.equal(facLogin.status, 200);
+    assert.equal(facLogin.json.user.role, "faculty");
+    assert.equal(facLogin.json.user.phone, "9876543210");
+    const facCookie = extractCookie(facLogin.headers, "rt_session");
+    assert.ok(facCookie);
+
+    const facLms = await request("/api/lms", { headers: { Cookie: facCookie } });
+    assert.equal(facLms.status, 200);
+    assert.ok(facLms.json.lms.users.some((u) => u.email === "aarav.faculty@roshani.net" && u.phone === "9876543210"));
+  });
 });
