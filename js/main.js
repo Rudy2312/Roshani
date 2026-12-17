@@ -884,7 +884,7 @@
     else if (hash.startsWith("course-")) path = "/courses/" + hash.slice(7);
     else if (hash.startsWith("blog-")) path = "/blogs/" + hash.slice(5);
 
-    if (path === "/login" || path === "/signup") {
+    if (path === "/login" || path === "/signup" || path === "/auth/callback" || path === "/verify-email") {
       if (RT.currentUser) {
         history.replaceState(null, "", "/dashboard");
         path = "/dashboard";

@@ -116,6 +116,7 @@ function getSessionUser(req, db) {
   let user = users.find((u) => u.id === payload.uid);
   if (user) {
     if (user.status === "suspended") return null;
+    if (!user.verified) return null;
     // Verify tokenVersion so password resets/changes/suspensions immediately revoke old sessions
     if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
       return null;
@@ -134,9 +135,12 @@ function getSessionUser(req, db) {
   const existingByEmail = users.find((u) => String(u.email || "").trim().toLowerCase() === email);
   if (existingByEmail) {
     if (existingByEmail.status === "suspended") return null;
+    if (!existingByEmail.verified) return null;
     if ((payload.tv ?? 0) !== (existingByEmail.tokenVersion ?? 0)) return null;
     return existingByEmail;
   }
+
+  if (!payload.verified) return null;
 
   user = {
     id: payload.uid,

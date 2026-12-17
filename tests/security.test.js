@@ -50,6 +50,63 @@ function extractCookie(headers, name) {
   return match ? `${name}=${match[1]}` : "";
 }
 
+async function signupVerifyAndLogin({ name, email, role = "student", password = "Password123!" }) {
+  const res = await request("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "signup",
+      name,
+      email,
+      role,
+      password,
+      confirmPassword: password,
+      agreed: true,
+    }),
+  });
+  assert.equal(res.status, 201);
+  assert.equal(extractCookie(res.headers, "rt_session"), "");
+
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevPub = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const origFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://mock.supabase.test";
+  process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_sec_test_key";
+  global.fetch = async (url, opts) => {
+    if (String(url) === "https://mock.supabase.test/auth/v1/user") {
+      return new Response(
+        JSON.stringify({ id: "supa-sec-helper", email, email_confirmed_at: new Date().toISOString() }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    return origFetch(url, opts);
+  };
+  try {
+    const vRes = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "complete-email-verification", accessToken: "mock-verified-jwt" }),
+    });
+    assert.equal(vRes.status, 200);
+  } finally {
+    global.fetch = origFetch;
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevUrl;
+    if (prevPub === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    else process.env.SUPABASE_PUBLISHABLE_KEY = prevPub;
+  }
+
+  const loginRes = await request("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "login", email, password }),
+  });
+  assert.equal(loginRes.status, 200);
+  const cookie = extractCookie(loginRes.headers, "rt_session");
+  assert.ok(cookie);
+  return cookie;
+}
+
 describe("Roshani Node.js Backend Security & API Suite", () => {
   before(async () => {
     await new Promise((resolve) => {
@@ -122,7 +179,7 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     assert.equal(badMethod.status, 405);
   });
 
-  it("prevents privilege escalation on signup and omits secret codes from HTTP responses", async () => {
+  it("prevents privilege escalation on signup, omits secret tokens, and refuses sessions before verification", async () => {
     const res = await request("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -138,10 +195,40 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     });
     assert.equal(res.status, 201);
     assert.equal(res.json.user.role, "student");
+    assert.equal(res.json.user.verified, false);
+    assert.equal(res.json.requiresEmailVerification, true);
     assert.equal(res.json.verificationCode, undefined);
     const setCookie = res.headers.get("set-cookie") || "";
-    assert.match(setCookie, /HttpOnly/i);
-    assert.match(setCookie, /SameSite=Lax/i);
+    assert.equal(setCookie.includes("rt_session="), false, "Must not issue rt_session prior to email verification");
+
+    // Unverified login must be rejected
+    const unverifiedLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "newstudent@example.com",
+        password: "StrongPassword123!",
+      }),
+    });
+    assert.equal(unverifiedLogin.status, 403);
+    assert.equal(unverifiedLogin.json.needsEmailVerification, true);
+
+    // Crafted unverified session tokens must be rejected by all protected APIs
+    const unverifiedToken = signToken(
+      {
+        uid: res.json.user.id,
+        role: "student",
+        email: "newstudent@example.com",
+        name: "Test Student",
+        verified: false,
+        type: "session",
+        tv: 0,
+      },
+      600
+    );
+    assert.equal((await request("/api/lms", { headers: { Cookie: `rt_session=${unverifiedToken}` } })).status, 401);
+    assert.equal((await request("/api/profile", { headers: { Cookie: `rt_session=${unverifiedToken}` } })).status, 401);
 
     const facultySignupAttempt = await request("/api/auth", {
       method: "POST",
@@ -482,22 +569,13 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     assert.equal(enqRes.json.enquiry.data.courseSlug, "revit");
     assert.equal(enqRes.json.enquiry.data.msg, "Interested in weekend batch");
 
-    // Sign up a fresh student (since student@roshani.net was locked in an earlier test)
-    const stuSignup = await request("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "signup",
-        name: "LMS Student",
-        email: "lms.student@example.com",
-        role: "student",
-        password: "Password123!",
-        confirmPassword: "Password123!",
-        agreed: true,
-      }),
+    // Sign up and verify a fresh student (since student@roshani.net was locked in an earlier test)
+    const stuCookie = await signupVerifyAndLogin({
+      name: "LMS Student",
+      email: "lms.student@example.com",
+      role: "student",
+      password: "Password123!",
     });
-    assert.equal(stuSignup.status, 201);
-    const stuCookie = extractCookie(stuSignup.headers, "rt_session");
 
     // Student reads /api/lms
     const stuGet = await request("/api/lms", { headers: { Cookie: stuCookie } });
@@ -582,21 +660,12 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     assert.equal(stuAfter.json.lms.enrolments[0].status, "Approved");
 
     // Cross-student IDOR & tampering protections in /api/lms
-    const stu2Signup = await request("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "signup",
-        name: "Other Student",
-        email: "lms.student2@example.com",
-        role: "student",
-        password: "Password123!",
-        confirmPassword: "Password123!",
-        agreed: true,
-      }),
+    const stu2Cookie = await signupVerifyAndLogin({
+      name: "Other Student",
+      email: "lms.student2@example.com",
+      role: "student",
+      password: "Password123!",
     });
-    assert.equal(stu2Signup.status, 201);
-    const stu2Cookie = extractCookie(stu2Signup.headers, "rt_session");
 
     const stu2Put = await request("/api/lms", {
       method: "PUT",

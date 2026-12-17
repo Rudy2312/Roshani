@@ -10,6 +10,7 @@
   let gateEl = null;
   let currentView = "login"; // login | signup | forgot | reset | verify | otp
   let pendingVerifyEmail = "";
+  let signupDraft = { name: "", email: "", role: "student" };
   let pendingToken = "";      // short-lived token for OTP step
   let maskedEmail = "";       // e.g. "j***n@gmail.com"
   let otpTtlSeconds = 900;    // 15-minute countdown seed (matches Supabase OTP expiry)
@@ -246,7 +247,7 @@
             <label class="auth-field-label" for="gRegName">Full Name</label>
             <div class="auth-input-group">
               <span class="auth-input-icon">${ICON_USER}</span>
-              <input id="gRegName" name="name" placeholder="Enter your full name" autocomplete="name">
+              <input id="gRegName" name="name" value="${escapeHtml(signupDraft.name)}" placeholder="Enter your full name" autocomplete="name">
             </div>
           </div>
 
@@ -254,7 +255,7 @@
             <label class="auth-field-label" for="gRegEmail">Email</label>
             <div class="auth-input-group">
               <span class="auth-input-icon">${ICON_EMAIL}</span>
-              <input id="gRegEmail" name="email" type="email" placeholder="Enter your Email" autocomplete="email">
+              <input id="gRegEmail" name="email" type="email" value="${escapeHtml(signupDraft.email)}" placeholder="Enter your Email" autocomplete="email">
             </div>
           </div>
 
@@ -262,9 +263,9 @@
             <label class="auth-field-label" for="gRegRole">Account Type</label>
             <div class="auth-input-group">
               <select id="gRegRole" name="role">
-                <option value="student">Student</option>
-                <option value="trainer">Trainer</option>
-                <option value="guest">Guest</option>
+                <option value="student"${signupDraft.role === "student" ? " selected" : ""}>Student</option>
+                <option value="trainer"${signupDraft.role === "trainer" ? " selected" : ""}>Trainer</option>
+                <option value="guest"${signupDraft.role === "guest" ? " selected" : ""}>Guest</option>
               </select>
             </div>
           </div>
@@ -352,20 +353,24 @@
     } else if (currentView === "verify") {
       bodyHtml = `
         ${topNav}
-        <h2 class="auth-card-title">Verify email</h2>
-        <p class="auth-card-sub">Enter the 6-character code for <strong>${escapeHtml(pendingVerifyEmail)}</strong>.</p>
+        <h2 class="auth-card-title">Verify your email</h2>
+        <p class="auth-card-sub">Click the <strong>Verify My Email</strong> link we sent${pendingVerifyEmail ? ` to <strong>${escapeHtml(pendingVerifyEmail)}</strong>` : ""} to activate your account.</p>
         ${bannerHtml}
         <form id="gf" class="auth-form" novalidate>
           <div class="auth-field">
-            <label class="auth-field-label" for="gVerCode">Verification Code</label>
+            <label class="auth-field-label" for="gVerifyEmailInput">Email Address</label>
             <div class="auth-input-group">
-              <input id="gVerCode" name="code" placeholder="Enter 6-character code">
+              <span class="auth-input-icon">${ICON_EMAIL}</span>
+              <input id="gVerifyEmailInput" name="email" type="email" value="${escapeHtml(pendingVerifyEmail)}" placeholder="Enter your registered email" autocomplete="email">
             </div>
           </div>
           <div class="auth-error" id="gErr" role="alert"></div>
-          <button class="auth-submit" type="submit">Verify &amp; Continue</button>
+          <button class="auth-submit" type="submit">Resend Verification Email</button>
         </form>
-        <p class="auth-p"><button type="button" class="auth-link" id="gSkipVerify">Continue to Dashboard (verify later)</button></p>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:6px;">
+          <button type="button" class="auth-link" id="gCorrectEmail">Return &amp; correct email</button>
+          <button type="button" class="auth-link" data-gview="login">← Back to Sign In</button>
+        </div>
       `;
     } else if (currentView === "otp") {
       bodyHtml = `
@@ -488,11 +493,17 @@
       };
     });
 
-    const skipVerify = $("#gSkipVerify");
-    if (skipVerify) {
-      skipVerify.onclick = () => {
-        closeGate(false);
-        redirectToDashboard(RT.currentUser);
+    const correctEmailBtn = $("#gCorrectEmail");
+    if (correctEmailBtn) {
+      correctEmailBtn.onclick = () => {
+        authInitHandledQuery = false;
+        infoBanner = "";
+        initialError = "";
+        if (!signupDraft.email && pendingVerifyEmail) {
+          signupDraft.email = pendingVerifyEmail;
+        }
+        currentView = "signup";
+        renderAuthBox();
       };
     }
 
@@ -630,7 +641,7 @@
         signup: "Creating account…",
         forgot: "Sending code…",
         reset: "Updating password…",
-        verify: "Verifying…",
+        verify: "Sending link…",
       };
       isSubmitting = true;
       if (submitBtn) {
@@ -654,7 +665,17 @@
             }),
           });
           const out = await res.json();
-          if (!res.ok) throw new Error(out.error || "Sign in failed.");
+          if (!res.ok) {
+            if (out && out.needsEmailVerification) {
+              pendingVerifyEmail = out.email || (data.email || "").trim().toLowerCase();
+              infoBanner = "";
+              initialError = out.error || "Please verify your email address before signing in.";
+              currentView = "verify";
+              renderAuthBox();
+              return;
+            }
+            throw new Error(out.error || "Sign in failed.");
+          }
 
           if (out.otpPending) {
             // First factor passed — move to OTP screen
@@ -665,7 +686,6 @@
             currentView = "otp";
             renderAuthBox();
           } else {
-            // Legacy path (should not normally be reached with 2FA enabled)
             RT.currentUser = out.user;
             updateNavAuthUI();
             closeGate(false);
@@ -688,6 +708,11 @@
           closeGate(false);
           redirectToDashboard(out.user);
         } else if (currentView === "signup") {
+          signupDraft = {
+            name: (data.name || "").trim(),
+            email: (data.email || "").trim().toLowerCase(),
+            role: (data.role || "student").trim().toLowerCase(),
+          };
           const res = await fetch("/api/auth", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -703,10 +728,13 @@
           });
           const out = await res.json();
           if (!res.ok) throw new Error(out.error || "Sign up failed.");
-          RT.currentUser = out.user;
-          updateNavAuthUI();
-          closeGate(false);
-          redirectToDashboard(out.user);
+          pendingVerifyEmail = out.email || signupDraft.email;
+          initialError = "";
+          infoBanner =
+            out.message ||
+            "Your account registration is almost complete! We have sent a verification link to your email address. Please check your inbox and click the Verify My Email button to activate your account.";
+          currentView = "verify";
+          renderAuthBox();
         } else if (currentView === "forgot") {
           const res = await fetch("/api/auth", {
             method: "POST",
@@ -736,21 +764,26 @@
           currentView = "login";
           renderAuthBox();
         } else if (currentView === "verify") {
+          const emailToResend = (data.email || pendingVerifyEmail || "").trim().toLowerCase();
           const res = await fetch("/api/auth", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              action: "verify-email",
-              email: pendingVerifyEmail,
-              code: data.code,
+              action: "resend-verification",
+              email: emailToResend,
             }),
           });
           const out = await res.json();
-          if (!res.ok) throw new Error(out.error || "Verification failed.");
-          RT.currentUser = out.user;
-          updateNavAuthUI();
-          closeGate(false);
-          redirectToDashboard(out.user);
+          if (!res.ok) throw new Error(out.error || "Could not resend verification email.");
+          pendingVerifyEmail = emailToResend;
+          if (out.alreadyVerified) {
+            infoBanner = out.message || "Email is already verified! You can sign in to your Roshani Technologies account.";
+            currentView = "login";
+            renderAuthBox();
+          } else {
+            infoBanner = out.message || "A new verification link has been sent to your email address. Please check your inbox and click Verify My Email.";
+            renderAuthBox();
+          }
         }
       } catch (err) {
         if (errEl) errEl.textContent = err.message;
@@ -787,8 +820,83 @@
   async function initAuthState() {
     updateNavAuthUI();
 
-    // Handle Google OAuth / OTP redirects
+    // Handle Google OAuth / Email Confirmation Link / OTP redirects
     const params = new URLSearchParams(window.location.search);
+    const rawHash = window.location.hash && window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
+    const hashParams = new URLSearchParams(rawHash);
+
+    const supaAccessToken = hashParams.get("access_token") || "";
+    const supaType = (hashParams.get("type") || params.get("type") || "signup").toLowerCase();
+    const supaTokenHash = params.get("token_hash") || hashParams.get("token_hash") || "";
+    const localVerifyToken = params.get("verify_token") || "";
+    const localVerifyEmail = params.get("email") || "";
+    const isVerificationPath =
+      window.location.pathname === "/auth/callback" || window.location.pathname === "/verify-email";
+    const supaErrorCode = (
+      hashParams.get("error_code") ||
+      params.get("error_code") ||
+      hashParams.get("error") ||
+      params.get("error") ||
+      ""
+    ).toLowerCase();
+    const supaErrorDesc = hashParams.get("error_description") || params.get("error_description") || "";
+
+    if (
+      (supaAccessToken && (supaType === "signup" || supaType === "email" || isVerificationPath)) ||
+      (supaTokenHash && (supaType === "signup" || supaType === "email" || isVerificationPath)) ||
+      localVerifyToken
+    ) {
+      authInitHandledQuery = true;
+      history.replaceState({}, "", "/login");
+      openAuthScreen("verify", "Verifying your email address…");
+      try {
+        const verifyRes = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "complete-email-verification",
+            accessToken: supaAccessToken,
+            tokenHash: supaTokenHash,
+            type: supaType,
+            localVerifyToken,
+            email: localVerifyEmail,
+          }),
+        });
+        const verifyOut = await verifyRes.json().catch(() => null);
+        if (verifyRes.ok) {
+          signupDraft = { name: "", email: "", role: "student" };
+          pendingVerifyEmail = "";
+          initialError = "";
+          openAuthScreen(
+            "login",
+            (verifyOut && verifyOut.message) ||
+              "Email verified successfully! You can now sign in to your Roshani Technologies account."
+          );
+        } else {
+          infoBanner = "";
+          initialError =
+            (verifyOut && verifyOut.error) ||
+            "This verification link is invalid, already used, or has expired. Enter your email below to request a new link.";
+          openAuthScreen("verify");
+        }
+      } catch {
+        infoBanner = "";
+        initialError = "Network error while verifying your email link. Please try requesting a new verification link.";
+        openAuthScreen("verify");
+      }
+    } else if (!params.get("oauth_error") && (supaErrorCode || supaErrorDesc || isVerificationPath)) {
+      authInitHandledQuery = true;
+      history.replaceState({}, "", "/login");
+      infoBanner = "";
+      initialError =
+        supaErrorCode.includes("expired") ||
+        supaErrorDesc.toLowerCase().includes("expired") ||
+        supaErrorDesc.toLowerCase().includes("invalid")
+          ? "This verification link has expired, is invalid, or has already been used. Enter your email below to request a new verification link."
+          : "Invalid or incomplete verification link. Enter your email below to request a new verification link.";
+      openAuthScreen("verify");
+    }
+
     if (params.get("otp_pending") === "1") {
       authInitHandledQuery = true;
       pendingToken = params.get("pt") || "";
