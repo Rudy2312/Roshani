@@ -205,7 +205,7 @@ function filterLmsForRole(lms, user) {
     return {
       ...lms,
       supportTickets: (lms.supportTickets || [])
-        .filter((t) => isStudentOwned(t, user, "submittedBy"))
+        .filter((t) => t && typeof t === "object" && t.ownerId && t.ownerId === user.id)
         .map(sanitizeTicketForNonAdmin),
       payments: [],
       adminProfile: { name: "", title: "" },
@@ -231,7 +231,7 @@ function filterLmsForRole(lms, user) {
     certificates: (lms.certificates || []).filter((c) => isStudentOwned(c, user, "studentName")),
     payments: (lms.payments || []).filter((p) => isStudentOwned(p, user, "studentName")),
     supportTickets: (lms.supportTickets || [])
-      .filter((t) => isStudentOwned(t, user, "submittedBy"))
+      .filter((t) => t && typeof t === "object" && t.ownerId && t.ownerId === user.id)
       .map(sanitizeTicketForNonAdmin),
     notifications: (lms.notifications || []).filter(
       (n) => n.role === "all" || n.role === "student"
@@ -355,6 +355,9 @@ module.exports = async function handler(req, res) {
           }
           const sanitizedVal = sanitizeDeep(incoming[key]);
 
+          if (key === "supportTickets") {
+            continue;
+          }
           if (key === "auditEvents" && role !== "admin" && Array.isArray(sanitizedVal)) {
             const existingIds = new Set((lms.auditEvents || []).map((ev) => ev && ev.id).filter(Boolean));
             const newEvents = sanitizedVal

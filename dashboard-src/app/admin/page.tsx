@@ -148,6 +148,10 @@ export default function AdminDashboardPage() {
   const [newNoticeBody, setNewNoticeBody] = useState("");
 
   // Support Ticket Reply Modal
+  const [adminTickets, setAdminTickets] = useState<SupportTicketItem[]>([]);
+  const [ticketsLoading, setTicketsLoading] = useState(true);
+  const [ticketsError, setTicketsError] = useState<string | null>(null);
+  const [ticketSaving, setTicketSaving] = useState(false);
   const [replyTicket, setReplyTicket] = useState<SupportTicketItem | null>(null);
   const [ticketReplyDraft, setTicketReplyDraft] = useState("");
   const [ticketInternalNoteDraft, setTicketInternalNoteDraft] = useState("");
@@ -196,6 +200,34 @@ export default function AdminDashboardPage() {
     state.portalControls.campusAddress,
   ]);
 
+  useEffect(() => {
+    if (!hydrated) return;
+    let active = true;
+    setTicketsLoading(true);
+    setTicketsError(null);
+    fetch("/api/support", { credentials: "include", cache: "no-store" })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Unable to load support tickets.");
+        }
+        if (active && Array.isArray(data.tickets)) {
+          setAdminTickets(data.tickets);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setTicketsError(err instanceof Error ? err.message : "Unable to load support tickets.");
+        }
+      })
+      .finally(() => {
+        if (active) setTicketsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hydrated]);
+
   const adminDisplayName = state.adminProfile.name.trim() || "Admin User";
   const adminFirstName = state.adminProfile.name.trim().split(/\s+/)[0] || "";
   const controls = state.portalControls;
@@ -205,7 +237,7 @@ export default function AdminDashboardPage() {
   const blockedUsersCount = state.users.filter((u) => u.status === "Blocked").length;
   const pendingEnrolments = state.enrolments.filter((e) => e.status === "Pending").length;
   const approvedEnrolments = state.enrolments.filter((e) => e.status === "Approved");
-  const openTicketsCount = state.supportTickets.filter((t) => t.status !== "Closed" && t.status !== "Resolved").length;
+  const openTicketsCount = adminTickets.filter((t) => t.status !== "Closed" && t.status !== "Resolved").length;
   const pendingSubCount = state.submissions.filter((s) => s.score === null).length;
   const uniqueBatchCount = new Set(state.courses.map((c) => c.batch.trim()).filter(Boolean)).size;
 
@@ -818,79 +850,45 @@ export default function AdminDashboardPage() {
     setAddPaymentOpen(false);
   };
 
-  const handleSaveTicketReply = (e: React.FormEvent) => {
+  const handleSaveTicketReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!replyTicket) return;
-    const nowLabel = new Date().toLocaleString([], {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    const baseMessages: SupportTicketMessage[] =
-      Array.isArray(replyTicket.messages) && replyTicket.messages.length > 0
-        ? replyTicket.messages
-        : [
-            {
-              id: `${replyTicket.id}-init`,
-              senderId: replyTicket.ownerId || replyTicket.role,
-              senderName: replyTicket.submittedBy,
-              senderRole: replyTicket.role,
-              message: replyTicket.message,
-              timestamp: replyTicket.createdAt,
-            },
-            ...(replyTicket.adminNote
-              ? [
-                  {
-                    id: `${replyTicket.id}-legacy-admin`,
-                    senderId: "admin",
-                    senderName: "Admin",
-                    senderRole: "admin" as const,
-                    message: replyTicket.adminNote,
-                    timestamp: replyTicket.updatedAt || replyTicket.createdAt,
-                  },
-                ]
-              : []),
-          ];
+    if (!replyTicket || ticketSaving) return;
     const replyText = ticketReplyDraft.trim();
-    const updatedMessages = replyText
-      ? [
-          ...baseMessages,
-          {
-            id: `${replyTicket.id}-msg-${baseMessages.length + 1}-${Date.now().toString(36)}`,
-            senderId: "admin",
-            senderName: adminDisplayName,
-            senderRole: "admin" as const,
-            message: replyText,
-            timestamp: nowLabel,
-          },
-        ]
-      : baseMessages;
+    const internalText = ticketInternalNoteDraft.trim();
+    const payload: Record<string, string> = {
+      ticketId: replyTicket.id,
+      status: ticketStatusDraft,
+    };
+    if (replyText) payload.message = replyText;
+    if (internalText !== (replyTicket.internalNotes || "")) {
+      payload.internalNotes = internalText;
+    }
 
-    setState((prev) => ({
-      ...prev,
-      supportTickets: prev.supportTickets.map((t) =>
-        t.id === replyTicket.id
-          ? {
-              ...t,
-              status: ticketStatusDraft,
-              updatedAt: nowLabel,
-              messages: updatedMessages,
-              adminNote: replyText || t.adminNote,
-              internalNotes: ticketInternalNoteDraft.trim() || undefined,
-            }
-          : t
-      ),
-    }));
-    pushNotification(
-      replyTicket.role,
-      `Support ticket updated: ${replyTicket.id}`,
-      replyText ? `Admin replied • Status: ${ticketStatusDraft}` : `Status: ${ticketStatusDraft}`
-    );
-    logAudit("TICKET_UPDATED", `${replyTicket.id} → ${ticketStatusDraft}`, adminDisplayName);
-    setReplyTicket(null);
-    setTicketReplyDraft("");
-    setTicketInternalNoteDraft("");
+    setTicketSaving(true);
+    setTicketsError(null);
+    try {
+      const res = await fetch("/api/support", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ticket) {
+        throw new Error(data.error || "Unable to update support ticket.");
+      }
+      setAdminTickets((prev) =>
+        prev.map((t) => (t.id === replyTicket.id ? data.ticket : t))
+      );
+      logAudit("TICKET_UPDATED", `${replyTicket.id} → ${data.ticket.status}`, adminDisplayName);
+      setReplyTicket(null);
+      setTicketReplyDraft("");
+      setTicketInternalNoteDraft("");
+    } catch (err) {
+      setTicketsError(err instanceof Error ? err.message : "Unable to update support ticket.");
+    } finally {
+      setTicketSaving(false);
+    }
   };
 
   const handleSaveCms = (e: React.FormEvent) => {
@@ -2446,7 +2444,7 @@ export default function AdminDashboardPage() {
                     : "border border-[#C9C4BA] bg-[#FFFFFF] text-[#003B3B]"
                 }`}
               >
-                Active Requests ({state.supportTickets.filter((t) => t.status !== "Closed").length})
+                Active Requests ({adminTickets.filter((t) => t.status !== "Closed").length})
               </button>
               <button
                 type="button"
@@ -2457,7 +2455,7 @@ export default function AdminDashboardPage() {
                     : "border border-[#C9C4BA] bg-[#FFFFFF] text-[#003B3B]"
                 }`}
               >
-                History ({state.supportTickets.filter((t) => t.status === "Closed").length})
+                History ({adminTickets.filter((t) => t.status === "Closed").length})
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -2491,9 +2489,21 @@ export default function AdminDashboardPage() {
               </select>
             </div>
           </div>
+          {ticketsError && (
+            <div className="mt-4 rounded-xl border border-[#C96B50]/50 bg-[#C96B50]/10 px-4 py-2.5 text-xs font-medium text-[#C96B50]">
+              {ticketsError}
+            </div>
+          )}
           {(() => {
+            if (ticketsLoading) {
+              return (
+                <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
+                  Loading support tickets...
+                </div>
+              );
+            }
             const q = ticketSearch.trim().toLowerCase();
-            const filteredTickets = state.supportTickets.filter((t) => {
+            const filteredTickets = adminTickets.filter((t) => {
               if (ticketTab === "active" && t.status === "Closed") return false;
               if (ticketTab === "history" && t.status !== "Closed") return false;
               if (ticketRoleFilter !== "all" && t.role !== ticketRoleFilter) return false;
@@ -2563,23 +2573,35 @@ export default function AdminDashboardPage() {
                       {t.status === "Closed" && (
                         <button
                           type="button"
-                          onClick={() => {
-                            const nowLabel = new Date().toLocaleString([], {
-                              month: "short",
-                              day: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            });
-                            setState((prev) => ({
-                              ...prev,
-                              supportTickets: prev.supportTickets.map((item) =>
-                                item.id === t.id ? { ...item, status: "Open", updatedAt: nowLabel } : item
-                              ),
-                            }));
-                            pushNotification(t.role, `Support ticket reopened: ${t.id}`, "Status: Open");
-                            logAudit("TICKET_REOPENED", `${t.id} → Open`, adminDisplayName);
+                          disabled={ticketSaving}
+                          onClick={async () => {
+                            if (ticketSaving) return;
+                            setTicketSaving(true);
+                            setTicketsError(null);
+                            try {
+                              const res = await fetch("/api/support", {
+                                method: "PATCH",
+                                credentials: "include",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ ticketId: t.id, status: "Open" }),
+                              });
+                              const data = await res.json().catch(() => ({}));
+                              if (!res.ok || !data.ticket) {
+                                throw new Error(data.error || "Unable to reopen ticket.");
+                              }
+                              setAdminTickets((prev) =>
+                                prev.map((item) => (item.id === t.id ? data.ticket : item))
+                              );
+                              logAudit("TICKET_REOPENED", `${t.id} → Open`, adminDisplayName);
+                            } catch (err) {
+                              setTicketsError(
+                                err instanceof Error ? err.message : "Unable to reopen ticket."
+                              );
+                            } finally {
+                              setTicketSaving(false);
+                            }
                           }}
-                          className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#003B3B]"
+                          className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#003B3B] disabled:opacity-60"
                         >
                           Reopen
                         </button>

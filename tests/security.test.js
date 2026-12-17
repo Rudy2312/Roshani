@@ -176,16 +176,30 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
   });
 
   it("does not leak resetCode in forgot-password response", async () => {
-    const res = await request("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "forgot-password",
-        email: "admin@roshani.net",
-      }),
-    });
-    assert.equal(res.status, 200);
-    assert.equal(res.json.resetCode, undefined);
+    const prevEnv = { ...process.env };
+    try {
+      delete process.env.SUPABASE_URL;
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      delete process.env.SUPABASE_PUBLISHABLE_KEY;
+      delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      delete process.env.SUPABASE_ANON_KEY;
+      delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      delete process.env.SUPABASE_SECRET_KEY;
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+      const res = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "forgot-password",
+          email: "admin@roshani.net",
+        }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.resetCode, undefined);
+    } finally {
+      process.env = prevEnv;
+    }
   });
 
   it("enforces per-account lockout after 5 failed login attempts", async () => {

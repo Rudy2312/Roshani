@@ -204,11 +204,12 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
 
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     syncTimerRef.current = setTimeout(() => {
+      const { supportTickets: _omitSupportTickets, ...lmsWithoutTickets } = state;
       fetch("/api/lms", {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lms: state }),
+        body: JSON.stringify({ lms: lmsWithoutTickets }),
       }).catch(() => {
         // Offline fallback — localStorage still retains state
       });

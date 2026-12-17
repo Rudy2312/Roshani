@@ -1,20 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RoleKey, SupportTicketItem, SupportTicketMessage, SupportTicketStatus } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 
 interface HelpSupportPanelProps {
   role: RoleKey;
-}
-
-function generateRequestId(): string {
-  const ts = Date.now().toString(36).toUpperCase();
-  const rand =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().slice(0, 6).toUpperCase()
-      : Math.random().toString(36).slice(2, 8).toUpperCase();
-  return `TKT-${ts}-${rand}`;
 }
 
 function getTicketMessages(ticket: SupportTicketItem): SupportTicketMessage[] {
@@ -60,12 +51,44 @@ function statusBadgeClass(status: SupportTicketStatus): string {
 }
 
 export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
-  const { state, setState, logAudit, pushNotification } = useLmsStore();
+  const { state, logAudit } = useLmsStore();
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
+  const [loadingTickets, setLoadingTickets] = useState(true);
+  const [ticketError, setTicketError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [replyingId, setReplyingId] = useState<string | null>(null);
   const [ticketTab, setTicketTab] = useState<"active" | "history">("active");
   const [expandedTicketId, setExpandedTicketId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    setLoadingTickets(true);
+    setTicketError(null);
+    fetch("/api/support", { credentials: "include", cache: "no-store" })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Unable to load support requests.");
+        }
+        if (active && Array.isArray(data.tickets)) {
+          setTickets(data.tickets);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setTicketError(err instanceof Error ? err.message : "Unable to load support requests.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingTickets(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [role]);
 
   const controls = state.portalControls;
   const hasContactDetails = Boolean(
@@ -88,109 +111,75 @@ export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
 
   const visibleTickets =
     role === "admin"
-      ? state.supportTickets
-      : state.supportTickets.filter((t) => t.role === role);
+      ? tickets
+      : tickets.filter((t) => t.role === role);
 
   const activeTickets = visibleTickets.filter((t) => t.status !== "Closed");
   const historyTickets = visibleTickets.filter((t) => t.status === "Closed");
   const displayedTickets = ticketTab === "active" ? activeTickets : historyTickets;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!subject.trim() || !message.trim()) return;
-    const nowLabel = new Date().toLocaleString([], {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    const requestId = generateRequestId();
-    const senderEmail =
-      role === "student"
-        ? state.studentProfile.email.trim()
-        : role === "faculty"
-          ? state.facultyProfile.email.trim()
-          : "";
-    const newTicket: SupportTicketItem = {
-      id: requestId,
-      studentEmail: senderEmail || undefined,
-      role,
-      submittedBy: senderName,
-      subject: subject.trim(),
-      message: message.trim(),
-      createdAt: nowLabel,
-      updatedAt: nowLabel,
-      status: "Open",
-      messages: [
-        {
-          id: `${requestId}-msg-1`,
-          senderId: role,
-          senderName,
-          senderRole: role,
+    if (!subject.trim() || !message.trim() || submitting) return;
+    setSubmitting(true);
+    setTicketError(null);
+    try {
+      const res = await fetch("/api/support", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: subject.trim(),
           message: message.trim(),
-          timestamp: nowLabel,
-        },
-      ],
-    };
-    setState((prev) => ({
-      ...prev,
-      supportTickets: [newTicket, ...prev.supportTickets],
-    }));
-    pushNotification("admin", `Support ticket: ${newTicket.subject}`, `${senderName} (${role}) • ${newTicket.id}`);
-    logAudit("SUPPORT_TICKET_OPENED", `${newTicket.id} • ${newTicket.subject}`, senderName);
-    setSubject("");
-    setMessage("");
-    setTicketTab("active");
-    setExpandedTicketId(newTicket.id);
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ticket) {
+        throw new Error(data.error || "Unable to submit support request.");
+      }
+      setTickets((prev) => [data.ticket, ...prev]);
+      logAudit("SUPPORT_TICKET_OPENED", `${data.ticket.id} • ${data.ticket.subject}`, senderName);
+      setSubject("");
+      setMessage("");
+      setTicketTab("active");
+      setExpandedTicketId(data.ticket.id);
+    } catch (err) {
+      setTicketError(err instanceof Error ? err.message : "Unable to submit support request.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleReply = (ticket: SupportTicketItem) => {
+  const handleReply = async (ticket: SupportTicketItem) => {
     const draft = (replyDrafts[ticket.id] || "").trim();
-    if (!draft) return;
-    const nowLabel = new Date().toLocaleString([], {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    const existingMessages = getTicketMessages(ticket);
-    const newMsg: SupportTicketMessage = {
-      id: `${ticket.id}-msg-${existingMessages.length + 1}-${Date.now().toString(36)}`,
-      senderId: role,
-      senderName,
-      senderRole: role,
-      message: draft,
-      timestamp: nowLabel,
-    };
-    const shouldReopen =
-      role !== "admin" && (ticket.status === "Resolved" || ticket.status === "Closed");
-
-    setState((prev) => ({
-      ...prev,
-      supportTickets: prev.supportTickets.map((item) =>
-        item.id === ticket.id
-          ? {
-              ...item,
-              status: shouldReopen ? "Open" : item.status,
-              updatedAt: nowLabel,
-              messages: [...existingMessages, newMsg],
-            }
-          : item
-      ),
-    }));
-
-    if (role === "admin") {
-      pushNotification(ticket.role, `Support reply: ${ticket.subject}`, `${ticket.id} • Admin replied`);
-    } else {
-      pushNotification(
-        "admin",
-        shouldReopen ? `Ticket reopened: ${ticket.subject}` : `Ticket reply: ${ticket.subject}`,
-        `${senderName} (${role}) • ${ticket.id}`
+    if (!draft || replyingId === ticket.id) return;
+    setReplyingId(ticket.id);
+    setTicketError(null);
+    try {
+      const res = await fetch("/api/support", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: ticket.id,
+          message: draft,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ticket) {
+        throw new Error(data.error || "Unable to send reply.");
+      }
+      setTickets((prev) =>
+        prev.map((item) => (item.id === ticket.id ? data.ticket : item))
       );
+      logAudit("SUPPORT_TICKET_REPLY", `${ticket.id} • Reply by ${senderName}`, senderName);
+      setReplyDrafts((prev) => ({ ...prev, [ticket.id]: "" }));
+      if (data.ticket.status === "Open") setTicketTab("active");
+    } catch (err) {
+      setTicketError(err instanceof Error ? err.message : "Unable to send reply.");
+    } finally {
+      setReplyingId(null);
     }
-    logAudit("SUPPORT_TICKET_REPLY", `${ticket.id} • Reply by ${senderName}`, senderName);
-    setReplyDrafts((prev) => ({ ...prev, [ticket.id]: "" }));
-    if (shouldReopen) setTicketTab("active");
   };
 
   return (
@@ -255,9 +244,10 @@ export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
             </div>
             <button
               type="submit"
-              className="rounded-full bg-[#244C3A] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#003B3B]"
+              disabled={submitting}
+              className="rounded-full bg-[#244C3A] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#003B3B] disabled:opacity-60"
             >
-              Submit Ticket
+              {submitting ? "Submitting..." : "Submit Ticket"}
             </button>
           </form>
         </div>
@@ -290,7 +280,16 @@ export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
               </button>
             </div>
           </div>
-          {displayedTickets.length === 0 ? (
+          {ticketError && (
+            <div className="mt-3 rounded-xl border border-[#C96B50]/50 bg-[#C96B50]/10 px-4 py-2.5 text-xs font-medium text-[#C96B50]">
+              {ticketError}
+            </div>
+          )}
+          {loadingTickets ? (
+            <div className="mt-3 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-4 text-xs text-[#244C3A]/75">
+              Loading support requests...
+            </div>
+          ) : displayedTickets.length === 0 ? (
             <div className="mt-3 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-4 text-xs text-[#244C3A]/75">
               {ticketTab === "active"
                 ? "No active support requests."
@@ -370,10 +369,11 @@ export default function HelpSupportPanel({ role }: HelpSupportPanelProps) {
                           />
                           <button
                             type="button"
+                            disabled={replyingId === t.id}
                             onClick={() => handleReply(t)}
-                            className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#003B3B]"
+                            className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#003B3B] disabled:opacity-60"
                           >
-                            Send Reply
+                            {replyingId === t.id ? "Sending..." : "Send Reply"}
                           </button>
                         </div>
                       </div>

@@ -173,9 +173,20 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     });
   });
 
+  beforeEach(() => {
+    delete process.env.SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    delete process.env.SUPABASE_ANON_KEY;
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    delete process.env.SUPABASE_SECRET_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  });
+
   after(async () => {
     await new Promise((resolve) => server.close(resolve));
-    try { fs.unlinkSync(TEMP_DB); } catch {}
+    try { fs.unlinkSync(TEMP_DB); } catch { }
   });
 
   beforeEach(() => {
@@ -243,8 +254,8 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       body: JSON.stringify({ action: "forgot-password", email: "verify@example.com" }),
     });
     assert.equal(forgot.status, 200);
-    const resetCode = readDbFile().users.find((u) => u.email === "verify@example.com").resetToken;
 
+    const resetCode = readDbFile().users.find((u) => u.email === "verify@example.com").resetToken;
     const reset = await request("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -282,7 +293,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       const res = {
         headersSent: false,
         statusCode: 200,
-        setHeader() {},
+        setHeader() { },
         end() { status = this.statusCode; },
       };
       await authHandler(req, res);
