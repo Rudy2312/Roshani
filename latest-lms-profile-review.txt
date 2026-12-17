@@ -1,0 +1,190 @@
+﻿diff --git a/api/lms.js b/api/lms.js
+index 047e740..c5b7827 100644
+--- a/api/lms.js
++++ b/api/lms.js
+@@ -71,6 +71,16 @@ function createInitialLmsState(db) {
+   };
+ }
+ 
++const ALLOWED_FILE_MIMES = new Set([
++  "image/png",
++  "image/jpeg",
++  "image/jpg",
++  "image/webp",
++  "image/gif",
++  "application/pdf",
++]);
++const MAX_DECODED_FILE_BYTES = 3 * 1024 * 1024; // 3 MB
++
+ function sanitizeFileDataUrl(input) {
+   if (typeof input !== "string") return "";
+   const s = sanitizePlainText(input, 4 * 1024 * 1024);
+@@ -78,19 +88,35 @@ function sanitizeFileDataUrl(input) {
+   const commaIdx = s.indexOf(",");
+   if (commaIdx === -1) return "";
+   const header = s.slice(0, commaIdx).toLowerCase();
++  const payload = s.slice(commaIdx + 1).replace(/\s+/g, "");
+   const mime = header.slice(5).split(";")[0].trim();
+-  if (/(html|svg|xml|javascript|ecmascript|vbscript)/i.test(mime)) {
++  if (!ALLOWED_FILE_MIMES.has(mime)) {
++    return "";
++  }
++  if (!header.includes(";base64")) {
++    return "";
++  }
++  if (!payload || payload.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(payload)) {
++    return "";
++  }
++  const decoded = Buffer.from(payload, "base64");
++  if (!decoded.length || decoded.length > MAX_DECODED_FILE_BYTES) {
+     return "";
+   }
+-  if (!/^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?(?:;[a-z0-9=._-]+)*$/.test(header)) {
++  if (decoded.toString("base64") !== payload) {
+     return "";
+   }
+-  return s;
++  return `data:${mime};base64,${payload}`;
+ }
+ 
+ function sanitizeDeep(val, depth = 0) {
+   if (depth > 8 || val === null || val === undefined) return val;
+-  if (typeof val === "string") return sanitizePlainText(val, 4000);
++  if (typeof val === "string") {
++    if (val.trim().toLowerCase().startsWith("data:")) {
++      return sanitizeFileDataUrl(val);
++    }
++    return sanitizePlainText(val, 4000);
++  }
+   if (typeof val === "number" || typeof val === "boolean") return val;
+   if (Array.isArray(val)) return val.slice(0, 500).map((item) => sanitizeDeep(item, depth + 1));
+   if (typeof val === "object") {
+@@ -144,10 +170,9 @@ function isStudentOwned(item, user, ...nameKeys) {
+   if (itemEmail) {
+     return itemEmail === userEmail;
+   }
+-  const userName = String(user.name || "").toLowerCase();
+   for (const k of nameKeys) {
+     const v = String(item[k] || "").toLowerCase();
+-    if (v && (v === userName || v === userEmail)) return true;
++    if (v && userEmail && v === userEmail) return true;
+   }
+   return false;
+ }
+@@ -175,10 +200,32 @@ function filterLmsForRole(lms, user) {
+       batch: "",
+     };
+   return {
+-    ...lms,
+     users: (lms.users || []).filter(
+       (u) => u.id === user.id || String(u.email || "").toLowerCase() === userEmail
+     ),
++    courses: lms.courses || [],
++    lectures: lms.lectures || [],
++    materials: (lms.materials || []).filter(Boolean).map((m) => {
++      const { internalNotes, instructorNotes, ...safe } = m;
++      return safe;
++    }),
++    assignments: (lms.assignments || []).filter(Boolean).map((a) => {
++      const { rubricNotes, instructorNotes, solution, answerKey, ...safe } = a;
++      return safe;
++    }),
++    quizzes: (lms.quizzes || []).filter(Boolean).map((q) => {
++      const { answerKey, solution, correctAnswer, instructorNotes, ...safe } = q;
++      if (Array.isArray(safe.questions)) {
++        safe.questions = safe.questions.filter(Boolean).map((qu) => {
++          const { correct, correctAnswer: qCorrect, answer, answerKey: qKey, solution: qSol, ...safeQ } = qu;
++          return safeQ;
++        });
++      }
++      return safe;
++    }),
++    announcements: lms.announcements || [],
++    cmsSections: lms.cmsSections || [],
++    portalControls: lms.portalControls || {},
+     enrolments: (lms.enrolments || []).filter((e) => isStudentOwned(e, user, "studentName")),
+     submissions: (lms.submissions || []).filter((s) => isStudentOwned(s, user, "student")),
+     certificates: (lms.certificates || []).filter((c) => isStudentOwned(c, user, "studentName")),
+@@ -186,9 +233,14 @@ function filterLmsForRole(lms, user) {
+     supportTickets: (lms.supportTickets || []).filter((t) =>
+       isStudentOwned(t, user, "submittedBy")
+     ),
+-    notifications: (lms.notifications || []).filter(
+-      (n) => n.role === "all" || n.role === "student"
+-    ),
++    notifications: (lms.notifications || [])
++      .filter((n) => n && typeof n === "object" && (n.role === "all" || n.role === "student"))
++      .map((n) => {
++        const userReads = (lms.notificationReads && lms.notificationReads[user.id]) || {};
++        return Object.prototype.hasOwnProperty.call(userReads, n.id)
++          ? { ...n, unread: Boolean(userReads[n.id]) }
++          : n;
++      }),
+     auditEvents: [],
+     studentProfile: scopedStudentProfile,
+     facultyProfile: { name: "", email: "", phone: "", designation: "", specializations: "", officeHours: "", campusLab: "" },
+@@ -308,12 +360,7 @@ module.exports = async function handler(req, res) {
+           }
+           const sanitizedVal = sanitizeDeep(incoming[key]);
+ 
+-          if (key === "auditEvents" && role !== "admin" && Array.isArray(sanitizedVal)) {
+-            const existingIds = new Set((lms.auditEvents || []).map((ev) => ev && ev.id).filter(Boolean));
+-            const newEvents = sanitizedVal
+-              .filter((ev) => ev && typeof ev === "object" && ev.id && !existingIds.has(ev.id))
+-              .map((ev) => ({ ...ev, actor: user.name }));
+-            lms.auditEvents = [...newEvents, ...(lms.auditEvents || [])].slice(0, 500);
++          if (key === "auditEvents" && role !== "admin") {
+             continue;
+           }
+ 
+@@ -383,43 +430,23 @@ module.exports = async function handler(req, res) {
+                   return ticket;
+                 });
+               lms.supportTickets = [...taggedMine, ...othersTickets];
+-            } else if (key === "quizzes" && Array.isArray(sanitizedVal)) {
+-              const incomingById = new Map();
+-              sanitizedVal.forEach((qz) => {
+-                if (qz && typeof qz === "object" && qz.id) incomingById.set(qz.id, qz);
+-              });
+-              lms.quizzes = (lms.quizzes || []).map((existingQz) => {
+-                const upd = incomingById.get(existingQz.id);
+-                if (!upd) return existingQz;
+-                return {
+-                  ...existingQz,
+-                  ...(upd.score !== undefined ? { score: upd.score } : {}),
+-                  ...(upd.status === "Completed" ? { status: "Completed" } : {}),
+-                };
+-              });
++            } else if (key === "quizzes") {
++              // Students cannot set arbitrary quiz scores or completion status from client data
++              continue;
+             } else if (key === "notifications" && Array.isArray(sanitizedVal)) {
+-              const nonStudent = (lms.notifications || []).filter(
+-                (n) => n && n.role !== "student" && n.role !== "all"
+-              );
+               const existingStudentIds = new Set(
+                 (lms.notifications || [])
+                   .filter((n) => n && (n.role === "student" || n.role === "all"))
+                   .map((n) => n.id)
+               );
+-              const readMap = new Map();
+-              const pushedForOthers = [];
++              lms.notificationReads = lms.notificationReads || {};
++              lms.notificationReads[user.id] = lms.notificationReads[user.id] || {};
+               sanitizedVal.forEach((n) => {
+                 if (!n || typeof n !== "object" || !n.id) return;
+-                if (n.role === "student" || n.role === "all") {
+-                  if (existingStudentIds.has(n.id)) readMap.set(n.id, Boolean(n.unread));
+-                } else if ((n.role === "faculty" || n.role === "admin") && !nonStudent.some((x) => x.id === n.id)) {
+-                  pushedForOthers.push(n);
++                if ((n.role === "student" || n.role === "all") && existingStudentIds.has(n.id) && typeof n.unread === "boolean") {
++                  lms.notificationReads[user.id][n.id] = n.unread;
+                 }
+               });
+-              const updatedStudent = (lms.notifications || [])
+-                .filter((n) => n && (n.role === "student" || n.role === "all"))
+-                .map((n) => (readMap.has(n.id) ? { ...n, unread: readMap.get(n.id) } : n));
+-              lms.notifications = [...pushedForOthers, ...updatedStudent, ...nonStudent].slice(0, 300);
+             }
+           } else {
+             lms[key] = sanitizedVal;

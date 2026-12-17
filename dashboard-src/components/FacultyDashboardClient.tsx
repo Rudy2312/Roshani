@@ -1135,13 +1135,6 @@ export default function FacultyDashboardClient() {
               </h1>
               <p className="text-xs text-[#244C3A]/75">Evaluate uploaded deliverables and enter grades</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setAddSubOpen(true)}
-              className="rounded-full bg-[#244C3A] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-            >
-              + Log Submission
-            </button>
           </div>
           {filteredQueue.length === 0 ? (
             <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
