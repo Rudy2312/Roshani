@@ -865,7 +865,7 @@ const DEFAULT_COURSES = [
   {
     slug: "code-warrior",
     name: "Code Warrior",
-    category: "Special Courses",
+    category: "Professional Courses",
     description: "Specialised programming and coding course for problem-solving and software development.",
     topics: ["Programming", "Problem solving", "Logic", "Project work"],
     modules: [
@@ -874,6 +874,20 @@ const DEFAULT_COURSES = [
       "Coding logic",
       "Hands-on projects",
       "Code review",
+    ],
+  },
+  {
+    slug: "prayojanarthak-nirman",
+    name: "Prayojanarthak Nirman",
+    category: "Professional Courses",
+    description: "Specialised course for purposeful planning and construction project delivery.",
+    topics: ["Prayojanarthak Nirman", "Construction", "Coordination", "Project work"],
+    modules: [
+      "Course orientation",
+      "Purpose and planning",
+      "Construction workflows",
+      "Project coordination",
+      "Final project review",
     ],
   },
 ];
@@ -1493,10 +1507,33 @@ function addActivity(db, user, action, detail) {
   if (db.activity.length > 200) db.activity.length = 200;
 }
 
+function ensureCoursesCatalog(db) {
+  if (!db || typeof db !== "object") return [];
+  db.courses = Array.isArray(db.courses) ? db.courses : [];
+  const deletedSlugs = new Set(
+    (Array.isArray(db.deletedCourseSlugs) ? db.deletedCourseSlugs : []).map((s) =>
+      String(s || "").trim().toLowerCase()
+    )
+  );
+  const existingSlugs = new Set(
+    db.courses.map((c) => c && c.slug && String(c.slug).trim().toLowerCase()).filter(Boolean)
+  );
+  for (const def of DEFAULT_COURSES) {
+    if (!def || !def.slug) continue;
+    const key = def.slug.trim().toLowerCase();
+    if (existingSlugs.has(key) || deletedSlugs.has(key)) continue;
+    db.courses.push({ ...def });
+    existingSlugs.add(key);
+  }
+  return db.courses;
+}
+
 module.exports = {
   loadDb,
   saveDb,
   addNotification,
   addActivity,
   DEFAULT_CATEGORIES,
+  DEFAULT_COURSES,
+  ensureCoursesCatalog,
 };

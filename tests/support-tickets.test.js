@@ -52,11 +52,11 @@ async function callHandler(handler, method, url, user, bodyObj) {
 }
 
 describe("Dedicated /api/support Backend", () => {
-  const studentA = { id: "stu-a", email: "stua@test.com", name: "Same Name", role: "student", status: "Active", tokenVersion: 1 };
-  const studentB = { id: "stu-b", email: "stub@test.com", name: "Same Name", role: "student", status: "Active", tokenVersion: 1 };
-  const facultyA = { id: "fac-a", email: "faca@test.com", name: "Faculty A", role: "faculty", status: "Active", tokenVersion: 1 };
-  const facultyB = { id: "fac-b", email: "facb@test.com", name: "Faculty B", role: "faculty", status: "Active", tokenVersion: 1 };
-  const admin = { id: "adm-1", email: "admin@test.com", name: "Admin User", role: "admin", status: "Active", tokenVersion: 1 };
+  const studentA = { id: "stu-a", email: "stua@test.com", name: "Same Name", role: "student", status: "Active", verified: true, tokenVersion: 1 };
+  const studentB = { id: "stu-b", email: "stub@test.com", name: "Same Name", role: "student", status: "Active", verified: true, tokenVersion: 1 };
+  const facultyA = { id: "fac-a", email: "faca@test.com", name: "Faculty A", role: "faculty", status: "Active", verified: true, tokenVersion: 1 };
+  const facultyB = { id: "fac-b", email: "facb@test.com", name: "Faculty B", role: "faculty", status: "Active", verified: true, tokenVersion: 1 };
+  const admin = { id: "adm-1", email: "admin@test.com", name: "Admin User", role: "admin", status: "Active", verified: true, tokenVersion: 1 };
 
   before(async () => {
     const db = await loadDb();
@@ -248,6 +248,7 @@ describe("Dedicated /api/support Backend", () => {
       name: studentA.name,
       role: "student",
       status: "Active",
+      verified: true,
       tokenVersion: 1,
     };
     db.users.push(stuSameEmail);

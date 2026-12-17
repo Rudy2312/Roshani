@@ -25,6 +25,10 @@ const {
   buildSupabaseAuthHeaders,
   sendPasswordResetOtp,
   verifyPasswordResetOtp,
+  sendSignupConfirmationLink,
+  resendSignupConfirmationLink,
+  verifySignupAccessToken,
+  verifySignupTokenHash,
 } = require("../api/_lib/supabase-auth");
 const { resetRateLimits } = require("../api/_lib/security");
 
@@ -162,6 +166,77 @@ describe("Supabase Auth Password Reset Helper Tests (api/_lib/supabase-auth.js)"
   });
 });
 
+async function signupVerifyAndLogin({ name, email, role = "student", password = "Password123!" }) {
+  const signup = await request("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "signup",
+      name,
+      email,
+      role,
+      password,
+      confirmPassword: password,
+      agreed: true,
+    }),
+  });
+  assert.equal(signup.status, 201);
+  assert.equal(signup.json.requiresEmailVerification, true);
+  assert.equal(signup.json.user.verified, false);
+  assert.equal(extractCookie(signup.headers, "rt_session"), "", "Signup must not set session before email confirmation");
+
+  // Unverified user cannot sign in
+  const blockedLogin = await request("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "login", email, password }),
+  });
+  assert.equal(blockedLogin.status, 403);
+  assert.equal(blockedLogin.json.needsEmailVerification, true);
+
+  // Verify email link via mocked Supabase Auth GET /auth/v1/user
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevPub = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const origFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://mock.supabase.test";
+  process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_helper_key";
+  global.fetch = async (url, opts) => {
+    if (String(url) === "https://mock.supabase.test/auth/v1/user") {
+      return new Response(
+        JSON.stringify({ id: "supa-helper", email, email_confirmed_at: new Date().toISOString() }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    return origFetch(url, opts);
+  };
+  try {
+    const verifyRes = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "complete-email-verification", accessToken: "mock-verified-jwt" }),
+    });
+    assert.equal(verifyRes.status, 200);
+    assert.equal(verifyRes.json.verified, true);
+    assert.equal(verifyRes.json.user.verified, true);
+  } finally {
+    global.fetch = origFetch;
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevUrl;
+    if (prevPub === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    else process.env.SUPABASE_PUBLISHABLE_KEY = prevPub;
+  }
+
+  const loginRes = await request("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "login", email, password }),
+  });
+  assert.equal(loginRes.status, 200);
+  const cookie = extractCookie(loginRes.headers, "rt_session");
+  assert.ok(cookie);
+  return { signup: signup.json, login: loginRes.json, cookie };
+}
+
 describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
   before(async () => {
     await new Promise((resolve) => {
@@ -193,61 +268,218 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     resetRateLimits();
   });
 
-  it("handles email verification temporary lock, resend-verification, and forgot/reset password", async () => {
-    const signup = await request("/api/auth", {
+  it("enforces mandatory email confirmation link on signup, blocks unverified access, preserves forgot-password OTP", async () => {
+    const prevUrl = process.env.SUPABASE_URL;
+    const prevPub = process.env.SUPABASE_PUBLISHABLE_KEY;
+    const origFetch = global.fetch;
+    const supaCalls = [];
+
+    process.env.SUPABASE_URL = "https://mock.supabase.test";
+    process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test_signup_key";
+
+    global.fetch = async (url, opts) => {
+      const target = String(url);
+      if (target.startsWith("https://mock.supabase.test/auth/v1/")) {
+        const body = opts && opts.body ? JSON.parse(opts.body) : {};
+        supaCalls.push({ url: target, method: (opts && opts.method) || "GET", body, headers: opts && opts.headers });
+
+        if (target.startsWith("https://mock.supabase.test/auth/v1/signup")) {
+          return new Response(
+            JSON.stringify({
+              id: "supa-uid-1",
+              email: body.email,
+              confirmation_sent_at: new Date().toISOString(),
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (target.startsWith("https://mock.supabase.test/auth/v1/resend")) {
+          return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (target === "https://mock.supabase.test/auth/v1/user") {
+          const authHeader = (opts && opts.headers && opts.headers.Authorization) || "";
+          if (authHeader === "Bearer valid-confirm-jwt") {
+            return new Response(
+              JSON.stringify({
+                id: "supa-uid-1",
+                email: "verify@example.com",
+                email_confirmed_at: new Date().toISOString(),
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            );
+          }
+          return new Response(JSON.stringify({ error_code: "bad_jwt", msg: "Email link is invalid or has expired" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (target === "https://mock.supabase.test/auth/v1/verify") {
+          if (body.token_hash === "valid-hash-123" && body.type === "signup") {
+            return new Response(
+              JSON.stringify({
+                access_token: "hash-session-jwt",
+                user: { id: "supa-uid-hash", email: "verify.hash@example.com", email_confirmed_at: new Date().toISOString() },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            );
+          }
+          return new Response(JSON.stringify({ error_code: "otp_expired", msg: "Token has expired or is invalid" }), {
+            status: 403,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+      }
+      return origFetch(url, opts);
+    };
+
+    try {
+      // 1. Register using Supabase email confirmation link (no OTP, no premature session)
+      const signup = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "signup",
+          name: "Verify User",
+          email: "verify@example.com",
+          role: "trainer",
+          password: "InitialPassword1!",
+          confirmPassword: "InitialPassword1!",
+          agreed: true,
+        }),
+      });
+      assert.equal(signup.status, 201);
+      assert.equal(signup.json.requiresEmailVerification, true);
+      assert.equal(signup.json.user.verified, false);
+      assert.equal(signup.json.user.role, "trainer");
+      assert.match(signup.json.message, /almost complete/i);
+      assert.equal(extractCookie(signup.headers, "rt_session"), "");
+
+      const signupCall = supaCalls.find((c) => c.url.includes("/auth/v1/signup"));
+      assert.ok(signupCall);
+      assert.match(signupCall.url, /redirect_to=.*%2Fauth%2Fcallback/);
+
+      // 2. Duplicate signup rejected cleanly (409)
+      const dupSignup = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "signup",
+          name: "Verify User",
+          email: "verify@example.com",
+          role: "student",
+          password: "InitialPassword1!",
+          confirmPassword: "InitialPassword1!",
+          agreed: true,
+        }),
+      });
+      assert.equal(dupSignup.status, 409);
+
+      // 3. Unverified user cannot log in or use OTP code verification
+      const unverifiedLogin = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login", email: "verify@example.com", password: "InitialPassword1!" }),
+      });
+      assert.equal(unverifiedLogin.status, 403);
+      assert.equal(unverifiedLogin.json.needsEmailVerification, true);
+      assert.equal(extractCookie(unverifiedLogin.headers, "rt_session"), "");
+
+      const codeDisabled = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify-email", email: "verify@example.com", code: "123456" }),
+      });
+      assert.equal(codeDisabled.status, 400);
+
+      // 4. Resend confirmation email uses Supabase /auth/v1/resend
+      const resend = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "resend-verification", email: "verify@example.com" }),
+      });
+      assert.equal(resend.status, 200);
+      assert.ok(supaCalls.some((c) => c.url.includes("/auth/v1/resend") && c.body.type === "signup"));
+
+      // 5. Expired/invalid confirmation link is rejected gracefully
+      const expiredTokenRes = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete-email-verification", accessToken: "expired-jwt" }),
+      });
+      assert.equal(expiredTokenRes.status, 400);
+
+      const expiredHashRes = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete-email-verification", tokenHash: "expired-hash", type: "signup" }),
+      });
+      assert.equal(expiredHashRes.status, 400);
+
+      // 6. Valid confirmation link activates account, preserves role, syncs LMS, and redirects user to sign in
+      const verified = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete-email-verification", accessToken: "valid-confirm-jwt" }),
+      });
+      assert.equal(verified.status, 200);
+      assert.equal(verified.json.verified, true);
+      assert.equal(verified.json.user.verified, true);
+      assert.equal(verified.json.user.role, "trainer");
+      assert.equal(verified.json.message, "Email verified successfully! You can now sign in to your Roshani Technologies account.");
+      assert.equal(extractCookie(verified.headers, "rt_session"), "");
+
+      const dbAfterVerify = readDbFile();
+      const lmsDirUser = dbAfterVerify.lms && dbAfterVerify.lms.users.find((u) => u.email === "verify@example.com");
+      if (lmsDirUser) {
+        assert.equal(lmsDirUser.role, "Faculty");
+        assert.equal(lmsDirUser.status, "Verified");
+      }
+
+      // 7. Token hash confirmation path also works cleanly
+      const signup2 = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "signup",
+          name: "Hash Verify User",
+          email: "verify.hash@example.com",
+          role: "guest",
+          password: "InitialPassword1!",
+          confirmPassword: "InitialPassword1!",
+          agreed: true,
+        }),
+      });
+      assert.equal(signup2.status, 201);
+      const verified2 = await request("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete-email-verification", tokenHash: "valid-hash-123", type: "signup" }),
+      });
+      assert.equal(verified2.status, 200);
+      assert.equal(verified2.json.user.role, "guest");
+      assert.equal(verified2.json.user.verified, true);
+    } finally {
+      global.fetch = origFetch;
+      if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = prevUrl;
+      if (prevPub === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+      else process.env.SUPABASE_PUBLISHABLE_KEY = prevPub;
+    }
+
+    // 8. Verified user can sign in and Forgot/Reset password OTP remains intact
+    const okLogin = await request("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        action: "signup",
-        name: "Verify User",
+        action: "login",
         email: "verify@example.com",
-        role: "student",
         password: "InitialPassword1!",
-        confirmPassword: "InitialPassword1!",
-        agreed: true,
       }),
     });
-    assert.equal(signup.status, 201);
-    const cookie = extractCookie(signup.headers, "rt_session");
+    assert.equal(okLogin.status, 200);
+    const cookie = extractCookie(okLogin.headers, "rt_session");
+    assert.ok(cookie);
 
-    // 5 failed guesses should lock temporarily without wiping verifyToken
-    for (let i = 0; i < 4; i++) {
-      const bad = await request("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "verify-email", email: "verify@example.com", code: "WRONG1" }),
-      });
-      assert.equal(bad.status, 400);
-    }
-    const locked = await request("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "verify-email", email: "verify@example.com", code: "WRONG1" }),
-    });
-    assert.equal(locked.status, 429);
-
-    const dbAfterLock = readDbFile();
-    const userInDb = dbAfterLock.users.find((u) => u.email === "verify@example.com");
-    assert.ok(userInDb.verifyToken);
-
-    // Resend verification clears lock and allows verification
-    const resend = await request("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Cookie: cookie },
-      body: JSON.stringify({ action: "resend-verification" }),
-    });
-    assert.equal(resend.status, 200);
-
-    const freshCode = readDbFile().users.find((u) => u.email === "verify@example.com").verifyToken;
-    const verified = await request("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Cookie: cookie },
-      body: JSON.stringify({ action: "verify-email", code: freshCode }),
-    });
-    assert.equal(verified.status, 200);
-    assert.equal(verified.json.user.verified, true);
-
-    // Forgot & reset password in isolated offline test mode revokes existing session cookie
     const forgot = await request("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -486,20 +718,12 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
   });
 
   it("enforces blog visibility, PATCH sourceLinks, and DELETE error handling", async () => {
-    const stuSignup = await request("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "signup",
-        name: "Blog Author",
-        email: "author@example.com",
-        role: "student",
-        password: "Password123!",
-        confirmPassword: "Password123!",
-        agreed: true,
-      }),
+    const { cookie: authorCookie } = await signupVerifyAndLogin({
+      name: "Blog Author",
+      email: "author@example.com",
+      role: "student",
+      password: "Password123!",
     });
-    const authorCookie = extractCookie(stuSignup.headers, "rt_session");
 
     const draftRes = await request("/api/blogs", {
       method: "POST",
@@ -579,6 +803,61 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     });
     assert.equal(validCourse.status, 200);
 
+    // Admin creates a new course with AEC/PDM/Professional category and cover image (no duration required)
+    const badCatCourse = await request("/api/content", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        name: "Invalid Cat Course",
+        category: "RandomCategory",
+        description: "Should fail",
+      }),
+    });
+    assert.equal(badCatCourse.status, 400);
+
+    const tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const createdCourseRes = await request("/api/content", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        name: "Parametric BIM Studio",
+        category: "AEC",
+        description: "Landing-synced BIM workflow course.",
+        coverImage: tinyPng,
+        topics: ["BIM", "Parametric"],
+        batch: "Batch 2026-B",
+        instructor: "Roshani Faculty",
+      }),
+    });
+    assert.equal(createdCourseRes.status, 201);
+    assert.equal(createdCourseRes.json.course.category, "AEC");
+    assert.equal(createdCourseRes.json.course.coverImage, tinyPng);
+
+    // Public GET /api/content and authenticated GET /api/lms include all existing 58 catalog courses plus the newly created course
+    const publicContent = await request("/api/content");
+    assert.equal(publicContent.status, 200);
+    assert.ok(publicContent.json.courses.length >= 59, `Expected >= 59 courses with new course, got ${publicContent.json.courses.length}`);
+    assert.ok(publicContent.json.courses.some((c) => c.slug === "autocad"));
+    assert.ok(publicContent.json.courses.some((c) => c.slug === "catia"));
+    assert.ok(publicContent.json.courses.some((c) => c.slug === "prayojanarthak-nirman"));
+    assert.ok(publicContent.json.courses.some((c) => c.slug === createdCourseRes.json.course.slug && c.coverImage === tinyPng));
+
+    const lmsWithCourse = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.ok(lmsWithCourse.json.lms.courses.length >= 59);
+    assert.ok(lmsWithCourse.json.lms.courses.some((c) => c.title === "Parametric BIM Studio" && c.category === "AEC" && c.coverImage === tinyPng));
+
+    const delCourseRes = await request(`/api/content?slug=${encodeURIComponent(createdCourseRes.json.course.slug)}`, {
+      method: "DELETE",
+      headers: { Cookie: admCookie },
+    });
+    assert.equal(delCourseRes.status, 200);
+    const publicAfterDel = await request("/api/content");
+    assert.equal(publicAfterDel.json.courses.some((c) => c.slug === createdCourseRes.json.course.slug), false);
+    assert.ok(publicAfterDel.json.courses.length >= 58);
+    assert.ok(publicAfterDel.json.deletedCourseSlugs.includes(createdCourseRes.json.course.slug));
+    const lmsAfterDel = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.equal(lmsAfterDel.json.lms.courses.some((c) => c.slug === createdCourseRes.json.course.slug), false);
+
     // Ensure db.lms is persisted so admin role/status/delete syncs to db.lms.users
     await request("/api/lms", {
       method: "PUT",
@@ -631,5 +910,170 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     const admListAfter = await request("/api/admin", { headers: { Cookie: admCookie } });
     assert.equal(admListAfter.status, 200);
     assert.equal(admListAfter.json.users.some((u) => u.email === "student@roshani.net"), false);
+  });
+
+  it("blocks faculty self-signup and lets admin create faculty credentials with email, phone, and password", async () => {
+    // Public signup must not grant faculty role
+    const { signup: facSignup, cookie: nonAdminCookie } = await signupVerifyAndLogin({
+      name: "Public User",
+      email: "public.faculty.attempt@example.com",
+      role: "faculty",
+      password: "Password123!",
+    });
+    assert.equal(facSignup.user.role, "student");
+
+    // Non-admin cannot create accounts via POST /api/admin
+    const forbiddenCreate = await request("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: nonAdminCookie },
+      body: JSON.stringify({
+        role: "faculty",
+        name: "Unauth Faculty",
+        email: "unauth.fac@example.com",
+        phone: "9876543210",
+        password: "FacultyPass!2026",
+      }),
+    });
+    assert.equal(forbiddenCreate.status, 403);
+
+    // Log in as admin
+    const admLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "admin@roshani.net",
+        password: process.env.ADMIN_PASSWORD || "Roshani@Admin2026",
+      }),
+    });
+    assert.equal(admLogin.status, 200);
+    const admCookie = extractCookie(admLogin.headers, "rt_session");
+
+    // Admin validation: requires valid phone and password >= 6 chars, blocks admin role creation
+    assert.equal(
+      (
+        await request("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: admCookie },
+          body: JSON.stringify({
+            role: "faculty",
+            name: "Bad Phone Faculty",
+            email: "badphone@roshani.net",
+            phone: "123",
+            password: "FacultyPass!2026",
+          }),
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await request("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: admCookie },
+          body: JSON.stringify({
+            role: "admin",
+            name: "Escalated Admin",
+            email: "esc@roshani.net",
+            phone: "9876543210",
+            password: "AdminPass!2026",
+          }),
+        })
+      ).status,
+      400
+    );
+
+    const admLmsBefore = await request("/api/lms", { headers: { Cookie: admCookie } });
+    assert.equal(admLmsBefore.status, 200);
+    const allCourses = admLmsBefore.json.lms.courses || [];
+    assert.ok(allCourses.length >= 58, `Expected full catalog of 58 courses, got ${allCourses.length}`);
+    const aecCourse = allCourses.find((c) => c.id === "crs-autocad" && c.category === "AEC");
+    const pdmCourse = allCourses.find((c) => c.id === "crs-catia" && c.category === "PDM");
+    const proCourse = allCourses.find((c) => c.id === "crs-prayojanarthak-nirman" && c.category === "Professional");
+    assert.ok(aecCourse && pdmCourse && proCourse);
+    const seedCourses = [aecCourse, pdmCourse, proCourse];
+    const assignedCourseIds = seedCourses.map((c) => c.id);
+    const assignedCourseTitles = seedCourses.map((c) => c.title);
+
+    // Admin creates faculty credentials with assigned courses
+    const createFac = await request("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        role: "faculty",
+        name: "Prof. Aarav Shah",
+        email: "aarav.faculty@roshani.net",
+        phone: "9876543210",
+        password: "FacultyCreds#2026",
+        specialization: "BIM & Revit Architecture",
+        assignedCourseIds,
+        assignedCourses: assignedCourseTitles,
+      }),
+    });
+    assert.equal(createFac.status, 201);
+    assert.equal(createFac.json.user.role, "faculty");
+    assert.equal(createFac.json.user.phone, "9876543210");
+    assert.equal(createFac.json.user.verified, true);
+    assert.equal(createFac.json.user.passwordHash, undefined);
+    assert.equal(createFac.json.lmsUser.role, "Faculty");
+    assert.equal(createFac.json.lmsUser.batch, "BIM & Revit Architecture");
+    assert.deepEqual(createFac.json.lmsUser.assignedCourseIds, assignedCourseIds);
+    assert.deepEqual(createFac.json.lmsUser.assignedCourses, assignedCourseTitles);
+
+    // Duplicate email rejected cleanly
+    assert.equal(
+      (
+        await request("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: admCookie },
+          body: JSON.stringify({
+            role: "faculty",
+            name: "Duplicate",
+            email: "aarav.faculty@roshani.net",
+            phone: "9876543210",
+            password: "AnotherPass#2026",
+          }),
+        })
+      ).status,
+      409
+    );
+
+    // Newly created faculty signs in using provided credentials and sees assigned courses
+    const facLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "aarav.faculty@roshani.net",
+        password: "FacultyCreds#2026",
+      }),
+    });
+    assert.equal(facLogin.status, 200);
+    assert.equal(facLogin.json.user.role, "faculty");
+    assert.equal(facLogin.json.user.phone, "9876543210");
+    const facCookie = extractCookie(facLogin.headers, "rt_session");
+    assert.ok(facCookie);
+
+    const facLms = await request("/api/lms", { headers: { Cookie: facCookie } });
+    assert.equal(facLms.status, 200);
+    const lmsFacEntry = facLms.json.lms.users.find(
+      (u) => u.email === "aarav.faculty@roshani.net" && u.phone === "9876543210"
+    );
+    assert.ok(lmsFacEntry);
+    assert.deepEqual(lmsFacEntry.assignedCourseIds, assignedCourseIds);
+
+    // Admin updates assigned courses via PATCH /api/admin
+    const patchCourses = await request("/api/admin", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: admCookie },
+      body: JSON.stringify({
+        userId: createFac.json.user.id,
+        assignedCourseIds: assignedCourseIds.slice(0, 1),
+      }),
+    });
+    assert.equal(patchCourses.status, 200);
+    const facLmsAfter = await request("/api/lms", { headers: { Cookie: facCookie } });
+    const lmsFacAfter = facLmsAfter.json.lms.users.find((u) => u.id === createFac.json.user.id);
+    assert.deepEqual(lmsFacAfter.assignedCourseIds, assignedCourseIds.slice(0, 1));
   });
 });

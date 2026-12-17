@@ -1,6 +1,6 @@
 "use strict";
 
-const { loadDb, saveDb } = require("./_lib/store");
+const { loadDb, saveDb, DEFAULT_COURSES, ensureCoursesCatalog } = require("./_lib/store");
 const { getSessionUser, readBody, sendJson } = require("./_lib/auth");
 const {
   checkRateLimit,
@@ -23,19 +23,87 @@ const DEFAULT_PORTAL_CONTROLS = {
   campusAddress: "Technology Park Roshani, Karelibaug, Vadodara",
 };
 
-function createInitialLmsState(db) {
-  const courses = (db.courses || []).slice(0, 12).map((c, idx) => ({
+function normalizeCourseCategory(rawCategory) {
+  const cat = String(rawCategory || "").trim();
+  const low = cat.toLowerCase();
+  if (low === "aec" || low.includes("architecture, engineering")) return "AEC";
+  if (low === "pdm" || low.includes("product designing and manufacturing")) return "PDM";
+  if (low === "professional" || low === "professional courses" || low === "special courses") return "Professional";
+  return cat || "PDM";
+}
+
+function mapSeedCourseToLms(c, idx) {
+  return {
     id: `crs-${c.slug || idx + 1}`,
+    slug: c.slug || undefined,
     title: c.name,
-    category: c.category || "PDM",
+    category: normalizeCourseCategory(c.category),
     subtitle: c.description || "",
-    batch: `Batch ${new Date().getFullYear()}`,
-    instructor: "Roshani Faculty",
-    duration: "8 Weeks",
+    batch: c.batch || `Batch ${new Date().getFullYear()}`,
+    instructor: c.instructor || "Roshani Faculty",
+    duration: c.duration || "",
+    ...(c.coverImage ? { coverImage: c.coverImage } : {}),
+    ...(Array.isArray(c.topics) && c.topics.length ? { topics: c.topics } : {}),
     learners: 0,
     progress: 0,
     status: "In Progress",
-  }));
+  };
+}
+
+function mergeSeedCatalogIntoCourses(existingCourses, sourceCatalog, deletedCourseSlugs) {
+  const deletedSet = new Set(
+    (Array.isArray(deletedCourseSlugs) ? deletedCourseSlugs : []).map((s) =>
+      String(s || "").trim().toLowerCase()
+    )
+  );
+  const catalog = Array.isArray(sourceCatalog) && sourceCatalog.length ? sourceCatalog : DEFAULT_COURSES;
+  const fullCatalog = [...catalog];
+  const seenSlugs = new Set(catalog.map((c) => c && c.slug && String(c.slug).toLowerCase()).filter(Boolean));
+  for (const def of DEFAULT_COURSES || []) {
+    if (!def || !def.slug) continue;
+    const key = def.slug.toLowerCase();
+    if (!seenSlugs.has(key) && !deletedSet.has(key)) {
+      fullCatalog.push(def);
+      seenSlugs.add(key);
+    }
+  }
+
+  const list = (Array.isArray(existingCourses) ? [...existingCourses] : []).filter((item) => {
+    if (!item || typeof item !== "object") return false;
+    const itemSlug =
+      (item.slug && String(item.slug).toLowerCase()) ||
+      (item.id && String(item.id).startsWith("crs-") ? String(item.id).slice(4).toLowerCase() : "");
+    return !itemSlug || !deletedSet.has(itemSlug);
+  });
+  const byId = new Map();
+  const byTitle = new Map();
+  list.forEach((item) => {
+    if (item.category) item.category = normalizeCourseCategory(item.category);
+    if (item.id) byId.set(item.id, item);
+    if (item.title) byTitle.set(String(item.title).trim().toLowerCase(), item);
+  });
+
+  fullCatalog.forEach((c, idx) => {
+    if (c && c.slug && deletedSet.has(String(c.slug).toLowerCase())) return;
+    const mapped = mapSeedCourseToLms(c, idx);
+    const titleKey = String(mapped.title || "").trim().toLowerCase();
+    const existing = byId.get(mapped.id) || (titleKey ? byTitle.get(titleKey) : null);
+    if (existing) {
+      existing.category = mapped.category;
+      if (mapped.slug && !existing.slug) existing.slug = mapped.slug;
+      if (mapped.coverImage && !existing.coverImage) existing.coverImage = mapped.coverImage;
+      return;
+    }
+    list.push(mapped);
+    byId.set(mapped.id, mapped);
+    if (titleKey) byTitle.set(titleKey, mapped);
+  });
+
+  return list;
+}
+
+function createInitialLmsState(db) {
+  const courses = mergeSeedCatalogIntoCourses([], db.courses, db.deletedCourseSlugs);
 
   const users = (db.users || []).map((u) => ({
     id: u.id,
@@ -68,6 +136,7 @@ function createInitialLmsState(db) {
     studentProfile: { name: "", email: "", phone: "", city: "", batch: "" },
     facultyProfile: { name: "", email: "", phone: "", designation: "", specializations: "", officeHours: "", campusLab: "" },
     adminProfile: { name: "", title: "" },
+    _catalogSeededAll: true,
   };
 }
 
@@ -99,6 +168,8 @@ function sanitizeDeep(val, depth = 0) {
       if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
       if (k === "meetUrl" || k === "publicWebsiteUrl") {
         out[k] = sanitizeUrl(val[k], { allowRelative: true, allowDataImage: false }) || "";
+      } else if (k === "coverImage") {
+        out[k] = sanitizeUrl(val[k], { allowRelative: true, allowDataImage: true, maxLen: 2 * 1024 * 1024 }) || "";
       } else if (k === "fileDataUrl" || k === "attachmentDataUrl") {
         out[k] = sanitizeFileDataUrl(val[k]);
       } else {
@@ -111,9 +182,12 @@ function sanitizeDeep(val, depth = 0) {
 }
 
 function ensureLms(db) {
+  ensureCoursesCatalog(db);
   if (!db.lms || typeof db.lms !== "object") {
     db.lms = createInitialLmsState(db);
   }
+  db.lms.courses = mergeSeedCatalogIntoCourses(db.lms.courses, db.courses, db.deletedCourseSlugs);
+  db.lms._catalogSeededAll = true;
   // Keep directory users synced with newly signed-up accounts
   const existingEmails = new Set((db.lms.users || []).map((u) => String(u.email || "").toLowerCase()));
   for (const u of db.users || []) {
@@ -464,6 +538,8 @@ module.exports = async function handler(req, res) {
       if (user.role !== "admin") {
         return sendJson(res, 403, { error: "Administrator access required." }, req);
       }
+      db.deletedCourseSlugs = [];
+      ensureCoursesCatalog(db);
       db.lms = createInitialLmsState(db);
       await saveDb(db);
       return sendJson(res, 200, { ok: true, lms: db.lms }, req);

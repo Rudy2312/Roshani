@@ -172,9 +172,14 @@ const server = http.createServer(async (req, res) => {
       }
 
       const ext = path.extname(filePath).toLowerCase();
+      const cacheControl = urlPath.startsWith("/dashboard/_next/static/")
+        ? "public, max-age=31536000, immutable"
+        : urlPath.startsWith("/assets/")
+          ? "public, max-age=86400, stale-while-revalidate=604800"
+          : "no-cache";
       res.writeHead(200, {
         "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
-        "Cache-Control": "no-cache",
+        "Cache-Control": cacheControl,
       });
       res.end(data);
     });

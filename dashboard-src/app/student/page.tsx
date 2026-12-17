@@ -17,7 +17,7 @@ import {
   UserIcon,
   VideoIcon,
 } from "@/components/Icons";
-import { CertificateItem } from "@/lib/lms-data";
+import { CertificateItem, normalizeCourseCategory } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
@@ -42,6 +42,14 @@ export default function StudentDashboardPage() {
   const [selectedFileDataUrl, setSelectedFileDataUrl] = useState("");
   const [readingFile, setReadingFile] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<{ name: string; dataUrl: string } | null>(null);
+  const [gradeModal, setGradeModal] = useState<{
+    title: string;
+    course: string;
+    fileName?: string;
+    submittedAt: string;
+    score?: number | null;
+    feedback?: string;
+  } | null>(null);
 
   const [requestModalCourse, setRequestModalCourse] = useState<{
     id?: string;
@@ -777,7 +785,7 @@ export default function StudentDashboardPage() {
                   <div>
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-semibold text-[#244C3A]">
-                        {c.category}
+                        {normalizeCourseCategory(c.category)}
                       </span>
                       <span
                         className={`font-semibold ${
@@ -815,19 +823,6 @@ export default function StudentDashboardPage() {
                 Explore published courses or submit a seat request directly
               </p>
             </div>
-            {controls.allowStudentSeatRequests ? (
-              <button
-                type="button"
-                onClick={() => openSeatRequest({ title: "" })}
-                className="rounded-full bg-[#C96B50] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:opacity-90"
-              >
-                + Request Course Seat
-              </button>
-            ) : (
-              <span className="rounded-full border border-[#C9C4BA] bg-[#F6F0E4] px-3.5 py-1 text-[11px] font-semibold text-[#244C3A]/75">
-                Seat Requests Paused by Admin
-              </span>
-            )}
           </div>
 
           {filteredCatalog.length === 0 ? (
@@ -848,11 +843,22 @@ export default function StudentDashboardPage() {
                     className="flex flex-col justify-between rounded-xl border border-[#C9C4BA]/70 bg-[#F6F0E4]/65 p-5"
                   >
                     <div>
+                      {c.coverImage && (
+                        <div className="mb-3 overflow-hidden rounded-lg border border-[#C9C4BA]/50 bg-[#FFFFFF]">
+                          <img
+                            src={c.coverImage}
+                            alt={c.title}
+                            className="h-28 w-full object-cover"
+                          />
+                        </div>
+                      )}
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-semibold text-[#244C3A]">
-                          {c.category}
+                          {normalizeCourseCategory(c.category)}
                         </span>
-                        <span className="font-medium text-[#244C3A]/75">{c.duration}</span>
+                        {c.duration && (
+                          <span className="font-medium text-[#244C3A]/75">{c.duration}</span>
+                        )}
                       </div>
                       <h3 className="mt-3 text-sm font-bold text-[#003B3B]">{c.title}</h3>
                       <p className="mt-1 text-xs text-[#244C3A]/75">{c.subtitle}</p>
@@ -1097,6 +1103,22 @@ export default function StudentDashboardPage() {
                           </button>
                           <button
                             type="button"
+                            onClick={() =>
+                              setGradeModal({
+                                title: a.title,
+                                course: a.course,
+                                fileName: sub.fileName,
+                                submittedAt: sub.submittedAt,
+                                score: sub.score,
+                                feedback: sub.feedback,
+                              })
+                            }
+                            className="rounded-full bg-[#244C3A] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                          >
+                            Grade
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleRemoveSubmission(a.id, a.title)}
                             className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#C96B50] hover:bg-[#F6F0E4]"
                           >
@@ -1223,15 +1245,8 @@ export default function StudentDashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9C4BA]/50 pb-4">
             <div>
               <h1 className="text-lg font-bold text-[#003B3B]">Payments &amp; Fee Receipts</h1>
-              <p className="text-xs text-[#244C3A]/75">Submit and track fee transactions</p>
+              <p className="text-xs text-[#244C3A]/75">Track your fee transactions</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setPayModalOpen(true)}
-              className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-            >
-              + Record Fee Payment
-            </button>
           </div>
           {myPayments.length === 0 ? (
             <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
@@ -1732,6 +1747,52 @@ export default function StudentDashboardPage() {
               )}
             </div>
           </form>
+        </div>
+      )}
+      {gradeModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#003B3B]/45 p-4 backdrop-blur-xs"
+          onClick={() => setGradeModal(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-6 shadow-2xl"
+          >
+            <div className="border-b border-[#C9C4BA]/50 pb-3">
+              <div className="text-[11px] font-semibold text-[#244C3A]/75">
+                {gradeModal.course} &middot; Submitted {gradeModal.submittedAt}
+              </div>
+              <h3 className="mt-0.5 text-base font-bold text-[#003B3B]">{gradeModal.title}</h3>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs text-[#003B3B]">
+              <div className="rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-3">
+                <div className="text-[11px] font-semibold text-[#244C3A]/75">Faculty Grade</div>
+                <div className="mt-1 text-base font-bold text-[#003B3B]">
+                  {typeof gradeModal.score === "number"
+                    ? `${gradeModal.score}%`
+                    : "Pending Faculty Review"}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/40 p-3">
+                <div className="text-[11px] font-semibold text-[#244C3A]/75">Faculty Feedback</div>
+                <p className="mt-1 leading-relaxed text-[#003B3B]">
+                  {gradeModal.feedback || "No faculty feedback yet."}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setGradeModal(null)}
+                className="rounded-full bg-[#244C3A] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
         </>

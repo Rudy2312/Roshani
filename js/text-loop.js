@@ -167,6 +167,7 @@
         crossLogoTone: "dark",
         ribbonGap: 0, // vertical offset between ribbons when cross is on (main below, cross above)
         crossMirror: true,
+        crossOnTop: false,
         draggable: false,
         scrollBoost: 0,
         outline: false,
@@ -267,6 +268,7 @@
 
     const maskedGroup = svgEl("g");
 
+    let crossGroup = null;
     let crossPathEl = null;
     let crossHead = null;
     let crossTail = null;
@@ -274,7 +276,7 @@
     let crossLayer = null;
 
     if (props.cross) {
-      const crossGroup = svgEl("g", { transform: crossTransform });
+      crossGroup = svgEl("g", { transform: crossTransform });
       crossPathEl = svgEl("path", {
         id: crossId,
         d: crossD,
@@ -304,14 +306,14 @@
         crossGroup.appendChild(t2);
       }
       crossTextEls = [t1, t2];
-      maskedGroup.appendChild(crossGroup);
     }
 
+    let shadowRot = null;
     if (props.cross && props.ribbon) {
-      const shadowRot = svgEl("g", { transform: mainTransform });
+      shadowRot = svgEl("g", { transform: props.crossOnTop ? crossTransform : mainTransform });
       shadowRot.appendChild(
         svgEl("path", {
-          d,
+          d: props.crossOnTop ? crossD : d,
           fill: "none",
           stroke: "rgba(0,0,0,0.18)",
           "stroke-width": props.ribbonWidth + 8,
@@ -319,7 +321,6 @@
           "stroke-linejoin": "round",
         })
       );
-      maskedGroup.appendChild(shadowRot);
     }
 
     const mainGroup = svgEl("g", { transform: mainTransform });
@@ -351,7 +352,13 @@
       mainGroup.appendChild(mainT1);
       mainGroup.appendChild(mainT2);
     }
-    maskedGroup.appendChild(mainGroup);
+
+    const layers = props.cross && props.crossOnTop
+      ? [mainGroup, shadowRot, crossGroup]
+      : [crossGroup, shadowRot, mainGroup];
+    layers.forEach((node) => {
+      if (node) maskedGroup.appendChild(node);
+    });
     svg.appendChild(maskedGroup);
     root.appendChild(svg);
 
@@ -378,6 +385,7 @@
       let sig = "";
       let pathSamples = [];
       let sampledPathLen = 0;
+      const pathHref = pathElement && pathElement.id ? `#${pathElement.id}` : null;
 
       function pointAt(distance, point) {
         const clampedDistance = clamp(distance, 0, pathLen);
@@ -441,7 +449,8 @@
         }
         if (!pathLen) return;
         list.forEach(loadLogo);
-        const sepW = textWidth(props.separator || "·");
+        const sepChar = props.separator || "·";
+        const sepW = textWidth(sepChar);
         const gap = props.itemPad * 2 + sepW;
         const pending = list.some((it) => it.logo && !it.aspect);
         const key = list.map((it) => (it.logo && it.aspect ? it.logo : it.label)).join("|") + "|" + props.fontSize;
@@ -455,14 +464,39 @@
         step = reps * seqW;
         layer.textContent = "";
         nodes.length = 0;
+
+        /* Lay text and separators directly onto the SVG path so multi-word labels
+           and trailing separators follow crests and troughs instead of jutting out. */
+        const appendPathTextNode = (content, fillOpacity, titleText, start, len, height) => {
+          const textEl = svgEl("text", {
+            class: "text-loop-text",
+            style: textCss,
+            "text-anchor": "middle",
+            "dominant-baseline": "central",
+            dy: "0.04em",
+            fill: ink,
+            "fill-opacity": fillOpacity,
+            "aria-hidden": "true",
+          });
+          let tp = null;
+          if (pathHref) {
+            tp = svgEl("textPath", { href: pathHref, startOffset: "0" }, content);
+            textEl.appendChild(tp);
+          } else {
+            textEl.textContent = content;
+          }
+          if (titleText) textEl.appendChild(svgEl("title", null, titleText));
+          layer.appendChild(textEl);
+          nodes.push({ g: textEl, tp, start, len, height });
+        };
+
         let cum = 0;
         for (let r = 0; r < reps; r++) {
           seq.forEach((e) => {
-            const g = svgEl("g", { "aria-hidden": "true" });
-            let el;
             if (e.it.logo) {
+              const g = svgEl("g", { "aria-hidden": "true" });
               const cls = "text-loop-logo" + (e.it.raw || tone === "none" ? "" : ` text-loop-logo--${tone}`);
-              el = svgEl("image", {
+              const el = svgEl("image", {
                 class: cls,
                 href: e.it.logo,
                 x: -e.w / 2,
@@ -473,32 +507,13 @@
               });
               el.appendChild(svgEl("title", null, e.it.name || e.it.label));
               g.appendChild(el);
+              layer.appendChild(g);
+              nodes.push({ g, start: cum, len: e.w, height: e.h });
             } else {
-              el = svgEl("text", {
-                class: "text-loop-text",
-                style: textCss,
-                "text-anchor": "middle",
-                "dominant-baseline": "central",
-                dy: "0.04em",
-                fill: ink,
-              }, e.it.label);
-              if (e.it.name && e.it.name !== e.it.label) el.appendChild(svgEl("title", null, e.it.name));
-              g.appendChild(el);
+              const titleText = e.it.name && e.it.name !== e.it.label ? e.it.name : null;
+              appendPathTextNode(e.it.label, 1, titleText, cum, e.w, e.h);
             }
-            const separator = svgEl("text", {
-              class: "text-loop-text",
-              style: textCss,
-              "text-anchor": "middle",
-              "dominant-baseline": "central",
-              dy: "0.04em",
-              fill: ink,
-              "fill-opacity": 0.75,
-              transform: `translate(${e.w / 2 + props.itemPad + sepW / 2} 0)`,
-              "aria-hidden": "true",
-            }, props.separator || "·");
-            g.appendChild(separator);
-            layer.appendChild(g);
-            nodes.push({ g, start: cum, len: e.w, occupied: e.w + gap, height: e.h });
+            appendPathTextNode(sepChar, 0.75, null, cum + e.w + props.itemPad, sepW, props.fontSize);
             cum += e.w + gap;
           });
         }
@@ -512,7 +527,7 @@
         for (let i = 0; i < nodes.length; i++) {
           const n = nodes[i];
           const pos = wrap(offset + n.start, step);
-          if (pos + n.occupied > pathLen) {
+          if (pos + n.len > pathLen) {
             if (!n.hidden) {
               n.g.setAttribute("display", "none");
               n.hidden = true;
@@ -521,8 +536,8 @@
           }
           const s = pos + n.len / 2;
           pointAt(s, c);
-          const xPad = n.occupied / 2 + 8;
-          const yPad = Math.max(n.height, props.itemHeight) / 2 + 8;
+          const xPad = n.len / 2 + 16;
+          const yPad = Math.max(n.height, props.itemHeight) / 2 + 16;
           if (
             c.x + xPad < (VIEW_W - viewW) / 2 ||
             c.x - xPad > (VIEW_W + viewW) / 2 ||
@@ -535,10 +550,14 @@
             }
             continue;
           }
-          pointAt(Math.max(0, s - 5), a);
-          pointAt(Math.min(pathLen, s + 5), b);
-          const deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-          n.g.setAttribute("transform", `translate(${c.x.toFixed(2)} ${c.y.toFixed(2)}) rotate(${deg.toFixed(2)})`);
+          if (n.tp) {
+            n.tp.setAttribute("startOffset", s.toFixed(2));
+          } else {
+            pointAt(Math.max(0, s - 5), a);
+            pointAt(Math.min(pathLen, s + 5), b);
+            const deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+            n.g.setAttribute("transform", `translate(${c.x.toFixed(2)} ${c.y.toFixed(2)}) rotate(${deg.toFixed(2)})`);
+          }
           if (n.hidden) {
             n.g.removeAttribute("display");
             n.hidden = false;
