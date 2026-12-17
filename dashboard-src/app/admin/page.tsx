@@ -30,6 +30,8 @@ import {
   QuizQuestion,
   SubmissionItem,
   SupportTicketItem,
+  SupportTicketMessage,
+  SupportTicketStatus,
 } from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import useDashboardTab from "@/lib/use-dashboard-tab";
@@ -148,7 +150,12 @@ export default function AdminDashboardPage() {
   // Support Ticket Reply Modal
   const [replyTicket, setReplyTicket] = useState<SupportTicketItem | null>(null);
   const [ticketReplyDraft, setTicketReplyDraft] = useState("");
-  const [ticketStatusDraft, setTicketStatusDraft] = useState<"Open" | "In Progress" | "Resolved">("In Progress");
+  const [ticketInternalNoteDraft, setTicketInternalNoteDraft] = useState("");
+  const [ticketStatusDraft, setTicketStatusDraft] = useState<SupportTicketStatus>("In Progress");
+  const [ticketTab, setTicketTab] = useState<"active" | "history">("active");
+  const [ticketRoleFilter, setTicketRoleFilter] = useState<"all" | "student" | "faculty">("all");
+  const [ticketStatusFilter, setTicketStatusFilter] = useState<"all" | SupportTicketStatus>("all");
+  const [ticketSearch, setTicketSearch] = useState("");
 
   // Website CMS Modal (Add or Edit)
   const [cmsModalOpen, setCmsModalOpen] = useState(false);
@@ -198,7 +205,7 @@ export default function AdminDashboardPage() {
   const blockedUsersCount = state.users.filter((u) => u.status === "Blocked").length;
   const pendingEnrolments = state.enrolments.filter((e) => e.status === "Pending").length;
   const approvedEnrolments = state.enrolments.filter((e) => e.status === "Approved");
-  const openTicketsCount = state.supportTickets.filter((t) => t.status !== "Resolved").length;
+  const openTicketsCount = state.supportTickets.filter((t) => t.status !== "Closed" && t.status !== "Resolved").length;
   const pendingSubCount = state.submissions.filter((s) => s.score === null).length;
   const uniqueBatchCount = new Set(state.courses.map((c) => c.batch.trim()).filter(Boolean)).size;
 
@@ -814,6 +821,52 @@ export default function AdminDashboardPage() {
   const handleSaveTicketReply = (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyTicket) return;
+    const nowLabel = new Date().toLocaleString([], {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const baseMessages: SupportTicketMessage[] =
+      Array.isArray(replyTicket.messages) && replyTicket.messages.length > 0
+        ? replyTicket.messages
+        : [
+            {
+              id: `${replyTicket.id}-init`,
+              senderId: replyTicket.ownerId || replyTicket.role,
+              senderName: replyTicket.submittedBy,
+              senderRole: replyTicket.role,
+              message: replyTicket.message,
+              timestamp: replyTicket.createdAt,
+            },
+            ...(replyTicket.adminNote
+              ? [
+                  {
+                    id: `${replyTicket.id}-legacy-admin`,
+                    senderId: "admin",
+                    senderName: "Admin",
+                    senderRole: "admin" as const,
+                    message: replyTicket.adminNote,
+                    timestamp: replyTicket.updatedAt || replyTicket.createdAt,
+                  },
+                ]
+              : []),
+          ];
+    const replyText = ticketReplyDraft.trim();
+    const updatedMessages = replyText
+      ? [
+          ...baseMessages,
+          {
+            id: `${replyTicket.id}-msg-${baseMessages.length + 1}-${Date.now().toString(36)}`,
+            senderId: "admin",
+            senderName: adminDisplayName,
+            senderRole: "admin" as const,
+            message: replyText,
+            timestamp: nowLabel,
+          },
+        ]
+      : baseMessages;
+
     setState((prev) => ({
       ...prev,
       supportTickets: prev.supportTickets.map((t) =>
@@ -821,7 +874,10 @@ export default function AdminDashboardPage() {
           ? {
               ...t,
               status: ticketStatusDraft,
-              adminNote: ticketReplyDraft.trim() || undefined,
+              updatedAt: nowLabel,
+              messages: updatedMessages,
+              adminNote: replyText || t.adminNote,
+              internalNotes: ticketInternalNoteDraft.trim() || undefined,
             }
           : t
       ),
@@ -829,11 +885,12 @@ export default function AdminDashboardPage() {
     pushNotification(
       replyTicket.role,
       `Support ticket updated: ${replyTicket.id}`,
-      `Status: ${ticketStatusDraft}`
+      replyText ? `Admin replied • Status: ${ticketStatusDraft}` : `Status: ${ticketStatusDraft}`
     );
     logAudit("TICKET_UPDATED", `${replyTicket.id} → ${ticketStatusDraft}`, adminDisplayName);
     setReplyTicket(null);
     setTicketReplyDraft("");
+    setTicketInternalNoteDraft("");
   };
 
   const handleSaveCms = (e: React.FormEvent) => {
@@ -2375,74 +2432,164 @@ export default function AdminDashboardPage() {
               Support Tickets Management ({openTicketsCount} Open)
             </h1>
             <p className="text-xs text-[#244C3A]/75">
-              Respond to tickets raised by Students and Faculty and update resolution statuses
+              Centralized Student and Faculty support requests, conversations, and resolution history
             </p>
           </div>
-          {state.supportTickets.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
-              No support tickets submitted across portals yet.
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTicketTab("active")}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  ticketTab === "active"
+                    ? "bg-[#244C3A] text-[#FFFFFF]"
+                    : "border border-[#C9C4BA] bg-[#FFFFFF] text-[#003B3B]"
+                }`}
+              >
+                Active Requests ({state.supportTickets.filter((t) => t.status !== "Closed").length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTicketTab("history")}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  ticketTab === "history"
+                    ? "bg-[#244C3A] text-[#FFFFFF]"
+                    : "border border-[#C9C4BA] bg-[#FFFFFF] text-[#003B3B]"
+                }`}
+              >
+                History ({state.supportTickets.filter((t) => t.status === "Closed").length})
+              </button>
             </div>
-          ) : (
-            <div className="mt-5 space-y-3">
-              {state.supportTickets.map((t) => (
-                <div
-                  key={t.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-4"
-                >
-                  <div>
-                    <div className="text-xs font-bold text-[#003B3B]">
-                      {t.id} &middot; {t.subject}{" "}
-                      <span className="ml-1 rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#244C3A]">
-                        {t.role}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-[#244C3A]/80">
-                      {t.message} &middot; {t.submittedBy} &middot; {t.createdAt}
-                    </div>
-                    {t.adminNote && (
-                      <div className="mt-1 text-[11px] font-semibold text-[#244C3A]">
-                        Admin Reply: {t.adminNote}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                        t.status === "Resolved"
-                          ? "bg-[#244C3A]/15 text-[#244C3A]"
-                          : "bg-[#C96B50] text-[#FFFFFF]"
-                      }`}
-                    >
-                      {t.status}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReplyTicket(t);
-                        setTicketReplyDraft(t.adminNote ?? "");
-                        setTicketStatusDraft(t.status);
-                      }}
-                      className="rounded-full bg-[#244C3A] px-3 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
-                    >
-                      Respond / Update
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setState((prev) => ({
-                          ...prev,
-                          supportTickets: prev.supportTickets.filter((item) => item.id !== t.id),
-                        }))
-                      }
-                      className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#C96B50]"
-                    >
-                      Delete
-                    </button>
-                  </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <input
+                type="text"
+                value={ticketSearch}
+                onChange={(e) => setTicketSearch(e.target.value)}
+                placeholder="Search ID, name, or subject..."
+                className="rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs text-[#003B3B] focus:border-[#244C3A] focus:outline-none"
+              />
+              <select
+                value={ticketRoleFilter}
+                onChange={(e) => setTicketRoleFilter(e.target.value as "all" | "student" | "faculty")}
+                className="rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs text-[#003B3B]"
+              >
+                <option value="all">All Roles</option>
+                <option value="student">Student</option>
+                <option value="faculty">Faculty</option>
+              </select>
+              <select
+                value={ticketStatusFilter}
+                onChange={(e) => setTicketStatusFilter(e.target.value as "all" | SupportTicketStatus)}
+                className="rounded-xl border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs text-[#003B3B]"
+              >
+                <option value="all">All Statuses</option>
+                <option value="Open">Open</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Waiting for Response">Waiting for Response</option>
+                <option value="Resolved">Resolved</option>
+                <option value="Closed">Closed</option>
+              </select>
+            </div>
+          </div>
+          {(() => {
+            const q = ticketSearch.trim().toLowerCase();
+            const filteredTickets = state.supportTickets.filter((t) => {
+              if (ticketTab === "active" && t.status === "Closed") return false;
+              if (ticketTab === "history" && t.status !== "Closed") return false;
+              if (ticketRoleFilter !== "all" && t.role !== ticketRoleFilter) return false;
+              if (ticketStatusFilter !== "all" && t.status !== ticketStatusFilter) return false;
+              if (
+                q &&
+                !t.id.toLowerCase().includes(q) &&
+                !t.submittedBy.toLowerCase().includes(q) &&
+                !t.subject.toLowerCase().includes(q)
+              ) {
+                return false;
+              }
+              return true;
+            });
+            if (filteredTickets.length === 0) {
+              return (
+                <div className="mt-5 rounded-xl border border-dashed border-[#C9C4BA] bg-[#F6F0E4]/50 p-6 text-center text-xs text-[#244C3A]/75">
+                  No support tickets match the current view or filters.
                 </div>
-              ))}
-            </div>
-          )}
+              );
+            }
+            return (
+              <div className="mt-5 space-y-3">
+                {filteredTickets.map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 p-4"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-[#003B3B]">
+                        {t.id} &middot; {t.subject}{" "}
+                        <span className="ml-1 rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#244C3A]">
+                          {t.role}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#244C3A]/80">
+                        {t.message} &middot; {t.submittedBy} &middot; {t.updatedAt || t.createdAt}
+                      </div>
+                      {t.internalNotes && (
+                        <div className="mt-1 text-[11px] italic text-[#003B3B]/75">
+                          Internal Note: {t.internalNotes}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                          t.status === "Resolved" || t.status === "Closed"
+                            ? "bg-[#244C3A]/15 text-[#244C3A]"
+                            : "bg-[#C96B50] text-[#FFFFFF]"
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyTicket(t);
+                          setTicketReplyDraft("");
+                          setTicketInternalNoteDraft(t.internalNotes ?? "");
+                          setTicketStatusDraft(t.status);
+                        }}
+                        className="rounded-full bg-[#244C3A] px-3 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#003B3B]"
+                      >
+                        Open / Manage
+                      </button>
+                      {t.status === "Closed" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nowLabel = new Date().toLocaleString([], {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            });
+                            setState((prev) => ({
+                              ...prev,
+                              supportTickets: prev.supportTickets.map((item) =>
+                                item.id === t.id ? { ...item, status: "Open", updatedAt: nowLabel } : item
+                              ),
+                            }));
+                            pushNotification(t.role, `Support ticket reopened: ${t.id}`, "Status: Open");
+                            logAudit("TICKET_REOPENED", `${t.id} → Open`, adminDisplayName);
+                          }}
+                          className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#003B3B]"
+                        >
+                          Reopen
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -3994,26 +4141,64 @@ export default function AdminDashboardPage() {
             </p>
             <div className="mt-4 space-y-3 text-xs">
               <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">Conversation</label>
+                <div className="max-h-44 space-y-2 overflow-y-auto rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 p-3">
+                  {(Array.isArray(replyTicket.messages) && replyTicket.messages.length > 0
+                    ? replyTicket.messages
+                    : [
+                        {
+                          id: `${replyTicket.id}-init`,
+                          senderId: replyTicket.ownerId || replyTicket.role,
+                          senderName: replyTicket.submittedBy,
+                          senderRole: replyTicket.role,
+                          message: replyTicket.message,
+                          timestamp: replyTicket.createdAt,
+                        },
+                      ]
+                  ).map((msg) => (
+                    <div key={msg.id} className="rounded-lg bg-[#FFFFFF] p-2 text-[11px] border border-[#C9C4BA]/60">
+                      <div className="flex justify-between font-semibold text-[#244C3A]">
+                        <span>
+                          {msg.senderName} ({msg.senderRole})
+                        </span>
+                        <span>{msg.timestamp}</span>
+                      </div>
+                      <div className="mt-0.5 text-[#003B3B] whitespace-pre-wrap">{msg.message}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
                 <label className="mb-1 block font-semibold text-[#003B3B]">Status</label>
                 <select
                   value={ticketStatusDraft}
-                  onChange={(e) =>
-                    setTicketStatusDraft(e.target.value as "Open" | "In Progress" | "Resolved")
-                  }
+                  onChange={(e) => setTicketStatusDraft(e.target.value as SupportTicketStatus)}
                   className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                 >
                   <option value="Open">Open</option>
                   <option value="In Progress">In Progress</option>
+                  <option value="Waiting for Response">Waiting for Response</option>
                   <option value="Resolved">Resolved</option>
+                  <option value="Closed">Closed</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 block font-semibold text-[#003B3B]">Admin Reply / Note</label>
+                <label className="mb-1 block font-semibold text-[#003B3B]">Admin Reply (visible to requester)</label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={ticketReplyDraft}
                   onChange={(e) => setTicketReplyDraft(e.target.value)}
-                  placeholder="Enter admin response"
+                  placeholder="Add a reply to the conversation..."
+                  className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#003B3B]">Internal Admin Notes (hidden from requester)</label>
+                <textarea
+                  rows={2}
+                  value={ticketInternalNoteDraft}
+                  onChange={(e) => setTicketInternalNoteDraft(e.target.value)}
+                  placeholder="Internal notes for admin team only..."
                   className="w-full rounded-xl border border-[#C9C4BA] bg-[#F6F0E4]/50 px-3 py-2 text-[#003B3B]"
                 />
               </div>

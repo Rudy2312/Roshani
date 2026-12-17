@@ -148,15 +148,36 @@ export interface NotificationItem {
   unread: boolean;
 }
 
+export type SupportTicketStatus =
+  | "Open"
+  | "In Progress"
+  | "Waiting for Response"
+  | "Resolved"
+  | "Closed";
+
+export interface SupportTicketMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderRole: RoleKey;
+  message: string;
+  timestamp: string;
+}
+
 export interface SupportTicketItem {
   id: string;
+  ownerId?: string;
+  studentEmail?: string;
   role: RoleKey;
   submittedBy: string;
   subject: string;
   message: string;
   createdAt: string;
-  status: "Open" | "In Progress" | "Resolved";
+  updatedAt?: string;
+  status: SupportTicketStatus;
   adminNote?: string;
+  internalNotes?: string;
+  messages?: SupportTicketMessage[];
 }
 
 export interface PortalControlsData {

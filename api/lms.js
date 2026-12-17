@@ -152,6 +152,50 @@ function isStudentOwned(item, user, ...nameKeys) {
   return false;
 }
 
+function sanitizeTicketForNonAdmin(ticket) {
+  if (!ticket || typeof ticket !== "object") return ticket;
+  const { internalNotes, ...rest } = ticket;
+  return rest;
+}
+
+function mergeScopedSupportTickets(existingList, incomingList, user, userRole) {
+  const normalizedRole = userRole === "faculty" || userRole === "trainer" ? "faculty" : "student";
+  const existingById = new Map();
+  existingList.forEach((item) => {
+    if (item && item.id && isStudentOwned(item, user, "submittedBy")) {
+      existingById.set(item.id, item);
+    }
+  });
+  const othersTickets = existingList.filter((item) => !isStudentOwned(item, user, "submittedBy"));
+  const taggedMine = incomingList
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const prev = item.id ? existingById.get(item.id) : null;
+      const prevMessages = prev && Array.isArray(prev.messages) ? prev.messages : [];
+      const nextMessages = Array.isArray(item.messages) ? item.messages : prevMessages;
+      const requesterAddedReply =
+        prev &&
+        (prev.status === "Resolved" || prev.status === "Closed") &&
+        nextMessages.length > prevMessages.length;
+
+      const ticket = {
+        ...item,
+        role: prev ? prev.role : normalizedRole,
+        ownerId: user.id,
+        studentEmail: user.email,
+        status: requesterAddedReply ? "Open" : prev ? prev.status : "Open",
+        messages: nextMessages,
+        updatedAt: item.updatedAt || (prev && prev.updatedAt) || item.createdAt,
+      };
+      if (prev && prev.adminNote !== undefined) ticket.adminNote = prev.adminNote;
+      else delete ticket.adminNote;
+      if (prev && prev.internalNotes !== undefined) ticket.internalNotes = prev.internalNotes;
+      else delete ticket.internalNotes;
+      return ticket;
+    });
+  return [...taggedMine, ...othersTickets];
+}
+
 function filterLmsForRole(lms, user) {
   const role = String(user.role || "student").toLowerCase();
   if (role === "admin") {
@@ -160,6 +204,9 @@ function filterLmsForRole(lms, user) {
   if (role === "faculty" || role === "trainer") {
     return {
       ...lms,
+      supportTickets: (lms.supportTickets || [])
+        .filter((t) => isStudentOwned(t, user, "submittedBy"))
+        .map(sanitizeTicketForNonAdmin),
       payments: [],
       adminProfile: { name: "", title: "" },
     };
@@ -183,9 +230,9 @@ function filterLmsForRole(lms, user) {
     submissions: (lms.submissions || []).filter((s) => isStudentOwned(s, user, "student")),
     certificates: (lms.certificates || []).filter((c) => isStudentOwned(c, user, "studentName")),
     payments: (lms.payments || []).filter((p) => isStudentOwned(p, user, "studentName")),
-    supportTickets: (lms.supportTickets || []).filter((t) =>
-      isStudentOwned(t, user, "submittedBy")
-    ),
+    supportTickets: (lms.supportTickets || [])
+      .filter((t) => isStudentOwned(t, user, "submittedBy"))
+      .map(sanitizeTicketForNonAdmin),
     notifications: (lms.notifications || []).filter(
       (n) => n.role === "all" || n.role === "student"
     ),
@@ -359,30 +406,7 @@ module.exports = async function handler(req, res) {
                 });
               lms[key] = [...taggedMine, ...othersItems];
             } else if (key === "supportTickets" && Array.isArray(sanitizedVal)) {
-              const existingList = lms.supportTickets || [];
-              const existingById = new Map();
-              existingList.forEach((item) => {
-                if (item && item.id && isStudentOwned(item, user, "submittedBy")) {
-                  existingById.set(item.id, item);
-                }
-              });
-              const othersTickets = existingList.filter((item) => !isStudentOwned(item, user, "submittedBy"));
-              const taggedMine = sanitizedVal
-                .filter((item) => item && typeof item === "object")
-                .map((item) => {
-                  const prev = item.id ? existingById.get(item.id) : null;
-                  const ticket = {
-                    ...item,
-                    role: "student",
-                    ownerId: user.id,
-                    studentEmail: user.email,
-                    status: prev ? prev.status : "Open",
-                  };
-                  if (prev && prev.adminNote !== undefined) ticket.adminNote = prev.adminNote;
-                  else delete ticket.adminNote;
-                  return ticket;
-                });
-              lms.supportTickets = [...taggedMine, ...othersTickets];
+              lms.supportTickets = mergeScopedSupportTickets(lms.supportTickets || [], sanitizedVal, user, role);
             } else if (key === "quizzes" && Array.isArray(sanitizedVal)) {
               const incomingById = new Map();
               sanitizedVal.forEach((qz) => {
@@ -421,6 +445,8 @@ module.exports = async function handler(req, res) {
                 .map((n) => (readMap.has(n.id) ? { ...n, unread: readMap.get(n.id) } : n));
               lms.notifications = [...pushedForOthers, ...updatedStudent, ...nonStudent].slice(0, 300);
             }
+          } else if (key === "supportTickets" && role !== "admin" && Array.isArray(sanitizedVal)) {
+            lms.supportTickets = mergeScopedSupportTickets(lms.supportTickets || [], sanitizedVal, user, role);
           } else {
             lms[key] = sanitizedVal;
           }
