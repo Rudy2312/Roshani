@@ -17,7 +17,11 @@ import {
   UserIcon,
   VideoIcon,
 } from "@/components/Icons";
-import { CertificateItem, normalizeCourseCategory } from "@/lib/lms-data";
+import {
+  CertificateItem,
+  isStudentNotificationVisible,
+  normalizeCourseCategory,
+} from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
@@ -103,8 +107,19 @@ export default function StudentDashboardPage() {
   ].filter((v) => v.trim().length > 0).length;
   const profileCompletionPct = Math.round((filledProfileFields / 5) * 100);
 
-  const studentNotifs = state.notifications.filter(
-    (n) => n.role === "student" || n.role === "all"
+  const myDirectoryUser = state.users.find(
+    (u) =>
+      Boolean(studentProfile.email.trim()) &&
+      u.email.toLowerCase() === studentProfile.email.trim().toLowerCase()
+  );
+  const currentStudentTarget = {
+    id: myDirectoryUser?.id,
+    email: studentProfile.email.trim(),
+    name: studentProfile.name.trim(),
+  };
+
+  const studentNotifs = state.notifications.filter((n) =>
+    isStudentNotificationVisible(n, currentStudentTarget)
   );
   const unreadCount = studentNotifs.filter((n) => n.unread).length;
 
@@ -1322,7 +1337,9 @@ export default function StudentDashboardPage() {
                   setState((prev) => ({
                     ...prev,
                     notifications: prev.notifications.map((n) =>
-                      n.role === "student" || n.role === "all" ? { ...n, unread: false } : n
+                      isStudentNotificationVisible(n, currentStudentTarget)
+                        ? { ...n, unread: false }
+                        : n
                     ),
                   }))
                 }

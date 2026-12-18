@@ -241,10 +241,22 @@ export default function FacultyDashboardClient() {
           : item
       ),
     }));
+    const studentTarget = state.users.find(
+      (u) =>
+        u.role === "Student" &&
+        ((gradingItem.studentEmail &&
+          u.email.toLowerCase() === gradingItem.studentEmail.toLowerCase()) ||
+          u.name.trim().toLowerCase() === gradingItem.student.trim().toLowerCase())
+    );
     pushNotification(
       "student",
       `Assignment graded: ${gradingItem.assignment}`,
-      `${gradingItem.student} scored ${numeric}/100`
+      `${gradingItem.student} scored ${numeric}/100`,
+      {
+        recipientId: gradingItem.ownerId || studentTarget?.id,
+        recipientEmail: gradingItem.studentEmail || studentTarget?.email,
+        recipientName: gradingItem.student.trim(),
+      }
     );
     logAudit(
       "SUBMISSION_GRADED",

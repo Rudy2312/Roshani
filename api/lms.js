@@ -226,6 +226,53 @@ function isStudentOwned(item, user, ...nameKeys) {
   return false;
 }
 
+function extractLegacyStudentRecipientName(title, meta) {
+  const cleanTitle = String(title || "").trim();
+  const cleanMeta = String(meta || "").trim();
+  if (!cleanTitle || !cleanMeta) return "";
+  if (cleanTitle.startsWith("Assignment graded:")) {
+    const m = /^(.+?)\s+scored\s+\d+/i.exec(cleanMeta);
+    return m ? m[1].trim() : "";
+  }
+  if (cleanTitle.startsWith("Seat approved:")) {
+    const m = /^(.+?)\s+enrolled$/i.exec(cleanMeta);
+    return m ? m[1].trim() : "";
+  }
+  if (cleanTitle.startsWith("Enrolment declined:")) {
+    return cleanMeta;
+  }
+  if (cleanTitle.startsWith("Certificate issued:")) {
+    const m = /•\s*(.+)$/.exec(cleanMeta);
+    return m ? m[1].trim() : "";
+  }
+  return "";
+}
+
+function isStudentNotificationVisible(n, user) {
+  if (!n || (n.role !== "student" && n.role !== "all")) return false;
+  const recId = String(n.recipientId || "").trim();
+  const recEmail = String(n.recipientEmail || "").trim().toLowerCase();
+  const explicitRecName = String(n.recipientName || "").trim().toLowerCase();
+  const recName =
+    explicitRecName ||
+    (!recId && !recEmail
+      ? extractLegacyStudentRecipientName(n.title, n.meta).toLowerCase()
+      : "");
+
+  if (!recId && !recEmail && !recName) {
+    return true;
+  }
+
+  const userId = String((user && user.id) || "").trim();
+  const userEmail = String((user && user.email) || "").trim().toLowerCase();
+  const userName = String((user && user.name) || "").trim().toLowerCase();
+
+  if (recId && userId) return recId === userId;
+  if (recEmail && userEmail) return recEmail === userEmail;
+  if (recId || recEmail) return false;
+  return Boolean(userName && recName === userName);
+}
+
 function sanitizeTicketForNonAdmin(ticket) {
   if (!ticket || typeof ticket !== "object") return ticket;
   const { internalNotes, ...rest } = ticket;
@@ -307,8 +354,8 @@ function filterLmsForRole(lms, user) {
     supportTickets: (lms.supportTickets || [])
       .filter((t) => t && typeof t === "object" && t.ownerId && t.ownerId === user.id)
       .map(sanitizeTicketForNonAdmin),
-    notifications: (lms.notifications || []).filter(
-      (n) => n.role === "all" || n.role === "student"
+    notifications: (lms.notifications || []).filter((n) =>
+      isStudentNotificationVisible(n, user)
     ),
     auditEvents: [],
     studentProfile: scopedStudentProfile,
@@ -539,7 +586,7 @@ module.exports = async function handler(req, res) {
               );
               const existingStudentIds = new Set(
                 (lms.notifications || [])
-                  .filter((n) => n && (n.role === "student" || n.role === "all"))
+                  .filter((n) => isStudentNotificationVisible(n, user))
                   .map((n) => n.id)
               );
               const readMap = new Map();

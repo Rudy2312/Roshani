@@ -816,10 +816,38 @@ export default function AdminDashboardPage() {
     });
 
     if (decision === "Approved") {
-      pushNotification("student", `Seat approved: ${target.course}`, `${target.studentName} enrolled`);
+      const studentTarget = state.users.find(
+        (u) =>
+          u.role === "Student" &&
+          u.email.toLowerCase() === target.email.toLowerCase()
+      );
+      pushNotification(
+        "student",
+        `Seat approved: ${target.course}`,
+        `${target.studentName} enrolled`,
+        {
+          recipientId: target.ownerId || studentTarget?.id,
+          recipientEmail: target.email || target.studentEmail,
+          recipientName: target.studentName.trim(),
+        }
+      );
       logAudit("ENROLMENT_APPROVED", `${target.studentName} • ${target.course}`, adminDisplayName);
     } else if (decision === "Declined") {
-      pushNotification("student", `Enrolment declined: ${target.course}`, target.studentName);
+      const studentTarget = state.users.find(
+        (u) =>
+          u.role === "Student" &&
+          u.email.toLowerCase() === target.email.toLowerCase()
+      );
+      pushNotification(
+        "student",
+        `Enrolment declined: ${target.course}`,
+        target.studentName,
+        {
+          recipientId: target.ownerId || studentTarget?.id,
+          recipientEmail: target.email || target.studentEmail,
+          recipientName: target.studentName.trim(),
+        }
+      );
       logAudit("ENROLMENT_DECLINED", `${target.studentName} • ${target.course}`, adminDisplayName);
     } else {
       logAudit("ENROLMENT_REOPENED", `${target.studentName} • ${target.course}`, adminDisplayName);
@@ -1142,10 +1170,22 @@ export default function AdminDashboardPage() {
           : item
       ),
     }));
+    const studentTarget = state.users.find(
+      (u) =>
+        u.role === "Student" &&
+        ((gradingItem.studentEmail &&
+          u.email.toLowerCase() === gradingItem.studentEmail.toLowerCase()) ||
+          u.name.trim().toLowerCase() === gradingItem.student.trim().toLowerCase())
+    );
     pushNotification(
       "student",
       `Assignment graded: ${gradingItem.assignment}`,
-      `${gradingItem.student} scored ${numeric}/100`
+      `${gradingItem.student} scored ${numeric}/100`,
+      {
+        recipientId: gradingItem.ownerId || studentTarget?.id,
+        recipientEmail: gradingItem.studentEmail || studentTarget?.email,
+        recipientName: gradingItem.student.trim(),
+      }
     );
     logAudit(
       "SUBMISSION_GRADED",
@@ -1236,7 +1276,21 @@ export default function AdminDashboardPage() {
       grade: certGrade.trim(),
     };
     setState((prev) => ({ ...prev, certificates: [cert, ...prev.certificates] }));
-    pushNotification("student", `Certificate issued: ${cert.course}`, `${certCode} • ${cert.studentName}`);
+    const studentTarget = state.users.find(
+      (u) =>
+        u.role === "Student" &&
+        u.name.trim().toLowerCase() === cert.studentName.trim().toLowerCase()
+    );
+    pushNotification(
+      "student",
+      `Certificate issued: ${cert.course}`,
+      `${certCode} • ${cert.studentName}`,
+      {
+        recipientId: studentTarget?.id,
+        recipientEmail: studentTarget?.email,
+        recipientName: cert.studentName.trim(),
+      }
+    );
     logAudit("CERTIFICATE_ISSUED", `${certCode} • ${cert.studentName}`, adminDisplayName);
     setCertStudent("");
     setCertCourse("");

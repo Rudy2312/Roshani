@@ -42,6 +42,8 @@ export interface AssignmentItem {
 export interface SubmissionItem {
   id: string;
   assignmentId?: string;
+  ownerId?: string;
+  studentEmail?: string;
   student: string;
   assignment: string;
   fileName: string;
@@ -55,6 +57,8 @@ export interface SubmissionItem {
 export interface EnrolmentRequest {
   id: string;
   courseId?: string;
+  ownerId?: string;
+  studentEmail?: string;
   studentName: string;
   email: string;
   phone?: string;
@@ -145,12 +149,71 @@ export interface CmsSectionItem {
   published: boolean;
 }
 
+export interface NotificationRecipient {
+  recipientId?: string;
+  recipientEmail?: string;
+  recipientName?: string;
+}
+
 export interface NotificationItem {
   id: string;
   role: RoleKey | "all";
   title: string;
   meta: string;
   unread: boolean;
+  recipientId?: string;
+  recipientEmail?: string;
+  recipientName?: string;
+}
+
+export function extractLegacyStudentRecipientName(title: string, meta: string): string {
+  const cleanTitle = String(title || "").trim();
+  const cleanMeta = String(meta || "").trim();
+  if (!cleanTitle || !cleanMeta) return "";
+  if (cleanTitle.startsWith("Assignment graded:")) {
+    const m = /^(.+?)\s+scored\s+\d+/i.exec(cleanMeta);
+    return m ? m[1].trim() : "";
+  }
+  if (cleanTitle.startsWith("Seat approved:")) {
+    const m = /^(.+?)\s+enrolled$/i.exec(cleanMeta);
+    return m ? m[1].trim() : "";
+  }
+  if (cleanTitle.startsWith("Enrolment declined:")) {
+    return cleanMeta;
+  }
+  if (cleanTitle.startsWith("Certificate issued:")) {
+    const m = /•\s*(.+)$/.exec(cleanMeta);
+    return m ? m[1].trim() : "";
+  }
+  return "";
+}
+
+export function isStudentNotificationVisible(
+  n: NotificationItem,
+  student: { id?: string; email?: string; name?: string }
+): boolean {
+  if (!n || (n.role !== "student" && n.role !== "all")) return false;
+  const recId = String(n.recipientId || "").trim();
+  const recEmail = String(n.recipientEmail || "").trim().toLowerCase();
+  const explicitRecName = String(n.recipientName || "").trim().toLowerCase();
+  const recName =
+    explicitRecName ||
+    (!recId && !recEmail
+      ? extractLegacyStudentRecipientName(n.title, n.meta).toLowerCase()
+      : "");
+
+  if (!recId && !recEmail && !recName) {
+    return true; // Broadcast notification (lectures, assignments, quizzes, general)
+  }
+
+  const userId = String(student.id || "").trim();
+  const userEmail = String(student.email || "").trim().toLowerCase();
+  const userName = String(student.name || "").trim().toLowerCase();
+
+  if (recId && userId) return recId === userId;
+  if (recEmail && userEmail) return recEmail === userEmail;
+  if (recId || recEmail) return false;
+  return Boolean(userName && recName === userName);
 }
 
 export type SupportTicketStatus =

@@ -1214,4 +1214,97 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     assert.equal(afterOverwrite.fileName, "final-deliverable.pdf");
     assert.equal(afterOverwrite.score, 66);
   });
+
+  it("scopes student notifications so graded assignment and enrolment updates are visible only to the target student", async () => {
+    const { login: stuALogin, cookie: stuACookie } = await signupVerifyAndLogin({
+      name: "Student Alpha",
+      email: "student.alpha@example.com",
+      role: "student",
+      password: "Password123!",
+    });
+    const { cookie: stuBCookie } = await signupVerifyAndLogin({
+      name: "Student Beta",
+      email: "student.beta@example.com",
+      role: "student",
+      password: "Password123!",
+    });
+
+    const facLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "faculty@roshani.net",
+        password: process.env.FACULTY_PASSWORD || "Faculty@2026",
+      }),
+    });
+    assert.equal(facLogin.status, 200);
+    const facCookie = extractCookie(facLogin.headers, "rt_session");
+
+    const facBefore = await request("/api/lms", { headers: { Cookie: facCookie } });
+    assert.equal(facBefore.status, 200);
+    const existingNotifs = facBefore.json.lms.notifications || [];
+
+    const saveNotifs = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: facCookie },
+      body: JSON.stringify({
+        lms: {
+          notifications: [
+            {
+              id: "notif-targeted-grade",
+              role: "student",
+              title: "Assignment graded: BIM Sheet Set",
+              meta: "Student Alpha scored 88/100",
+              unread: true,
+              recipientId: stuALogin.user.id,
+              recipientEmail: stuALogin.user.email,
+              recipientName: "Student Alpha",
+            },
+            {
+              id: "notif-legacy-grade",
+              role: "student",
+              title: "Assignment graded: Legacy Task",
+              meta: "Student Alpha scored 75/100",
+              unread: true,
+            },
+            {
+              id: "notif-legacy-seat",
+              role: "student",
+              title: "Seat approved: Autodesk AutoCAD",
+              meta: "Student Alpha enrolled",
+              unread: true,
+            },
+            {
+              id: "notif-broadcast-lec",
+              role: "student",
+              title: "New lecture scheduled: Revit Intro",
+              meta: "2026-12-20 (10:00 AM)",
+              unread: true,
+            },
+            ...existingNotifs,
+          ],
+        },
+      }),
+    });
+    assert.equal(saveNotifs.status, 200);
+
+    // Student Alpha sees their own notifications + broadcast
+    const alphaLms = await request("/api/lms", { headers: { Cookie: stuACookie } });
+    assert.equal(alphaLms.status, 200);
+    const alphaIds = new Set(alphaLms.json.lms.notifications.map((n) => n.id));
+    assert.equal(alphaIds.has("notif-targeted-grade"), true);
+    assert.equal(alphaIds.has("notif-legacy-grade"), true);
+    assert.equal(alphaIds.has("notif-legacy-seat"), true);
+    assert.equal(alphaIds.has("notif-broadcast-lec"), true);
+
+    // Student Beta sees ONLY the broadcast notification, NOT Alpha's grade or seat approval
+    const betaLms = await request("/api/lms", { headers: { Cookie: stuBCookie } });
+    assert.equal(betaLms.status, 200);
+    const betaIds = new Set(betaLms.json.lms.notifications.map((n) => n.id));
+    assert.equal(betaIds.has("notif-targeted-grade"), false);
+    assert.equal(betaIds.has("notif-legacy-grade"), false);
+    assert.equal(betaIds.has("notif-legacy-seat"), false);
+    assert.equal(betaIds.has("notif-broadcast-lec"), true);
+  });
 });
