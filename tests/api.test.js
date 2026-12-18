@@ -1076,4 +1076,142 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     const lmsFacAfter = facLmsAfter.json.lms.users.find((u) => u.id === createFac.json.user.id);
     assert.deepEqual(lmsFacAfter.assignedCourseIds, assignedCourseIds.slice(0, 1));
   });
+
+  it("allows students to remove ungraded submissions but blocks deleting or modifying graded submissions", async () => {
+    const { cookie: stuCookie } = await signupVerifyAndLogin({
+      name: "Graded Lock Student",
+      email: "graded.lock.student@example.com",
+      role: "student",
+      password: "Password123!",
+    });
+
+    const facLogin = await request("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: "faculty@roshani.net",
+        password: process.env.FACULTY_PASSWORD || "Faculty@2026",
+      }),
+    });
+    assert.equal(facLogin.status, 200);
+    const facCookie = extractCookie(facLogin.headers, "rt_session");
+
+    // Student submits an ungraded deliverable and removes it successfully before grading
+    const firstSubmit = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({
+        lms: {
+          submissions: [
+            {
+              id: "sub-temp-1",
+              assignmentId: "asg-lock-1",
+              student: "Graded Lock Student",
+              assignment: "BIM Sheet Set",
+              fileName: "draft-v1.pdf",
+              submittedAt: "10:00 AM",
+              score: null,
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(firstSubmit.status, 200);
+    assert.equal(firstSubmit.json.lms.submissions.length, 1);
+
+    const removeUngraded = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({ lms: { submissions: [] } }),
+    });
+    assert.equal(removeUngraded.status, 200);
+    assert.equal(removeUngraded.json.lms.submissions.length, 0);
+
+    // Student re-submits final deliverable
+    const finalSubmit = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({
+        lms: {
+          submissions: [
+            {
+              id: "sub-final-1",
+              assignmentId: "asg-lock-1",
+              student: "Graded Lock Student",
+              assignment: "BIM Sheet Set",
+              fileName: "final-deliverable.pdf",
+              submittedAt: "11:10 AM",
+              score: null,
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(finalSubmit.status, 200);
+
+    // Faculty grades the submission
+    const facState = await request("/api/lms", { headers: { Cookie: facCookie } });
+    assert.equal(facState.status, 200);
+    const updatedSubs = facState.json.lms.submissions.map((s) =>
+      s.id === "sub-final-1" ? { ...s, score: 66, feedback: "Good work" } : s
+    );
+    const facGrade = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: facCookie },
+      body: JSON.stringify({ lms: { submissions: updatedSubs } }),
+    });
+    assert.equal(facGrade.status, 200);
+
+    // Student attempts to delete the graded submission -> must remain preserved
+    const deleteGradedAttempt = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({ lms: { submissions: [] } }),
+    });
+    assert.equal(deleteGradedAttempt.status, 200);
+    const preserved = deleteGradedAttempt.json.lms.submissions.find((s) => s.id === "sub-final-1");
+    assert.ok(preserved, "Graded submission must not be deleted by student");
+    assert.equal(preserved.score, 66);
+    assert.equal(preserved.fileName, "final-deliverable.pdf");
+    assert.equal(preserved.feedback, "Good work");
+
+    // Student attempts to overwrite or replace the graded submission -> must stay unchanged
+    const overwriteAttempt = await request("/api/lms", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: stuCookie },
+      body: JSON.stringify({
+        lms: {
+          submissions: [
+            {
+              id: "sub-final-1",
+              assignmentId: "asg-lock-1",
+              student: "Graded Lock Student",
+              assignment: "BIM Sheet Set",
+              fileName: "replaced.pdf",
+              submittedAt: "12:00 PM",
+              score: null,
+            },
+            {
+              id: "sub-dup-1",
+              assignmentId: "asg-lock-1",
+              student: "Graded Lock Student",
+              assignment: "BIM Sheet Set",
+              fileName: "second-file.pdf",
+              submittedAt: "12:05 PM",
+              score: null,
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(overwriteAttempt.status, 200);
+    assert.equal(
+      overwriteAttempt.json.lms.submissions.filter((s) => s.assignmentId === "asg-lock-1").length,
+      1
+    );
+    const afterOverwrite = overwriteAttempt.json.lms.submissions.find((s) => s.id === "sub-final-1");
+    assert.equal(afterOverwrite.fileName, "final-deliverable.pdf");
+    assert.equal(afterOverwrite.score, 66);
+  });
 });

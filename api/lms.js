@@ -455,32 +455,67 @@ module.exports = async function handler(req, res) {
               const nameKeys = key === "submissions" ? ["student"] : ["studentName"];
               const existingList = lms[key] || [];
               const existingById = new Map();
+              const myExistingGraded = [];
               existingList.forEach((item) => {
-                if (item && item.id && isStudentOwned(item, user, ...nameKeys)) {
-                  existingById.set(item.id, item);
+                if (item && isStudentOwned(item, user, ...nameKeys)) {
+                  if (item.id) existingById.set(item.id, item);
+                  if (key === "submissions" && item.score !== null && item.score !== undefined) {
+                    myExistingGraded.push(item);
+                  }
                 }
               });
               const othersItems = existingList.filter((item) => !isStudentOwned(item, user, ...nameKeys));
-              const taggedMine = sanitizedVal
-                .filter((item) => item && typeof item === "object")
-                .map((item) => {
-                  const prev = item.id ? existingById.get(item.id) : null;
-                  const base = {
-                    ...item,
-                    ownerId: user.id,
-                    studentEmail: user.email,
-                  };
-                  if (key === "enrolments") {
-                    base.status = prev ? prev.status : "Pending";
-                  } else if (key === "submissions") {
-                    base.score = prev ? prev.score : null;
-                    if (prev && prev.feedback !== undefined) base.feedback = prev.feedback;
-                    else delete base.feedback;
-                  } else if (key === "payments") {
-                    base.status = prev ? prev.status : "Pending";
+
+              const isGradedForSameAssignment = (item) =>
+                myExistingGraded.some(
+                  (g) =>
+                    (item.assignmentId && g.assignmentId && item.assignmentId === g.assignmentId) ||
+                    (item.assignment && g.assignment && String(item.assignment).toLowerCase() === String(g.assignment).toLowerCase())
+                );
+
+              const seenIds = new Set();
+              const taggedMine = [];
+              for (const item of sanitizedVal) {
+                if (!item || typeof item !== "object") continue;
+                const prev = item.id ? existingById.get(item.id) : null;
+                if (key === "submissions") {
+                  if (prev && prev.score !== null && prev.score !== undefined) {
+                    // Graded submissions are immutable for students
+                    if (prev.id && !seenIds.has(prev.id)) {
+                      seenIds.add(prev.id);
+                      taggedMine.push(prev);
+                    }
+                    continue;
                   }
-                  return base;
-                });
+                  if (isGradedForSameAssignment(item)) {
+                    // Do not allow replacing a graded submission for the same assignment
+                    continue;
+                  }
+                }
+                const base = {
+                  ...item,
+                  ownerId: user.id,
+                  studentEmail: user.email,
+                };
+                if (key === "enrolments") {
+                  base.status = prev ? prev.status : "Pending";
+                } else if (key === "submissions") {
+                  base.score = null;
+                  delete base.feedback;
+                } else if (key === "payments") {
+                  base.status = prev ? prev.status : "Pending";
+                }
+                if (base.id) seenIds.add(base.id);
+                taggedMine.push(base);
+              }
+
+              if (key === "submissions") {
+                for (const graded of myExistingGraded) {
+                  if (!graded.id || !seenIds.has(graded.id)) {
+                    taggedMine.push(graded);
+                  }
+                }
+              }
               lms[key] = [...taggedMine, ...othersItems];
             } else if (key === "supportTickets" && Array.isArray(sanitizedVal)) {
               lms.supportTickets = mergeScopedSupportTickets(lms.supportTickets || [], sanitizedVal, user, role);
