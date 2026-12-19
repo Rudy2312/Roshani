@@ -45,17 +45,17 @@
     const user = RT.currentUser;
     const dashHref = getDashboardUrl(user);
 
-    // Order: Home | Services | Blogs | FAQ | Let's Talk | Log In (or Dashboard | Log Out)
+    // Order: Home | Services | Blogs | FAQ | Contact Us | Log In (or Dashboard | Log Out)
     if (actions) {
       if (user) {
         actions.innerHTML = `
-          <a class="btn p" href="/contact" data-route="/contact">Let’s Talk</a>
+          <a class="btn p" href="/contact" data-route="/contact">Contact Us</a>
           <a class="btn nav-auth" href="${dashHref}" id="navDash">Dashboard</a>
           <button class="btn nav-auth" id="navLogout" type="button">Log Out</button>
         `;
       } else {
         actions.innerHTML = `
-          <a class="btn p" href="/contact" data-route="/contact">Let’s Talk</a>
+          <a class="btn p" href="/contact" data-route="/contact">Contact Us</a>
           <a class="btn nav-auth" href="/login" data-route="/login" id="navLogin">Log In</a>
         `;
       }
@@ -68,13 +68,13 @@
       mob.className = "mob-auth";
       if (user) {
         mob.innerHTML = `
-          <a class="btn p" href="/contact" data-route="/contact">Let’s Talk</a>
+          <a class="btn p" href="/contact" data-route="/contact">Contact Us</a>
           <a class="btn nav-auth" href="${dashHref}">Dashboard (${escapeHtml(user.name.split(" ")[0])})</a>
           <button class="btn nav-auth" type="button" id="mobLogout">Log Out</button>
         `;
       } else {
         mob.innerHTML = `
-          <a class="btn p" href="/contact" data-route="/contact">Let’s Talk</a>
+          <a class="btn p" href="/contact" data-route="/contact">Contact Us</a>
           <a class="btn nav-auth" href="/login" data-route="/login">Log In</a>
         `;
       }
