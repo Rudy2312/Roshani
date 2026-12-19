@@ -36,7 +36,7 @@ const {
   clearFailedLogin,
 } = require("./_lib/security");
 
-const ALLOWED_SIGNUP_ROLES = new Set(["student", "trainer", "guest"]);
+const DEFAULT_SIGNUP_ROLE = "student";
 
 function hashVerificationToken(raw) {
   return crypto.createHash("sha256").update(String(raw || "")).digest("hex");
@@ -302,7 +302,6 @@ module.exports = async function handler(req, res) {
       const email = sanitizePlainText(body.email, 254).toLowerCase();
       const password = String(body.password || "");
       const confirmPassword = String(body.confirmPassword || "");
-      const requestedRole = String(body.role || "student").trim().toLowerCase();
       const agreed = Boolean(body.agreed);
 
       if (name.length < 2) return sendJson(res, 400, { error: "Please enter your full name." }, req);
@@ -326,8 +325,8 @@ module.exports = async function handler(req, res) {
         }, req);
       }
 
-      // Security: Never allow self-assigning admin or faculty roles during signup
-      const role = ALLOWED_SIGNUP_ROLES.has(requestedRole) ? requestedRole : "student";
+      // Public signup always assigns the default student role (no role selection on signup)
+      const role = DEFAULT_SIGNUP_ROLE;
       const { salt, hash } = hashPassword(password);
       const now = new Date().toISOString();
       let verifyDeliveryMethod = "supabase";

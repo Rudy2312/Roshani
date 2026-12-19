@@ -10,7 +10,7 @@
   let gateEl = null;
   let currentView = "login"; // login | signup | forgot | reset | verify | otp
   let pendingVerifyEmail = "";
-  let signupDraft = { name: "", email: "", role: "student" };
+  let signupDraft = { name: "", email: "" };
   let pendingToken = "";      // short-lived token for OTP step
   let maskedEmail = "";       // e.g. "j***n@gmail.com"
   let otpTtlSeconds = 900;    // 15-minute countdown seed (matches Supabase OTP expiry)
@@ -240,7 +240,7 @@
       bodyHtml = `
         ${topNav}
         <h2 class="auth-card-title">Create account</h2>
-        <p class="auth-card-sub">Register as a Student, Trainer or Guest</p>
+        <p class="auth-card-sub">Create your Roshani Technologies student account</p>
         ${bannerHtml}
         <form id="gf" class="auth-form" novalidate>
           <div class="auth-field">
@@ -256,17 +256,6 @@
             <div class="auth-input-group">
               <span class="auth-input-icon">${ICON_EMAIL}</span>
               <input id="gRegEmail" name="email" type="email" value="${escapeHtml(signupDraft.email)}" placeholder="Enter your Email" autocomplete="email">
-            </div>
-          </div>
-
-          <div class="auth-field">
-            <label class="auth-field-label" for="gRegRole">Account Type</label>
-            <div class="auth-input-group">
-              <select id="gRegRole" name="role">
-                <option value="student"${signupDraft.role === "student" ? " selected" : ""}>Student</option>
-                <option value="trainer"${signupDraft.role === "trainer" ? " selected" : ""}>Trainer</option>
-                <option value="guest"${signupDraft.role === "guest" ? " selected" : ""}>Guest</option>
-              </select>
             </div>
           </div>
 
@@ -711,7 +700,6 @@
           signupDraft = {
             name: (data.name || "").trim(),
             email: (data.email || "").trim().toLowerCase(),
-            role: (data.role || "student").trim().toLowerCase(),
           };
           const res = await fetch("/api/auth", {
             method: "POST",
@@ -720,7 +708,7 @@
               action: "signup",
               name: data.name,
               email: data.email,
-              role: data.role,
+              role: "student",
               password: data.password,
               confirmPassword: data.confirmPassword,
               agreed: Boolean(data.agreed),
@@ -864,7 +852,7 @@
         });
         const verifyOut = await verifyRes.json().catch(() => null);
         if (verifyRes.ok) {
-          signupDraft = { name: "", email: "", role: "student" };
+          signupDraft = { name: "", email: "" };
           pendingVerifyEmail = "";
           initialError = "";
           openAuthScreen(

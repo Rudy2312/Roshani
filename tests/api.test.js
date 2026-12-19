@@ -350,7 +350,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       assert.equal(signup.status, 201);
       assert.equal(signup.json.requiresEmailVerification, true);
       assert.equal(signup.json.user.verified, false);
-      assert.equal(signup.json.user.role, "trainer");
+      assert.equal(signup.json.user.role, "student");
       assert.match(signup.json.message, /almost complete/i);
       assert.equal(extractCookie(signup.headers, "rt_session"), "");
 
@@ -424,14 +424,14 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       assert.equal(verified.status, 200);
       assert.equal(verified.json.verified, true);
       assert.equal(verified.json.user.verified, true);
-      assert.equal(verified.json.user.role, "trainer");
+      assert.equal(verified.json.user.role, "student");
       assert.equal(verified.json.message, "Email verified successfully! You can now sign in to your Roshani Technologies account.");
       assert.equal(extractCookie(verified.headers, "rt_session"), "");
 
       const dbAfterVerify = readDbFile();
       const lmsDirUser = dbAfterVerify.lms && dbAfterVerify.lms.users.find((u) => u.email === "verify@example.com");
       if (lmsDirUser) {
-        assert.equal(lmsDirUser.role, "Faculty");
+        assert.equal(lmsDirUser.role, "Student");
         assert.equal(lmsDirUser.status, "Verified");
       }
 
@@ -456,7 +456,7 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
         body: JSON.stringify({ action: "complete-email-verification", tokenHash: "valid-hash-123", type: "signup" }),
       });
       assert.equal(verified2.status, 200);
-      assert.equal(verified2.json.user.role, "guest");
+      assert.equal(verified2.json.user.role, "student");
       assert.equal(verified2.json.user.verified, true);
     } finally {
       global.fetch = origFetch;
