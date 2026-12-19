@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
-  <link rel="stylesheet" href="/css/extra.css?v=4">
+  <link rel="stylesheet" href="/css/extra.css?v=5">
   <link rel="stylesheet" href="/css/leadership.css?v=3">
   <link rel="stylesheet" href="/css/auth.css">
   <link rel="stylesheet" href="/css/specular-button.css">
@@ -28,7 +28,7 @@
   <script src="/js/modules.js" defer></script>
   <script src="/js/sections.js" defer></script>
   <script src="/js/gate.js?v=4" defer></script>
-  <script src="/js/main.js?v=5" defer></script>
+  <script src="/js/main.js?v=6" defer></script>
   <script src="/js/leadership.js" defer></script>
 </head>
 
@@ -882,6 +882,19 @@
         <button class="btn p" type="submit">Send</button>
         <div class="st"></div>
       </form>
+    </div>
+  </div>
+
+  <div class="tb-popup" id="toolboxPopup" role="dialog" aria-modal="true" aria-labelledby="tbPopupTitle" hidden>
+    <div class="tb-popup-card">
+      <button type="button" class="tb-popup-close" id="tbPopupClose" aria-label="Close toolbox popup">&times;</button>
+      <span class="tb-popup-badge">Interactive Toolbox</span>
+      <h3 id="tbPopupTitle">Tools that build careers.</h3>
+      <p>From AutoCAD and Revit to Grasshopper and CATIA &mdash; explore the software the industry runs on.</p>
+      <div class="tb-popup-actions">
+        <button type="button" class="btn p tb-popup-explore" id="tbPopupExplore">Explore &rarr;</button>
+        <button type="button" class="tb-popup-later" id="tbPopupLater">Maybe Later</button>
+      </div>
     </div>
   </div>
 

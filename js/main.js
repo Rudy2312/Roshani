@@ -1335,12 +1335,98 @@
     wake();
   }
 
+  function initToolboxPopup() {
+    const popup = $("#toolboxPopup");
+    const exploreBtn = $("#tbPopupExplore");
+    const closeBtn = $("#tbPopupClose");
+    const laterBtn = $("#tbPopupLater");
+    if (!popup || !exploreBtn) return;
+
+    const STORAGE_KEY = "rt_toolbox_popup_seen";
+    try {
+      if (sessionStorage.getItem(STORAGE_KEY) === "1") return;
+    } catch {}
+
+    let shown = false;
+    let delayTimer = null;
+
+    function markSeen() {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, "1");
+      } catch {}
+    }
+
+    function closePopup() {
+      popup.classList.remove("open");
+      markSeen();
+      setTimeout(() => {
+        if (!popup.classList.contains("open")) popup.hidden = true;
+      }, 320);
+    }
+
+    function isSafeToShow() {
+      const mainEl = $("#main");
+      const gateEl = $("#gate");
+      const mdEl = $("#md");
+      if (document.hidden) return false;
+      if (mainEl && mainEl.style.display === "none") return false;
+      if (gateEl && gateEl.classList.contains("open")) return false;
+      if (mdEl && mdEl.classList.contains("open")) return false;
+      return true;
+    }
+
+    function showPopup() {
+      if (shown) return;
+      if (!isSafeToShow()) {
+        delayTimer = setTimeout(showPopup, 3000);
+        return;
+      }
+      shown = true;
+      markSeen();
+      popup.hidden = false;
+      requestAnimationFrame(() => popup.classList.add("open"));
+    }
+
+    function goToToolbox() {
+      closePopup();
+      if (location.pathname !== "/" && RT.navigate) {
+        RT.navigate("/");
+      }
+      const pin = $("#tools-pin");
+      if (!pin) return;
+      requestAnimationFrame(() => {
+        const r = pin.getBoundingClientRect();
+        const pinTop = window.scrollY + r.top;
+        const span = Math.max(1, pin.offsetHeight - (window.innerHeight || 1));
+        const targetY = Math.round(pinTop + span * 0.21);
+        if (RT.wakeToolsShowcase) RT.wakeToolsShowcase();
+        window.scrollTo({ top: targetY, behavior: "smooth" });
+      });
+    }
+
+    exploreBtn.addEventListener("click", goToToolbox);
+    if (closeBtn) closeBtn.addEventListener("click", closePopup);
+    if (laterBtn) laterBtn.addEventListener("click", closePopup);
+    popup.addEventListener("click", (e) => {
+      if (e.target === popup) closePopup();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && popup.classList.contains("open")) closePopup();
+    });
+
+    delayTimer = setTimeout(showPopup, 30000);
+    window.addEventListener("beforeunload", () => {
+      if (delayTimer) clearTimeout(delayTimer);
+    });
+  }
+
   /* --------------------------------------------------------------------------
      Bootstrap
      -------------------------------------------------------------------------- */
   initMarquee();
   initHomeServiceTicker();
   initToolsShowcase();
+  initToolboxPopup();
   initCourses();
   initSections();
   initForms();
