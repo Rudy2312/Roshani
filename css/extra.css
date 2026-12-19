@@ -42,13 +42,6 @@ html[data-machine] #cv {
     width: min(92vw, 380px);
     margin: 0 auto 20px;
   }
-
-  #hero {
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: flex-start;
-    padding-top: 96px;
-  }
 }
 
 .mob-auth {
