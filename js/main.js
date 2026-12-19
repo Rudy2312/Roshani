@@ -1199,6 +1199,7 @@
 
     ticker.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.target && e.target.closest && e.target.closest("a, button")) return;
       isDragging = true;
       startX = e.clientX;
       startScroll = ticker.scrollLeft;
