@@ -1342,23 +1342,11 @@
     const laterBtn = $("#tbPopupLater");
     if (!popup || !exploreBtn) return;
 
-    const STORAGE_KEY = "rt_toolbox_popup_seen";
-    try {
-      if (sessionStorage.getItem(STORAGE_KEY) === "1") return;
-    } catch {}
-
     let shown = false;
     let delayTimer = null;
 
-    function markSeen() {
-      try {
-        sessionStorage.setItem(STORAGE_KEY, "1");
-      } catch {}
-    }
-
     function closePopup() {
       popup.classList.remove("open");
-      markSeen();
       setTimeout(() => {
         if (!popup.classList.contains("open")) popup.hidden = true;
       }, 320);
@@ -1382,7 +1370,6 @@
         return;
       }
       shown = true;
-      markSeen();
       popup.hidden = false;
       requestAnimationFrame(() => popup.classList.add("open"));
     }
