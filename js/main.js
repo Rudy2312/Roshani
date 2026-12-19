@@ -1047,41 +1047,154 @@
     const ticker = $(".home-service-ticker");
     if (!ticker) return;
 
+    const track = ticker.querySelector(".home-service-track");
+    const originalGroup = track && track.querySelector(".home-service-group");
+    if (!track || !originalGroup) return;
+
     const carousel = ticker.closest(".home-service-carousel");
     const previousButton = carousel && carousel.querySelector(".home-service-arrow--prev");
     const nextButton = carousel && carousel.querySelector(".home-service-arrow--next");
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const makeCloneGroup = () => {
+      const clone = originalGroup.cloneNode(true);
+      clone.setAttribute("aria-hidden", "true");
+      clone.querySelectorAll("[tabindex]").forEach((el) => el.setAttribute("tabindex", "-1"));
+      return clone;
+    };
+
+    // Mount leading and trailing clones for seamless infinite wrapping in both directions
+    if (!track.dataset.infiniteReady) {
+      track.insertBefore(makeCloneGroup(), originalGroup);
+      track.appendChild(makeCloneGroup());
+      track.dataset.infiniteReady = "1";
+    }
+
+    let groupWidth = 0;
     let isDragging = false;
+    let isHovered = false;
+    let isFocused = false;
+    let isVisible = !("IntersectionObserver" in window);
+    let pauseAutoUntil = 0;
     let startX = 0;
     let startScroll = 0;
+    let rafId = 0;
+    let lastTime = 0;
+    let subPixelCarry = 0;
 
-    function updateArrowVisibility() {
-      const maxScroll = ticker.scrollWidth - ticker.clientWidth;
-      const canScroll = maxScroll > 1;
+    function measureGroup() {
+      const nextWidth = originalGroup.getBoundingClientRect().width;
+      if (nextWidth > 0) {
+        const hadWidth = groupWidth > 0;
+        groupWidth = nextWidth;
+        if (!hadWidth) {
+          ticker.scrollLeft = groupWidth;
+        }
+      }
+      const canScroll = groupWidth > ticker.clientWidth + 1;
+      if (previousButton) previousButton.hidden = !canScroll;
+      if (nextButton) nextButton.hidden = !canScroll;
+    }
 
-      if (previousButton) previousButton.hidden = !canScroll || ticker.scrollLeft <= 1;
-      if (nextButton) nextButton.hidden = !canScroll || maxScroll - ticker.scrollLeft <= 1;
+    function normalizeLoopScroll() {
+      if (groupWidth <= 0) return;
+      if (ticker.scrollLeft >= groupWidth * 2) {
+        ticker.scrollLeft -= groupWidth;
+      } else if (ticker.scrollLeft <= 1) {
+        ticker.scrollLeft += groupWidth;
+      }
     }
 
     function scrollByCard(direction) {
-      const card = ticker.querySelector(".home-service-card");
-      const group = ticker.querySelector(".home-service-group");
-      const gap = group ? parseFloat(getComputedStyle(group).columnGap) || 0 : 0;
+      normalizeLoopScroll();
+      const card = originalGroup.querySelector(".home-service-card");
+      const gap = parseFloat(getComputedStyle(originalGroup).columnGap) || 0;
       const distance = card ? card.getBoundingClientRect().width + gap : ticker.clientWidth * 0.8;
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      pauseAutoUntil = performance.now() + 900;
+      ticker.scrollBy({
+        left: direction * distance,
+        behavior: reducedMotionQuery.matches ? "auto" : "smooth",
+      });
+    }
 
-      ticker.scrollBy({ left: direction * distance, behavior: reducedMotion ? "auto" : "smooth" });
+    function tick(now) {
+      rafId = 0;
+      if (
+        document.hidden ||
+        !isVisible ||
+        isDragging ||
+        isHovered ||
+        isFocused ||
+        reducedMotionQuery.matches ||
+        groupWidth <= ticker.clientWidth + 1
+      ) {
+        lastTime = 0;
+        return;
+      }
+
+      if (now < pauseAutoUntil) {
+        lastTime = now;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      if (!lastTime) lastTime = now;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      subPixelCarry += dt * 42;
+      const step = Math.trunc(subPixelCarry);
+      if (step >= 1) {
+        subPixelCarry -= step;
+        ticker.scrollLeft += step;
+        normalizeLoopScroll();
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function wakeAutoScroll() {
+      if (!rafId && !reducedMotionQuery.matches && !document.hidden && isVisible) {
+        lastTime = 0;
+        rafId = requestAnimationFrame(tick);
+      }
     }
 
     if (previousButton) previousButton.addEventListener("click", () => scrollByCard(-1));
     if (nextButton) nextButton.addEventListener("click", () => scrollByCard(1));
-    ticker.addEventListener("scroll", updateArrowVisibility, { passive: true });
-    window.addEventListener("resize", updateArrowVisibility);
+    ticker.addEventListener("scroll", normalizeLoopScroll, { passive: true });
+    window.addEventListener("resize", measureGroup);
+    document.addEventListener("visibilitychange", wakeAutoScroll);
+
+    if (carousel) {
+      carousel.addEventListener("mouseenter", () => { isHovered = true; });
+      carousel.addEventListener("mouseleave", () => {
+        isHovered = false;
+        wakeAutoScroll();
+      });
+      carousel.addEventListener("focusin", () => { isFocused = true; });
+      carousel.addEventListener("focusout", (e) => {
+        if (!carousel.contains(e.relatedTarget)) {
+          isFocused = false;
+          wakeAutoScroll();
+        }
+      });
+    }
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          isVisible = Boolean(entries[0] && entries[0].isIntersecting);
+          if (isVisible) wakeAutoScroll();
+        },
+        { threshold: 0.05 }
+      );
+      io.observe(ticker);
+    }
 
     if (window.ResizeObserver) {
-      const resizeObserver = new ResizeObserver(updateArrowVisibility);
+      const resizeObserver = new ResizeObserver(measureGroup);
       resizeObserver.observe(ticker);
-      const track = ticker.querySelector(".home-service-track");
-      if (track) resizeObserver.observe(track);
+      resizeObserver.observe(originalGroup);
     }
 
     ticker.addEventListener("pointerdown", (e) => {
@@ -1098,7 +1211,9 @@
     ticker.addEventListener("pointermove", (e) => {
       if (!isDragging) return;
       ticker.scrollLeft = startScroll - (e.clientX - startX);
-      updateArrowVisibility();
+      normalizeLoopScroll();
+      startScroll = ticker.scrollLeft;
+      startX = e.clientX;
     });
 
     const endDrag = (e) => {
@@ -1108,11 +1223,13 @@
       if (e && ticker.releasePointerCapture) {
         try { ticker.releasePointerCapture(e.pointerId); } catch {}
       }
+      wakeAutoScroll();
     };
 
     ticker.addEventListener("pointerup", endDrag);
     ticker.addEventListener("pointercancel", endDrag);
-    updateArrowVisibility();
+    measureGroup();
+    wakeAutoScroll();
   }
 
   /* --------------------------------------------------------------------------
