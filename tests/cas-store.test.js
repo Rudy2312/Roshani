@@ -74,6 +74,10 @@ test("CAS RPC: initial seed, concurrent conflict, syncTables, bigint strings, an
     const seeded = await loadDb();
     assert.equal(remoteRow.version, "1");
     assert.equal(seeded.users.length, 1);
+    const seededBlogSlugs = new Set(seeded.blogs.map((blog) => blog.slug));
+    assert.ok(seededBlogSlugs.has("nata-training-institute-dream-big-excel-bigger"));
+    assert.ok(seededBlogSlugs.has("baroda-heritage-innovation-dreams"));
+    assert.equal(seededBlogSlugs.has("gate-preparation-and-practical-engineering-careers"), false);
 
     const dbA = await loadDb();
     const dbB = await loadDb();

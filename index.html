@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
-  <link rel="stylesheet" href="/css/extra.css?v=7">
+  <link rel="stylesheet" href="/css/extra.css?v=9">
   <link rel="stylesheet" href="/css/consultancy.css">
   <link rel="stylesheet" href="/css/leadership.css?v=3">
   <link rel="stylesheet" href="/css/auth.css">
@@ -29,7 +29,7 @@
   <script src="/js/modules.js" defer></script>
   <script src="/js/sections.js" defer></script>
   <script src="/js/gate.js?v=5" defer></script>
-  <script src="/js/main.js?v=7" defer></script>
+  <script src="/js/main.js?v=9" defer></script>
   <script src="/js/leadership.js" defer></script>
   <script src="/js/consultancy.js" defer></script>
 </head>
@@ -130,8 +130,6 @@
           <p class="big" id="big">Roshani Technologies Pvt. Ltd. is an All India distributor of engineering software
             solutions. We provide professional training, software solutions and engineering consultancy for CAD, BIM,
             CAM, CAE and related technologies.</p>
-          <p class="rv" style="color:var(--mu);margin-top:20px;max-width:60ch">Technology Park Roshani, near Karelibaug
-            Water Tank, Vadodara, Gujarat, India.</p>
           <div class="about-stats-card rv" aria-label="Roshani Technologies milestones">
             <div class="about-stat">
               <b data-count="34" data-suffix="+">0+</b>
@@ -666,16 +664,19 @@
       <div class="svc-tabs" id="svc-tabs" role="tablist" aria-label="Services">
         <button class="svc-tab" type="button" role="tab" id="svc-tab-software" data-svc="software"
           aria-controls="svc-panel-software" aria-selected="false" tabindex="-1">
+          <small aria-hidden="true">01</small>
           <h3>Software Solutions</h3>
           <span>Licensed CAD, BIM and product design software</span>
         </button>
         <button class="svc-tab is-active" type="button" role="tab" id="svc-tab-training" data-svc="training"
           aria-controls="courses" aria-selected="true">
+          <small aria-hidden="true">02</small>
           <h3>Training / Courses</h3>
           <span>Professional CAD, BIM and product design training</span>
         </button>
         <button class="svc-tab" type="button" role="tab" id="svc-tab-consultancy" data-svc="consultancy"
           aria-controls="svc-panel-consultancy" aria-selected="false" tabindex="-1">
+          <small aria-hidden="true">03</small>
           <h3>Engineering Consultancy</h3>
           <span>Architecture, interior, structural and product design</span>
         </button>
@@ -867,19 +868,13 @@
         </div>
         <div class="course-carousel" id="course-carousel" role="region" aria-roledescription="carousel"
           aria-label="Training courses">
-          <button class="course-row-arrow course-row-arrow--prev" type="button" data-course-direction="-1"
-            aria-label="Previous courses" hidden>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
+          <div id="course-controls" hidden>
+            <button type="button" data-course-direction="-1" aria-label="Previous courses">&larr;</button>
+            <span id="course-position"></span>
+            <button type="button" data-course-direction="1" aria-label="Next courses">&rarr;</button>
+            <button type="button" id="course-toggle">Pause</button>
+          </div>
           <div class="grid" id="grid"></div>
-          <button class="course-row-arrow course-row-arrow--next" type="button" data-course-direction="1"
-            aria-label="Next courses" hidden>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
         </div>
       </div>
     </div>
@@ -1112,7 +1107,9 @@
       <div class="ft-column">
         <h2 class="ft-column-heading">Contact Us</h2>
         <ul class="ft-list ft-contact-list">
-          <li>Technology Park Roshani, near Karelibaug Water Tank, Vadodara, Gujarat, India</li>
+          <li><a href="https://www.google.com/maps/search/?api=1&amp;query=Technology+Park+Roshani%2C+near+Karelibaug+Water+Tank%2C+Vadodara%2C+Gujarat%2C+India"
+              target="_blank" rel="noopener noreferrer">Technology Park Roshani, near Karelibaug Water Tank, Vadodara,
+              Gujarat, India</a></li>
           <li><a href="mailto:roshani@roshani.net">roshani@roshani.net</a></li>
           <li><a href="tel:+919375805150">+91 93758 05150</a></li>
         </ul>
