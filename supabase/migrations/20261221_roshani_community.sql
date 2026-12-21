@@ -350,20 +350,18 @@ begin
   if v_prev_answer_id is not null and v_prev_answer_id <> p_answer_id then
     update public.community_answers set is_accepted = false where id = v_prev_answer_id;
     select author_id into v_prev_author from public.community_answers where id = v_prev_answer_id;
-    if v_prev_author is not null then
+    if v_prev_author is not null and v_prev_author <> v_q_author then
       insert into public.community_point_transactions (user_id, event_type, points, reference_id)
-      values (v_prev_author, 'accepted_answer_reversal', -25, 'answer:' || v_prev_answer_id)
-      on conflict (user_id, event_type, reference_id) do nothing;
+      values (v_prev_author, 'accepted_answer_reversal', -25, 'answer:' || v_prev_answer_id || ':rev:' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
     end if;
   end if;
 
   update public.community_questions set accepted_answer_id = p_answer_id, updated_at = now() where id = p_question_id;
   update public.community_answers set is_accepted = true, updated_at = now() where id = p_answer_id;
 
-  if v_new_author <> v_q_author then
+  if v_new_author <> v_q_author and v_prev_answer_id is distinct from p_answer_id then
     insert into public.community_point_transactions (user_id, event_type, points, reference_id)
-    values (v_new_author, 'accepted_answer', 25, 'answer:' || p_answer_id)
-    on conflict (user_id, event_type, reference_id) do nothing;
+    values (v_new_author, 'accepted_answer', 25, 'answer:' || p_answer_id || ':acc:' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
   end if;
 
   return jsonb_build_object('ok', true, 'accepted_answer_id', p_answer_id);
@@ -508,6 +506,8 @@ grant execute on function public.community_submit_quiz_attempt(text, bigint, jso
 
 alter table public.community_questions add column if not exists client_request_id text null;
 alter table public.community_answers add column if not exists client_request_id text null;
+create unique index if not exists community_questions_author_req_uidx on public.community_questions (author_id, client_request_id) where client_request_id is not null;
+create unique index if not exists community_answers_author_req_uidx on public.community_answers (author_id, client_request_id) where client_request_id is not null;
 
 drop function if exists public.community_create_question(text, text, text, text, text[]);
 create or replace function public.community_create_question(
@@ -525,12 +525,15 @@ set search_path = public
 as $$
 declare
   v_q record;
+  v_cat text := coalesce(nullif(trim(p_category), ''), 'General');
+  v_tags text[] := coalesce(p_tags, '{}');
 begin
   if p_client_request_id is not null then
+    perform pg_advisory_xact_lock(hashtext('q:' || p_author_id || ':' || p_client_request_id));
     select * into v_q from public.community_questions
     where author_id = p_author_id and client_request_id = p_client_request_id;
     if v_q.id is not null then
-      if v_q.title <> p_title or v_q.description <> p_description then
+      if v_q.title <> p_title or v_q.description <> p_description or v_q.category <> v_cat or v_q.tags <> v_tags then
         raise exception 'Idempotency conflict: request ID already used with different payload';
       end if;
       return to_jsonb(v_q);
@@ -538,7 +541,7 @@ begin
   end if;
 
   insert into public.community_questions (author_id, title, description, category, tags, client_request_id)
-  values (p_author_id, p_title, p_description, coalesce(nullif(trim(p_category), ''), 'General'), coalesce(p_tags, '{}'), p_client_request_id)
+  values (p_author_id, p_title, p_description, v_cat, v_tags, p_client_request_id)
   returning * into v_q;
 
   insert into public.community_point_transactions (user_id, event_type, points, reference_id)
@@ -565,6 +568,7 @@ declare
   v_a record;
 begin
   if p_client_request_id is not null then
+    perform pg_advisory_xact_lock(hashtext('a:' || p_author_id || ':' || p_client_request_id));
     select * into v_a from public.community_answers
     where author_id = p_author_id and client_request_id = p_client_request_id;
     if v_a.id is not null then
