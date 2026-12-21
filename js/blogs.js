@@ -228,6 +228,25 @@
       return;
     }
 
+    let articleContent = article.content || "";
+    let watchLinkHtml = "";
+    if (article.slug === "baroda-heritage-innovation-dreams") {
+      articleContent = articleContent
+        .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F\u200D]/gu, "")
+        .replace(/\n\nWatch Now: https:\/\/www\.instagram\.com\/reel\/\S+/, "")
+        .replace(/[ \t]+\n/g, "\n")
+        .replace(/[ \t]+([,.;!?])/g, "$1")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+
+      const reelUrl = (article.sourceLinks || []).find((link) =>
+        /^https:\/\/www\.instagram\.com\/reel\/[A-Za-z0-9_-]+\/?(?:\?[^\s]*)?$/.test(link)
+      );
+      if (reelUrl) {
+        watchLinkHtml = `<p style="margin:24px 0"><a class="btn p" href="${escapeHtml(reelUrl)}" target="_blank" rel="noopener noreferrer">Watch Now →</a></p>`;
+      }
+    }
+
     const related = cachedBlogs
       .filter((b) => b.slug !== article.slug && (b.category === article.category || (b.tags || []).some((t) => (article.tags || []).includes(t))))
       .slice(0, 3);
@@ -267,7 +286,8 @@
         </div>
         <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(article.title)}">
         <p style="font-size:1.18rem;color:var(--mu);margin-bottom:24px">${escapeHtml(article.excerpt)}</p>
-        <div class="blog-prose">${escapeHtml(article.content)}</div>
+        <div class="blog-prose">${escapeHtml(articleContent)}</div>
+        ${watchLinkHtml}
         <div class="tp" style="margin-top:24px">${(article.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</div>
         ${relatedHtml}
       </article>
