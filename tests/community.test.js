@@ -1,8 +1,19 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createMockRes } = require("./setup");
 
 const handler = require("../api/community");
+
+function createMockRes() {
+  return {
+    statusCode: 200,
+    headers: {},
+    body: "",
+    setHeader(k, v) { this.headers[k] = v; },
+    writeHead(code, h) { this.statusCode = code; Object.assign(this.headers, h || {}); },
+    end(chunk) { if (chunk) this.body += chunk; },
+    json() { return JSON.parse(this.body || "{}"); },
+  };
+}
 
 test("Community API: returns 503 cleanly when Supabase is not configured", async () => {
   const prevUrl = process.env.SUPABASE_URL;
