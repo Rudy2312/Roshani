@@ -498,3 +498,65 @@ grant execute on function public.community_redeem_reward(text, bigint) to servic
 
 revoke all on function public.community_submit_quiz_attempt(text, bigint, jsonb) from public, anon, authenticated;
 grant execute on function public.community_submit_quiz_attempt(text, bigint, jsonb) to service_role;
+
+create or replace function public.community_create_question(
+  p_author_id text,
+  p_title text,
+  p_description text,
+  p_category text default 'General',
+  p_tags text[] default '{}'
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_q record;
+begin
+  insert into public.community_questions (author_id, title, description, category, tags)
+  values (p_author_id, p_title, p_description, coalesce(nullif(trim(p_category), ''), 'General'), coalesce(p_tags, '{}'))
+  returning * into v_q;
+
+  insert into public.community_point_transactions (user_id, event_type, points, reference_id)
+  values (p_author_id, 'ask_question', 10, 'question:' || v_q.id);
+
+  return to_jsonb(v_q);
+end;
+$$;
+
+create or replace function public.community_create_answer(
+  p_author_id text,
+  p_question_id bigint,
+  p_content text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_q_status text;
+  v_a record;
+begin
+  select status into v_q_status from public.community_questions where id = p_question_id;
+  if v_q_status is null or v_q_status <> 'published' then
+    raise exception 'Published question not found';
+  end if;
+
+  insert into public.community_answers (question_id, author_id, content)
+  values (p_question_id, p_author_id, p_content)
+  returning * into v_a;
+
+  insert into public.community_point_transactions (user_id, event_type, points, reference_id)
+  values (p_author_id, 'post_answer', 5, 'answer:' || v_a.id);
+
+  return to_jsonb(v_a);
+end;
+$$;
+
+revoke all on function public.community_create_question(text, text, text, text, text[]) from public, anon, authenticated;
+grant execute on function public.community_create_question(text, text, text, text, text[]) to service_role;
+
+revoke all on function public.community_create_answer(text, bigint, text) from public, anon, authenticated;
+grant execute on function public.community_create_answer(text, bigint, text) to service_role;

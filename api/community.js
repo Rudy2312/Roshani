@@ -14,17 +14,23 @@ function isSupabaseConfigured() {
 
 async function supabaseRequest(path, options = {}) {
   const cfg = getSupabaseConfig();
-  const res = await fetch(`${cfg.baseUrl}${path}`, {
-    ...options,
-    headers: {
-      apikey: cfg.secret,
-      Authorization: `Bearer ${cfg.secret}`,
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    },
-  });
-  const data = await res.json().catch(() => null);
-  return { status: res.status, data };
+  try {
+    const res = await fetch(`${cfg.baseUrl}${path}`, {
+      ...options,
+      headers: {
+        apikey: cfg.secret,
+        Authorization: `Bearer ${cfg.secret}`,
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      },
+    });
+    const data = await res.json().catch(() => null);
+    return { status: res.status, data };
+  } catch {
+    const err = new Error("Database service unavailable.");
+    err.status = 502;
+    throw err;
+  }
 }
 
 async function rpc(name, params) {
@@ -51,10 +57,27 @@ module.exports = async function handler(req, res) {
     const resource = url.searchParams.get("resource") || "questions";
 
     if (resource === "questions") {
+      const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit")) || 20));
+      const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
       const { status, data } = await supabaseRequest(
-        "/rest/v1/community_questions?status=eq.published&order=created_at.desc&select=id,author_id,title,description,category,tags,status,accepted_answer_id,created_at,updated_at"
+        `/rest/v1/community_questions?status=eq.published&order=created_at.desc&limit=${limit}&offset=${offset}&select=id,author_id,title,description,category,tags,status,accepted_answer_id,created_at,updated_at`
       );
-      return sendJson(res, status === 200 ? 200 : 500, { questions: Array.isArray(data) ? data : [] });
+      return sendJson(res, status === 200 ? 200 : 500, { questions: Array.isArray(data) ? data : [], limit, offset });
+    }
+
+    if (resource === "question") {
+      const id = Number(url.searchParams.get("id"));
+      if (!Number.isInteger(id) || id <= 0) return sendJson(res, 400, { error: "Valid question id is required." });
+      const { status, data } = await supabaseRequest(
+        `/rest/v1/community_questions?id=eq.${id}&status=eq.published&select=id,author_id,title,description,category,tags,status,accepted_answer_id,created_at,updated_at`
+      );
+      if (status !== 200 || !Array.isArray(data) || !data[0]) {
+        return sendJson(res, 404, { error: "Question not found." });
+      }
+      const { data: answers } = await supabaseRequest(
+        `/rest/v1/community_answers?question_id=eq.${id}&order=is_accepted.desc,created_at.asc&select=id,question_id,author_id,content,is_accepted,created_at,updated_at`
+      );
+      return sendJson(res, 200, { question: data[0], answers: Array.isArray(answers) ? answers : [] });
     }
 
     if (resource === "quizzes") {
@@ -122,19 +145,14 @@ module.exports = async function handler(req, res) {
       if (title.length < 5 || description.length < 10) {
         return sendJson(res, 400, { error: "Title (min 5) and description (min 10) are required." });
       }
-      const { status, data } = await supabaseRequest("/rest/v1/community_questions", {
-        method: "POST",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ author_id: user.id, title, description, category, tags }),
+      const question = await rpc("community_create_question", {
+        p_author_id: user.id,
+        p_title: title,
+        p_description: description,
+        p_category: category,
+        p_tags: tags,
       });
-      if (status < 200 || status >= 300 || !Array.isArray(data) || !data[0]) {
-        return sendJson(res, 500, { error: "Failed to create question." });
-      }
-      await supabaseRequest("/rest/v1/community_point_transactions", {
-        method: "POST",
-        body: JSON.stringify({ user_id: user.id, event_type: "ask_question", points: 10, reference_id: `question:${data[0].id}` }),
-      });
-      return sendJson(res, 201, { question: data[0] });
+      return sendJson(res, 201, { question });
     }
 
     if (action === "answer") {
@@ -143,19 +161,32 @@ module.exports = async function handler(req, res) {
       if (!Number.isInteger(questionId) || questionId <= 0 || content.length < 2) {
         return sendJson(res, 400, { error: "Valid questionId and answer content are required." });
       }
-      const { status, data } = await supabaseRequest("/rest/v1/community_answers", {
-        method: "POST",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ question_id: questionId, author_id: user.id, content }),
+      const answer = await rpc("community_create_answer", {
+        p_author_id: user.id,
+        p_question_id: questionId,
+        p_content: content,
       });
-      if (status < 200 || status >= 300 || !Array.isArray(data) || !data[0]) {
-        return sendJson(res, 500, { error: "Failed to post answer." });
+      return sendJson(res, 201, { answer });
+    }
+
+    if (action === "bookmark" || action === "unbookmark") {
+      const questionId = Number(body.questionId);
+      if (!Number.isInteger(questionId) || questionId <= 0) {
+        return sendJson(res, 400, { error: "Valid questionId is required." });
       }
-      await supabaseRequest("/rest/v1/community_point_transactions", {
-        method: "POST",
-        body: JSON.stringify({ user_id: user.id, event_type: "post_answer", points: 5, reference_id: `answer:${data[0].id}` }),
-      });
-      return sendJson(res, 201, { answer: data[0] });
+      if (action === "bookmark") {
+        await supabaseRequest("/rest/v1/community_bookmarks?on_conflict=user_id,question_id", {
+          method: "POST",
+          headers: { Prefer: "resolution=ignore-duplicates" },
+          body: JSON.stringify({ user_id: user.id, question_id: questionId }),
+        });
+      } else {
+        await supabaseRequest(
+          `/rest/v1/community_bookmarks?user_id=eq.${encodeURIComponent(user.id)}&question_id=eq.${questionId}`,
+          { method: "DELETE" }
+        );
+      }
+      return sendJson(res, 200, { ok: true, bookmarked: action === "bookmark" });
     }
 
     if (action === "vote") {
@@ -211,10 +242,14 @@ module.exports = async function handler(req, res) {
       if (!Number.isInteger(questionId) || !["published", "hidden", "closed"].includes(nextStatus)) {
         return sendJson(res, 400, { error: "Invalid moderation parameters." });
       }
-      await supabaseRequest(`/rest/v1/community_questions?id=eq.${questionId}`, {
+      const { status, data } = await supabaseRequest(`/rest/v1/community_questions?id=eq.${questionId}`, {
         method: "PATCH",
+        headers: { Prefer: "return=representation" },
         body: JSON.stringify({ status: nextStatus, updated_at: new Date().toISOString() }),
       });
+      if (status < 200 || status >= 300 || !Array.isArray(data) || !data[0]) {
+        return sendJson(res, 404, { error: "Question not found." });
+      }
       return sendJson(res, 200, { ok: true, questionId, status: nextStatus });
     }
 
