@@ -1,0 +1,64 @@
+.ss-wrap {
+  --brick: #a34830;
+  --soft: #59534a;
+  margin-top: 30px;
+}
+.ss-wrap section { padding: clamp(34px,5vw,64px) 0 0; }
+.ss-wrap h3 { font-size: clamp(2.35rem,5vw,4.3rem); letter-spacing: -.055em; }
+.ss-wrap h4 { margin: 0 0 16px; font-size: clamp(1.65rem,3vw,2.5rem); line-height: 1.1; letter-spacing: -.04em; }
+.ss-wrap h5 { font-size: 1.24rem; line-height: 1.18; margin: 10px 0; }
+.ss-wrap p { color: var(--soft); line-height: 1.6; max-width: 72ch; }
+.ss-hero, .ss-wrap article { background: var(--card); border: 1px solid var(--ln); border-radius: 18px; overflow: hidden; }
+.ss-hero { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 26px; padding: clamp(20px,4vw,48px); }
+.ss-hero > img { width: 100%; border-radius: 14px; }
+.ss-hero strong { display: block; color: var(--brick); margin-top: 14px; }
+.ss-actions,.ss-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.ss-wrap .btn.p { background: var(--brick); }
+.ss-actions .btn + .btn { background: var(--card); color: var(--brick); border-color: var(--ln); }
+.ss-grid, .ss-tiles { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
+.ss-picture { aspect-ratio: 2 / 1; overflow: hidden; }
+.ss-picture img { width: 100%; height: 100%; object-fit: cover; }
+.ss-body { padding: clamp(16px,2vw,26px); }
+.ss-wrap svg { width: 28px; height: 28px; fill: none; stroke: var(--brick); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ss-body ul { padding-left: 1.15em; line-height: 1.65; color: var(--soft); }
+.ss-body li::marker { color: var(--brick); }
+.ss-body a, .ss-body summary { color: var(--brick); font-weight: 600; }
+.ss-body details { margin: 16px 0; }
+.ss-body summary { cursor: pointer; }
+#ss-search { width: 100%; padding: 14px 18px; border-radius: 12px; border: 1px solid var(--ln); background: var(--card); font: inherit; }
+#ss-catalogue { scroll-margin-top: 85px; }
+.ss-filters { margin-top: 16px; }
+.ss-filters button { border-radius: 24px; padding: 9px 16px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--ln); cursor: pointer; }
+.ss-filters [aria-pressed=true] { background: var(--brick); color: white; }
+.ss-product img { display: block; width: 100%; height: 110px; object-fit: contain; margin-bottom: 18px; }
+.ss-product small { color: var(--brick); font-weight: bold; }
+#ss-more { margin-top: 18px; }
+#ss-more[hidden] { display: none; }
+.ss-tiles { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.ss-tiles article { padding: 22px 14px; text-align: center; }
+.ss-tiles strong { display: block; margin-top: 10px; }
+.ss-tiles p { margin-bottom: 0; }
+.ss-steps { display: flex; gap: 3px; list-style: none; padding: 0; }
+.ss-steps li { flex: 1; display: grid; align-content: center; justify-items: center; text-align: center; gap: 6px; background: var(--brick); color: white; padding: 20px 16px; clip-path: polygon(0 0,92% 0,100% 50%,92% 100%,0 100%,8% 50%); }
+.ss-steps svg { stroke: white; }
+.ss-wrap .ss-banner { margin-top: 44px; border-radius: 18px; padding: clamp(25px,4vw,52px); color: white; background: linear-gradient(90deg,#923e29 35%,#923e29db 74%,#923e298a),url('/assets/images/hero-arch-cad.webp') right center / cover; }
+.ss-banner p { color: white; }
+.ss-banner .btn.p { background: var(--card); color: var(--brick); }
+@media (max-width: 960px) {
+  .ss-grid,.ss-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 700px) {
+  .ss-hero,.ss-grid { grid-template-columns: 1fr; }
+  .ss-steps { flex-direction: column; }
+  .ss-steps li { display: flex; align-items: center; gap: 10px; clip-path: none; padding: 12px 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ss-picture img,.ss-wrap article { transition: transform .25s ease; }
+  .ss-wrap article:hover { transform: translateY(-3px); }
+  .ss-wrap article:hover .ss-picture img { transform: scale(1.035); }
+  .ss-product { animation: ss-enter .25s ease; }
+  @supports (animation-timeline: view()) {
+    .ss-wrap section > h4 { animation: ss-enter linear both; animation-timeline: view(); animation-range: entry 0% entry 75%; }
+  }
+  @keyframes ss-enter { from { opacity: .4; translate: 0 6px; } }
+}
