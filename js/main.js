@@ -451,15 +451,24 @@
         .map((x, i) => `<button class="chip" data-x="${i}">${x[0]}</button>`)
         .join("");
 
+      const prefersReducedMotion =
+        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
       function selectExpertise(idx) {
         $$("#xt .chip").forEach((c, j) => c.classList.toggle("a", j === idx));
         $("#xtx").innerHTML = `<h3 style="font-size:1.8rem;margin-bottom:14px">${expertiseTabs[idx][0]}</h3><p style="color:var(--mu);max-width:44ch">${expertiseTabs[idx][1]}</p>`;
         $("#xl").textContent = expertiseTabs[idx][3];
         const target = expertiseTabs[idx][2];
+        const numEl = $("#xn");
+        if (!numEl) return;
+        if (prefersReducedMotion) {
+          numEl.textContent = target;
+          return;
+        }
         const t0 = performance.now();
         function animateNum(t) {
           const p = Math.min(1, (t - t0) / 900);
-          $("#xn").textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+          numEl.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
           if (p < 1) requestAnimationFrame(animateNum);
         }
         requestAnimationFrame(animateNum);
@@ -478,6 +487,71 @@
         }
       }).observe($("#xn"));
     }
+
+    function initStatCounters() {
+      const candidates = $$(".home-stat-num, [data-count], [data-target], [data-n], .stat-num, .stat-value, .counter-value");
+      if (!candidates.length) return;
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      function parseTarget(el) {
+        const raw = (el.dataset.count || el.dataset.target || el.dataset.n || el.textContent || "").trim();
+        const m = raw.match(/^([^\d-]*)(-?[\d,]+(?:\.\d+)?)(.*)$/);
+        if (!m) return null;
+        const numStr = m[2].replace(/,/g, "");
+        const value = parseFloat(numStr);
+        if (!Number.isFinite(value)) return null;
+        const decimals = (numStr.split(".")[1] || "").length;
+        const hasCommas = m[2].includes(",");
+        return { prefix: m[1], value, suffix: m[3], decimals, hasCommas, raw };
+      }
+
+      function formatValue(val, spec) {
+        const fixed = spec.decimals > 0 ? val.toFixed(spec.decimals) : String(Math.round(val));
+        if (!spec.hasCommas) return `${spec.prefix}${fixed}${spec.suffix}`;
+        const [intPart, decPart] = fixed.split(".");
+        const formatted = Number(intPart).toLocaleString("en-IN");
+        return `${spec.prefix}${decPart !== undefined ? `${formatted}.${decPart}` : formatted}${spec.suffix}`;
+      }
+
+      function animateCounter(el) {
+        if (el.dataset.counted === "1") return;
+        const spec = parseTarget(el);
+        if (!spec) return;
+        el.dataset.counted = "1";
+        if (reduced) {
+          el.textContent = spec.raw;
+          return;
+        }
+        const duration = Math.max(300, Number(el.dataset.duration) || 1600);
+        const t0 = performance.now();
+        el.textContent = formatValue(0, spec);
+        function step(now) {
+          const p = Math.min(1, (now - t0) / duration);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = p < 1 ? formatValue(spec.value * eased, spec) : spec.raw;
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      if (!("IntersectionObserver" in window)) {
+        candidates.forEach(animateCounter);
+        return;
+      }
+
+      const io = new IntersectionObserver(
+        (entries, obs) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            animateCounter(entry.target);
+            obs.unobserve(entry.target);
+          });
+        },
+        { threshold: 0.2 }
+      );
+      candidates.forEach((el) => io.observe(el));
+    }
+    initStatCounters();
 
     const kf = $("#kf");
     if (kf) {
