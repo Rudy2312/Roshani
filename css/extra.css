@@ -2651,3 +2651,121 @@ h2.mh-gradient {
     justify-content: center;
   }
 }
+
+/* Services page – three selector boxes */
+.svc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 36px 0 8px;
+}
+
+.svc-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 8px;
+  min-height: 140px;
+  padding: 26px 24px;
+  border: 1px solid var(--ln);
+  border-radius: 18px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
+}
+
+.svc-tab h3 {
+  font-size: 1.35rem;
+  margin: 0;
+}
+
+.svc-tab span {
+  color: var(--mu);
+  font-size: 0.92rem;
+}
+
+.svc-tab:hover,
+.svc-tab:focus-visible {
+  transform: translateY(-4px);
+  border-color: var(--or);
+  box-shadow: 0 14px 28px -22px rgba(17, 24, 39, 0.45);
+}
+
+.svc-tab.is-active {
+  border-color: var(--or);
+  box-shadow: 0 0 0 1px var(--or), 0 14px 28px -22px rgba(17, 24, 39, 0.45);
+}
+
+.svc-panel[hidden] {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .svc-tabs {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .svc-tab {
+    min-height: 0;
+    padding: 20px;
+  }
+}
+
+/* Courses: every course in one slowly rotating row */
+.course-row {
+  display: block;
+  overflow: hidden;
+  padding-block: 16px 22px;
+  margin-block: -16px -10px;
+}
+
+.course-row .cm-track {
+  display: flex;
+  width: max-content;
+  animation: course-row-scroll var(--cm-dur, 150s) linear infinite;
+  will-change: transform;
+}
+
+.course-row:hover .cm-track,
+.course-row:focus-within .cm-track {
+  animation-play-state: paused;
+}
+
+.course-row .cm-group {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 20px;
+  padding-right: 20px;
+}
+
+.course-row .cc {
+  flex: 0 0 clamp(280px, 26vw, 330px);
+}
+
+.course-row--static {
+  overflow: visible;
+}
+
+@keyframes course-row-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-row {
+    overflow-x: auto;
+  }
+
+  .course-row .cm-track {
+    animation: none;
+  }
+
+  .course-row .cm-group[aria-hidden="true"] {
+    display: none;
+  }
+}

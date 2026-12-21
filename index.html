@@ -588,12 +588,42 @@
       <div class="eyebrow">Services &amp; Training</div>
       <h2>Engineering services and training programmes.</h2>
 
-      <div class="svc-part">
-        <div class="eyebrow" style="margin-top:36px">Engineering and Technology Services</div>
-        <div class="sv" id="sv" role="region" aria-label="Engineering and technology services"></div>
+      <div class="svc-tabs" id="svc-tabs" role="tablist" aria-label="Services">
+        <button class="svc-tab" type="button" role="tab" id="svc-tab-software" data-svc="software"
+          aria-controls="svc-panel-software" aria-selected="false" tabindex="-1">
+          <h3>Software Solutions</h3>
+          <span>Licensed CAD, BIM and product design software</span>
+        </button>
+        <button class="svc-tab is-active" type="button" role="tab" id="svc-tab-training" data-svc="training"
+          aria-controls="courses" aria-selected="true">
+          <h3>Training / Courses</h3>
+          <span>Professional CAD, BIM and product design training</span>
+        </button>
+        <button class="svc-tab" type="button" role="tab" id="svc-tab-consultancy" data-svc="consultancy"
+          aria-controls="svc-panel-consultancy" aria-selected="false" tabindex="-1">
+          <h3>Engineering Consultancy</h3>
+          <span>Architecture, interior, structural and product design</span>
+        </button>
       </div>
 
-      <div class="svc-part" id="courses">
+      <div class="svc-part svc-panel" id="svc-panel-software" role="tabpanel" aria-labelledby="svc-tab-software" hidden>
+        <h3 style="font-size:clamp(1.6rem,3.6vw,2.6rem);margin-bottom:10px">Software Solutions</h3>
+        <p style="color:var(--mu);max-width:58ch;margin:0 0 18px">Licensed CAD, BIM and product design software
+          tailored for engineering offices, studios and educational labs.</p>
+        <p><a class="btn p" href="/contact?enquiry=service&amp;service=software-solutions" data-route="/contact"
+            data-service-slug="software-solutions">Enquire Now</a></p>
+      </div>
+
+      <div class="svc-part svc-panel" id="svc-panel-consultancy" role="tabpanel" aria-labelledby="svc-tab-consultancy" hidden>
+        <h3 style="font-size:clamp(1.6rem,3.6vw,2.6rem);margin-bottom:10px">Engineering Consultancy</h3>
+        <p style="color:var(--mu);max-width:58ch;margin:0 0 18px">Technical consultancy covering architectural
+          planning, interior detailing, structural modelling, BIM coordination and product design support.</p>
+        <p><a class="btn p" href="/contact?enquiry=service&amp;service=architecture-interior-structural-consultancy"
+            data-route="/contact"
+            data-service-slug="architecture-interior-structural-consultancy">Enquire Now</a></p>
+      </div>
+
+      <div class="svc-part svc-panel" id="courses" role="tabpanel" aria-labelledby="svc-tab-training">
         <div class="eyebrow" style="margin-top:56px">Explore Our Professional Training Courses</div>
         <h3 style="font-size:clamp(1.6rem,3.6vw,2.6rem);margin-bottom:10px">Discover our training programmes, Select a
           course to explore.</h3>
