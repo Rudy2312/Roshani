@@ -52,7 +52,8 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 503, { error: "Community backend requires Supabase configuration." });
   }
 
-  if (req.method === "GET") {
+  try {
+    if (req.method === "GET") {
     const url = new URL(req.url, "http://localhost");
     const resource = url.searchParams.get("resource") || "questions";
 
@@ -107,6 +108,9 @@ module.exports = async function handler(req, res) {
 
     return sendJson(res, 400, { error: "Unknown resource." });
   }
+  } catch (err) {
+    return sendJson(res, err.status || 502, { error: err.message || "Database service unavailable." });
+  }
 
   if (req.method !== "POST") {
     return sendJson(res, 405, { error: "Method not allowed." });
@@ -117,7 +121,7 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 403, { error: originCheck.error || "Forbidden origin." });
   }
 
-  const rl = checkRateLimit(req, "community:write", 60, 60_000);
+  const rl = checkRateLimit(req, res, { keyPrefix: "community:write", max: 60, windowMs: 60_000 });
   if (!rl.allowed) {
     return sendJson(res, 429, { error: "Too many requests. Please slow down." });
   }
