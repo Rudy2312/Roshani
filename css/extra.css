@@ -3062,7 +3062,9 @@ h2.mh-gradient {
   border-radius: 18px;
   background: #18382B;
   color: #fff;
-  transition: flex 0.55s cubic-bezier(0.2, 0.75, 0.25, 1), border-color 0.25s, box-shadow 0.25s;
+  contain: layout paint;
+  will-change: flex-grow;
+  transition: flex 0.38s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s;
 }
 
 .q-card:nth-child(2) {
@@ -3086,11 +3088,6 @@ h2.mh-gradient {
   background-position: center;
   background-size: cover;
   content: "";
-  transition: transform 0.7s cubic-bezier(0.2, 0.75, 0.25, 1), filter 0.4s;
-}
-
-.q-card:hover::before {
-  transform: scale(1.035);
 }
 
 .q-card:hover {
