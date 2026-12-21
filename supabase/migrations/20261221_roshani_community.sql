@@ -265,23 +265,21 @@ begin
   where user_id = p_user_id and target_type = p_target_type and target_id = p_target_id
   for update;
 
-  v_ref := p_target_type || ':' || p_target_id || ':voter:' || p_user_id;
+  v_ref := p_target_type || ':' || p_target_id || ':voter:' || p_user_id || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS');
 
   if v_prev is null then
     insert into public.community_votes (user_id, target_type, target_id, value)
     values (p_user_id, p_target_type, p_target_id, p_value);
     if p_value = 1 then
       insert into public.community_point_transactions (user_id, event_type, points, reference_id)
-      values (v_author_id, 'upvote_received', 2, v_ref)
-      on conflict (user_id, event_type, reference_id) do nothing;
+      values (v_author_id, 'upvote_received', 2, v_ref);
     end if;
   elsif v_prev = p_value then
     delete from public.community_votes
     where user_id = p_user_id and target_type = p_target_type and target_id = p_target_id;
     if p_value = 1 then
       insert into public.community_point_transactions (user_id, event_type, points, reference_id)
-      values (v_author_id, 'upvote_reversal', -2, v_ref || ':rev')
-      on conflict (user_id, event_type, reference_id) do nothing;
+      values (v_author_id, 'upvote_reversal', -2, v_ref || ':rev');
     end if;
   else
     update public.community_votes
@@ -289,12 +287,10 @@ begin
     where user_id = p_user_id and target_type = p_target_type and target_id = p_target_id;
     if v_prev = 1 and p_value = -1 then
       insert into public.community_point_transactions (user_id, event_type, points, reference_id)
-      values (v_author_id, 'upvote_reversal', -2, v_ref || ':flip')
-      on conflict (user_id, event_type, reference_id) do nothing;
+      values (v_author_id, 'upvote_reversal', -2, v_ref || ':flip');
     elsif v_prev = -1 and p_value = 1 then
       insert into public.community_point_transactions (user_id, event_type, points, reference_id)
-      values (v_author_id, 'upvote_received', 2, v_ref)
-      on conflict (user_id, event_type, reference_id) do nothing;
+      values (v_author_id, 'upvote_received', 2, v_ref);
     end if;
   end if;
 
@@ -302,9 +298,9 @@ begin
 end;
 $$;
 
+drop function if exists public.community_accept_answer(text, boolean, bigint, bigint);
 create or replace function public.community_accept_answer(
   p_actor_id text,
-  p_is_admin boolean,
   p_question_id bigint,
   p_answer_id bigint
 )
@@ -314,11 +310,16 @@ security definer
 set search_path = public
 as $$
 declare
+  v_actor_role text;
+  v_is_admin boolean := false;
   v_q_author text;
   v_prev_answer_id bigint;
   v_prev_author text;
   v_new_author text;
 begin
+  select role into v_actor_role from public.roshani_users where id = p_actor_id;
+  v_is_admin := (v_actor_role = 'admin');
+
   select author_id, accepted_answer_id
   into v_q_author, v_prev_answer_id
   from public.community_questions
@@ -328,7 +329,7 @@ begin
   if v_q_author is null then
     raise exception 'Question not found';
   end if;
-  if not p_is_admin and v_q_author <> p_actor_id then
+  if not v_is_admin and v_q_author <> p_actor_id then
     raise exception 'Only the question author or an admin can accept an answer';
   end if;
 
@@ -414,3 +415,86 @@ begin
   );
 end;
 $$;
+
+create or replace function public.community_submit_quiz_attempt(
+  p_user_id text,
+  p_quiz_id bigint,
+  p_answers jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_total integer := 0;
+  v_score integer := 0;
+  v_points integer := 0;
+  v_attempt_id bigint;
+begin
+  if not exists (select 1 from public.community_quizzes where id = p_quiz_id and is_active = true) then
+    raise exception 'Quiz is unavailable';
+  end if;
+
+  select count(*)::integer into v_total
+  from public.community_quiz_questions
+  where quiz_id = p_quiz_id;
+
+  if v_total <= 0 then
+    raise exception 'Quiz has no questions';
+  end if;
+
+  select count(*)::integer into v_score
+  from public.community_quiz_questions q
+  join public.community_quiz_options o on o.question_id = q.id
+  where q.quiz_id = p_quiz_id
+    and o.is_correct = true
+    and (p_answers ->> q.id::text)::bigint = o.id;
+
+  v_points := 5 + (v_score * 2);
+
+  insert into public.community_quiz_attempts (user_id, quiz_id, score, total_questions, points_awarded)
+  values (p_user_id, p_quiz_id, v_score, v_total, v_points)
+  on conflict (user_id, quiz_id) do nothing
+  returning id into v_attempt_id;
+
+  if v_attempt_id is null then
+    raise exception 'Quiz already attempted by this user';
+  end if;
+
+  insert into public.community_point_transactions (user_id, event_type, points, reference_id)
+  values (p_user_id, 'quiz_completion', 5, 'quiz:' || p_quiz_id);
+
+  if v_score > 0 then
+    insert into public.community_point_transactions (user_id, event_type, points, reference_id)
+    values (p_user_id, 'quiz_correct', v_score * 2, 'quiz:' || p_quiz_id);
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'score', v_score,
+    'total_questions', v_total,
+    'points_awarded', v_points,
+    'balance', public.community_get_balance(p_user_id)
+  );
+end;
+$$;
+
+-- Restrict SECURITY DEFINER RPC execution strictly to service_role
+revoke all on function public.community_get_balance(text) from public, anon, authenticated;
+grant execute on function public.community_get_balance(text) to service_role;
+
+revoke all on function public.community_award_welcome_bonus(text) from public, anon, authenticated;
+grant execute on function public.community_award_welcome_bonus(text) to service_role;
+
+revoke all on function public.community_cast_vote(text, text, bigint, smallint) from public, anon, authenticated;
+grant execute on function public.community_cast_vote(text, text, bigint, smallint) to service_role;
+
+revoke all on function public.community_accept_answer(text, bigint, bigint) from public, anon, authenticated;
+grant execute on function public.community_accept_answer(text, bigint, bigint) to service_role;
+
+revoke all on function public.community_redeem_reward(text, bigint) from public, anon, authenticated;
+grant execute on function public.community_redeem_reward(text, bigint) to service_role;
+
+revoke all on function public.community_submit_quiz_attempt(text, bigint, jsonb) from public, anon, authenticated;
+grant execute on function public.community_submit_quiz_attempt(text, bigint, jsonb) to service_role;
