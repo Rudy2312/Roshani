@@ -164,6 +164,8 @@
     if (sortMode === "z") list.sort((a, b) => b[1].localeCompare(a[1]));
 
     countEl.textContent = `${list.length} of ${COURSES.length} courses`;
+    const carousel = gridEl.closest("#course-carousel");
+    const courseArrows = carousel ? carousel.querySelectorAll(".course-row-arrow") : [];
 
     const cardHtml = (c) => {
       const imgBase = (RT.COURSE_IMAGES && RT.COURSE_IMAGES[c[0]]
@@ -199,16 +201,19 @@
 
     const COURSE_ROW_SPEED = 45;
     if (!list.length) {
+      courseArrows.forEach((button) => { button.hidden = true; });
       gridEl.className = "grid";
       gridEl.innerHTML = '<p style="color:var(--mu)">No matching courses.</p>';
       return;
     }
     const cards = list.map(cardHtml).join("");
     if (list.length < 4) {
+      courseArrows.forEach((button) => { button.hidden = true; });
       gridEl.className = "grid course-row course-row--static";
       gridEl.innerHTML = `<div class="cm-group">${cards}</div>`;
       return;
     }
+    courseArrows.forEach((button) => { button.hidden = false; });
     const dupCards = cards.replace(/<a /g, '<a tabindex="-1" ');
     gridEl.className = "grid course-row";
     gridEl.innerHTML = `<div class="cm-track"><div class="cm-group">${cards}</div><div class="cm-group" aria-hidden="true">${dupCards}</div></div>`;
@@ -365,6 +370,32 @@
 
     if ($("#q")) $("#q").oninput = renderCourses;
     if ($("#so")) $("#so").onchange = renderCourses;
+    const courseCarousel = $("#course-carousel");
+    if (courseCarousel) {
+      courseCarousel.addEventListener("click", (e) => {
+        const button = e.target.closest("[data-course-direction]");
+        if (!button || button.hidden) return;
+        const gridEl = $("#grid");
+        const track = gridEl && gridEl.querySelector(".cm-track");
+        const group = track && track.querySelector(".cm-group");
+        const firstCard = group && group.querySelector(".cc");
+        if (!gridEl || !firstCard) return;
+
+        const direction = Number(button.dataset.courseDirection);
+        const gap = parseFloat(getComputedStyle(group).gap) || 0;
+        const distance = firstCard.getBoundingClientRect().width + gap;
+        const animation = track.getAnimations()[0];
+        const duration = animation && animation.effect.getComputedTiming().duration;
+
+        if (animation && Number.isFinite(duration) && group.offsetWidth) {
+          const currentTime = Number(animation.currentTime) || 0;
+          const timeDelta = (duration * distance) / group.offsetWidth;
+          animation.currentTime = ((currentTime + direction * timeDelta) % duration + duration) % duration;
+        } else {
+          gridEl.scrollBy({ left: direction * distance, behavior: "smooth" });
+        }
+      });
+    }
     renderCourses();
 
   }
@@ -1462,10 +1493,61 @@
   }
 
   /* --------------------------------------------------------------------------
+     About Stats Count-Up Animation
+     -------------------------------------------------------------------------- */
+  function initAboutStats() {
+    const card = $(".about-stats-card");
+    if (!card) return;
+    const nums = Array.from(card.querySelectorAll("b[data-count]"));
+    if (!nums.length) return;
+
+    const formatVal = (el, val) => {
+      const suffix = el.dataset.suffix || "";
+      const str = el.dataset.comma === "1" ? Math.round(val).toLocaleString("en-US") : String(Math.round(val));
+      el.textContent = str + suffix;
+    };
+
+    const run = () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        nums.forEach((el) => formatVal(el, Number(el.dataset.count || 0)));
+        return;
+      }
+      const start = performance.now();
+      const duration = 1400;
+      const step = (now) => {
+        const p = Math.min((now - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        nums.forEach((el) => {
+          const target = Number(el.dataset.count || 0);
+          formatVal(el, target * eased);
+        });
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+
+    if ("IntersectionObserver" in window) {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            obs.disconnect();
+            run();
+          }
+        },
+        { threshold: 0.25 }
+      );
+      obs.observe(card);
+    } else {
+      run();
+    }
+  }
+
+  /* --------------------------------------------------------------------------
      Bootstrap
      -------------------------------------------------------------------------- */
   initMarquee();
   initHomeServiceTicker();
+  initAboutStats();
   initToolsShowcase();
   initToolboxPopup();
   initCourses();
