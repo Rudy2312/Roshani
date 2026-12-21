@@ -257,10 +257,12 @@ module.exports = async function handler(req, res) {
       }
       const cleanAnswers = {};
       for (const [qKey, optVal] of Object.entries(body.answers)) {
-        if (!/^[1-9]\d*$/.test(qKey) || typeof optVal !== "number" || !Number.isInteger(optVal) || optVal <= 0) {
+        const isNum = typeof optVal === "number" && Number.isInteger(optVal) && optVal > 0;
+        const isNumStr = typeof optVal === "string" && /^[1-9]\d*$/.test(optVal);
+        if (!/^[1-9]\d*$/.test(qKey) || (!isNum && !isNumStr)) {
           return sendJson(res, 400, { error: "All quiz answers must map positive integer question IDs to positive integer option IDs." });
         }
-        cleanAnswers[qKey] = optVal;
+        cleanAnswers[qKey] = Number(optVal);
       }
       const result = await rpc("community_submit_quiz_attempt", {
         p_user_id: user.id,

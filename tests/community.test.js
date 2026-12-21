@@ -204,7 +204,15 @@ test("Community API: quiz_submit validates answers object and option IDs (mocked
     const resOk = createMockRes();
     await handler(makeReq({ action: "quiz_submit", quizId: 1, answers: { "1": 10 } }), resOk);
     assert.equal(resOk.statusCode, 200);
-    assert.equal(rpcCalls, 1);
+
+    const resStr = createMockRes();
+    await handler(makeReq({ action: "quiz_submit", quizId: 1, answers: { "1": "10" } }), resStr);
+    assert.equal(resStr.statusCode, 200);
+
+    const resEmpty = createMockRes();
+    await handler(makeReq({ action: "quiz_submit", quizId: 1, answers: {} }), resEmpty);
+    assert.equal(resEmpty.statusCode, 200);
+    assert.equal(rpcCalls, 3);
   } finally {
     global.fetch = prevFetch;
     if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
