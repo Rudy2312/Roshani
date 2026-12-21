@@ -1474,6 +1474,18 @@
   if (RT.initBlogs) RT.initBlogs();
   RT.initEffects();
 
+  const qCards = $$(".q-grid .q-card");
+  if (qCards.length) {
+    qCards.forEach((card) => {
+      card.addEventListener("mouseenter", () => {
+        qCards.forEach((c) => {
+          if (c !== card) c.open = false;
+        });
+        card.open = true;
+      });
+    });
+  }
+
   // ── Cursor-gradient heading ─────────────────────────────────────────────
   (function initGradientHeading() {
     const el = document.querySelector(".mh-gradient");
