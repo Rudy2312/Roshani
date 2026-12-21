@@ -102,6 +102,10 @@ test("Community API: accept action validates answerId (mocked)", async () => {
       const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student" }] } }]);
       return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
     }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true });
+      return { status: 200, ok: true, json: async () => ({ applied: true }), text: async () => payload };
+    }
     return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
   };
 
