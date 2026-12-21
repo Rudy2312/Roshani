@@ -75,10 +75,13 @@ module.exports = async function handler(req, res) {
       if (status !== 200 || !Array.isArray(data) || !data[0]) {
         return sendJson(res, 404, { error: "Question not found." });
       }
-      const { data: answers } = await supabaseRequest(
+      const { status: ansStatus, data: answers } = await supabaseRequest(
         `/rest/v1/community_answers?question_id=eq.${id}&order=is_accepted.desc,created_at.asc&select=id,question_id,author_id,content,is_accepted,created_at,updated_at`
       );
-      return sendJson(res, 200, { question: data[0], answers: Array.isArray(answers) ? answers : [] });
+      if (ansStatus !== 200 || !Array.isArray(answers)) {
+        return sendJson(res, 502, { error: "Failed to load answers." });
+      }
+      return sendJson(res, 200, { question: data[0], answers });
     }
 
     if (resource === "quizzes") {
@@ -187,16 +190,28 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 400, { error: "Valid questionId is required." });
       }
       if (action === "bookmark") {
-        await supabaseRequest("/rest/v1/community_bookmarks?on_conflict=user_id,question_id", {
+        const { status: qStatus, data: qData } = await supabaseRequest(
+          `/rest/v1/community_questions?id=eq.${questionId}&status=eq.published&select=id`
+        );
+        if (qStatus !== 200 || !Array.isArray(qData) || !qData[0]) {
+          return sendJson(res, 404, { error: "Published question not found." });
+        }
+        const { status: bStatus } = await supabaseRequest("/rest/v1/community_bookmarks?on_conflict=user_id,question_id", {
           method: "POST",
           headers: { Prefer: "resolution=ignore-duplicates" },
           body: JSON.stringify({ user_id: user.id, question_id: questionId }),
         });
+        if (bStatus < 200 || bStatus >= 300) {
+          return sendJson(res, 502, { error: "Failed to save bookmark." });
+        }
       } else {
-        await supabaseRequest(
+        const { status: dStatus } = await supabaseRequest(
           `/rest/v1/community_bookmarks?user_id=eq.${encodeURIComponent(user.id)}&question_id=eq.${questionId}`,
           { method: "DELETE" }
         );
+        if (dStatus < 200 || dStatus >= 300) {
+          return sendJson(res, 502, { error: "Failed to remove bookmark." });
+        }
       }
       return sendJson(res, 200, { ok: true, bookmarked: action === "bookmark" });
     }
@@ -254,15 +269,26 @@ module.exports = async function handler(req, res) {
       if (!Number.isInteger(questionId) || !["published", "hidden", "closed"].includes(nextStatus)) {
         return sendJson(res, 400, { error: "Invalid moderation parameters." });
       }
+      const { status: curStatus, data: curData } = await supabaseRequest(
+        `/rest/v1/community_questions?id=eq.${questionId}&select=id,status`
+      );
+      if (curStatus !== 200 || !Array.isArray(curData) || !curData[0]) {
+        return sendJson(res, 404, { error: "Question not found." });
+      }
+      const prevStatus = curData[0].status;
       const { status, data } = await supabaseRequest(`/rest/v1/community_questions?id=eq.${questionId}`, {
         method: "PATCH",
         headers: { Prefer: "return=representation" },
         body: JSON.stringify({ status: nextStatus, updated_at: new Date().toISOString() }),
       });
       if (status < 200 || status >= 300 || !Array.isArray(data) || !data[0]) {
-        return sendJson(res, 404, { error: "Question not found." });
+        return sendJson(res, 502, { error: "Failed to update question status." });
       }
-      return sendJson(res, 200, { ok: true, questionId, status: nextStatus });
+      await supabaseRequest("/rest/v1/community_moderation_logs", {
+        method: "POST",
+        body: JSON.stringify({ moderator_id: user.id, question_id: questionId, previous_status: prevStatus, new_status: nextStatus }),
+      });
+      return sendJson(res, 200, { ok: true, questionId, previousStatus: prevStatus, status: nextStatus });
     }
 
     return sendJson(res, 400, { error: "Unknown action." });
