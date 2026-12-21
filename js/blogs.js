@@ -58,7 +58,7 @@
         ${top3
           .map(
             (b) => `<article class="blog-card">
-              <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.title)}" loading="lazy">
+              <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(b.title)}" loading="lazy">
               <div class="blog-card-body">
                 <div class="blog-meta">
                   <span>${escapeHtml(b.category)}</span>
@@ -101,7 +101,7 @@
 
     const featuredHtml = featured
       ? `<article class="blog-featured">
-          <img src="${escapeHtml(featured.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(featured.title)}" loading="lazy">
+          <img src="${escapeHtml(featured.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(featured.title)}" loading="lazy">
           <div class="blog-featured-body">
             <div class="blog-meta">
               <span class="role-pill">Featured</span>
@@ -129,7 +129,7 @@
           ${rest
             .map(
               (b) => `<article class="blog-card">
-                <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.title)}" loading="lazy">
+                <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(b.title)}" loading="lazy">
                 <div class="blog-card-body">
                   <div class="blog-meta">
                     <span>${escapeHtml(b.category)}</span>
@@ -239,7 +239,7 @@
             ${related
               .map(
                 (r) => `<article class="blog-card">
-                  <img src="${escapeHtml(r.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(r.title)}" loading="lazy">
+                  <img src="${escapeHtml(r.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(r.title)}" loading="lazy">
                   <div class="blog-card-body">
                     <small style="color:var(--or)">${escapeHtml(r.category)}</small>
                     <h4 style="margin:0;font-size:1.15rem">${escapeHtml(r.title)}</h4>
@@ -265,7 +265,7 @@
           <span>·</span>
           <span>${escapeHtml(article.readingTime || "4 min read")}</span>
         </div>
-        <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(article.title)}">
+        <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(article.title)}">
         <p style="font-size:1.18rem;color:var(--mu);margin-bottom:24px">${escapeHtml(article.excerpt)}</p>
         <div class="blog-prose">${escapeHtml(article.content)}</div>
         <div class="tp" style="margin-top:24px">${(article.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</div>
