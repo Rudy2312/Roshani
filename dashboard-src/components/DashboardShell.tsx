@@ -67,6 +67,7 @@ export default function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [seenNotifCount, setSeenNotifCount] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
   const onSelectTabRef = useRef(onSelectTab);
   onSelectTabRef.current = onSelectTab;
@@ -290,7 +291,11 @@ export default function DashboardShell({
               <button
                 type="button"
                 onClick={() => {
-                  setNotifOpen((v) => !v);
+                  setNotifOpen((v) => {
+                    const next = !v;
+                    if (next) setSeenNotifCount(notifications.length);
+                    return next;
+                  });
                   setProfileOpen(false);
                 }}
                 aria-label="Notifications"

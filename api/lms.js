@@ -1,6 +1,6 @@
 "use strict";
 
-const { loadDb, saveDb, DEFAULT_COURSES } = require("./_lib/store");
+const { loadDb, saveDb, DEFAULT_COURSES, ensureCoursesCatalog } = require("./_lib/store");
 const { getSessionUser, readBody, sendJson } = require("./_lib/auth");
 const {
   checkRateLimit,
@@ -50,33 +50,48 @@ function mapSeedCourseToLms(c, idx) {
   };
 }
 
-function mergeSeedCatalogIntoCourses(existingCourses, sourceCatalog) {
+function mergeSeedCatalogIntoCourses(existingCourses, sourceCatalog, deletedCourseSlugs) {
+  const deletedSet = new Set(
+    (Array.isArray(deletedCourseSlugs) ? deletedCourseSlugs : []).map((s) =>
+      String(s || "").trim().toLowerCase()
+    )
+  );
   const catalog = Array.isArray(sourceCatalog) && sourceCatalog.length ? sourceCatalog : DEFAULT_COURSES;
   const fullCatalog = [...catalog];
-  const seenSlugs = new Set(catalog.map((c) => c && c.slug).filter(Boolean));
+  const seenSlugs = new Set(catalog.map((c) => c && c.slug && String(c.slug).toLowerCase()).filter(Boolean));
   for (const def of DEFAULT_COURSES || []) {
-    if (def && def.slug && !seenSlugs.has(def.slug)) {
+    if (!def || !def.slug) continue;
+    const key = def.slug.toLowerCase();
+    if (!seenSlugs.has(key) && !deletedSet.has(key)) {
       fullCatalog.push(def);
-      seenSlugs.add(def.slug);
+      seenSlugs.add(key);
     }
   }
 
-  const list = Array.isArray(existingCourses) ? [...existingCourses] : [];
+  const list = (Array.isArray(existingCourses) ? [...existingCourses] : []).filter((item) => {
+    if (!item || typeof item !== "object") return false;
+    const itemSlug =
+      (item.slug && String(item.slug).toLowerCase()) ||
+      (item.id && String(item.id).startsWith("crs-") ? String(item.id).slice(4).toLowerCase() : "");
+    return !itemSlug || !deletedSet.has(itemSlug);
+  });
   const byId = new Map();
   const byTitle = new Map();
   list.forEach((item) => {
-    if (!item || typeof item !== "object") return;
     if (item.category) item.category = normalizeCourseCategory(item.category);
     if (item.id) byId.set(item.id, item);
     if (item.title) byTitle.set(String(item.title).trim().toLowerCase(), item);
   });
 
   fullCatalog.forEach((c, idx) => {
+    if (c && c.slug && deletedSet.has(String(c.slug).toLowerCase())) return;
     const mapped = mapSeedCourseToLms(c, idx);
     const titleKey = String(mapped.title || "").trim().toLowerCase();
     const existing = byId.get(mapped.id) || (titleKey ? byTitle.get(titleKey) : null);
     if (existing) {
       existing.category = mapped.category;
+      if (mapped.slug && !existing.slug) existing.slug = mapped.slug;
+      if (mapped.coverImage && !existing.coverImage) existing.coverImage = mapped.coverImage;
       return;
     }
     list.push(mapped);
@@ -88,7 +103,7 @@ function mergeSeedCatalogIntoCourses(existingCourses, sourceCatalog) {
 }
 
 function createInitialLmsState(db) {
-  const courses = mergeSeedCatalogIntoCourses([], db.courses);
+  const courses = mergeSeedCatalogIntoCourses([], db.courses, db.deletedCourseSlugs);
 
   const users = (db.users || []).map((u) => ({
     id: u.id,
@@ -167,13 +182,12 @@ function sanitizeDeep(val, depth = 0) {
 }
 
 function ensureLms(db) {
+  ensureCoursesCatalog(db);
   if (!db.lms || typeof db.lms !== "object") {
     db.lms = createInitialLmsState(db);
   }
-  if (!db.lms._catalogSeededAll) {
-    db.lms.courses = mergeSeedCatalogIntoCourses(db.lms.courses, db.courses);
-    db.lms._catalogSeededAll = true;
-  }
+  db.lms.courses = mergeSeedCatalogIntoCourses(db.lms.courses, db.courses, db.deletedCourseSlugs);
+  db.lms._catalogSeededAll = true;
   // Keep directory users synced with newly signed-up accounts
   const existingEmails = new Set((db.lms.users || []).map((u) => String(u.email || "").toLowerCase()));
   for (const u of db.users || []) {
@@ -212,6 +226,97 @@ function isStudentOwned(item, user, ...nameKeys) {
   return false;
 }
 
+function extractLegacyStudentRecipientName(title, meta) {
+  const cleanTitle = String(title || "").trim();
+  const cleanMeta = String(meta || "").trim();
+  if (!cleanTitle || !cleanMeta) return "";
+  if (cleanTitle.startsWith("Assignment graded:")) {
+    const m = /^(.+?)\s+scored\s+\d+/i.exec(cleanMeta);
+    return m ? m[1].trim() : "";
+  }
+  if (cleanTitle.startsWith("Seat approved:")) {
+    const m = /^(.+?)\s+enrolled$/i.exec(cleanMeta);
+    return m ? m[1].trim() : "";
+  }
+  if (cleanTitle.startsWith("Enrolment declined:")) {
+    return cleanMeta;
+  }
+  if (cleanTitle.startsWith("Certificate issued:")) {
+    const m = /•\s*(.+)$/.exec(cleanMeta);
+    return m ? m[1].trim() : "";
+  }
+  return "";
+}
+
+function isStudentNotificationVisible(n, user) {
+  if (!n || (n.role !== "student" && n.role !== "all")) return false;
+  const recId = String(n.recipientId || "").trim();
+  const recEmail = String(n.recipientEmail || "").trim().toLowerCase();
+  const explicitRecName = String(n.recipientName || "").trim().toLowerCase();
+  const recName =
+    explicitRecName ||
+    (!recId && !recEmail
+      ? extractLegacyStudentRecipientName(n.title, n.meta).toLowerCase()
+      : "");
+
+  if (!recId && !recEmail && !recName) {
+    return true;
+  }
+
+  const userId = String((user && user.id) || "").trim();
+  const userEmail = String((user && user.email) || "").trim().toLowerCase();
+  const userName = String((user && user.name) || "").trim().toLowerCase();
+
+  if (recId && userId) return recId === userId;
+  if (recEmail && userEmail) return recEmail === userEmail;
+  if (recId || recEmail) return false;
+  return Boolean(userName && recName === userName);
+}
+
+function sanitizeTicketForNonAdmin(ticket) {
+  if (!ticket || typeof ticket !== "object") return ticket;
+  const { internalNotes, ...rest } = ticket;
+  return rest;
+}
+
+function mergeScopedSupportTickets(existingList, incomingList, user, userRole) {
+  const normalizedRole = userRole === "faculty" || userRole === "trainer" ? "faculty" : "student";
+  const existingById = new Map();
+  existingList.forEach((item) => {
+    if (item && item.id && isStudentOwned(item, user, "submittedBy")) {
+      existingById.set(item.id, item);
+    }
+  });
+  const othersTickets = existingList.filter((item) => !isStudentOwned(item, user, "submittedBy"));
+  const taggedMine = incomingList
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const prev = item.id ? existingById.get(item.id) : null;
+      const prevMessages = prev && Array.isArray(prev.messages) ? prev.messages : [];
+      const nextMessages = Array.isArray(item.messages) ? item.messages : prevMessages;
+      const requesterAddedReply =
+        prev &&
+        (prev.status === "Resolved" || prev.status === "Closed") &&
+        nextMessages.length > prevMessages.length;
+
+      const ticket = {
+        ...item,
+        role: prev ? prev.role : normalizedRole,
+        ownerId: user.id,
+        studentEmail: user.email,
+        status: requesterAddedReply ? "Open" : prev ? prev.status : "Open",
+        messages: nextMessages,
+        updatedAt: item.updatedAt || (prev && prev.updatedAt) || item.createdAt,
+      };
+      if (prev && prev.adminNote !== undefined) ticket.adminNote = prev.adminNote;
+      else delete ticket.adminNote;
+      if (prev && prev.internalNotes !== undefined) ticket.internalNotes = prev.internalNotes;
+      else delete ticket.internalNotes;
+      return ticket;
+    });
+  return [...taggedMine, ...othersTickets];
+}
+
 function filterLmsForRole(lms, user) {
   const role = String(user.role || "student").toLowerCase();
   if (role === "admin") {
@@ -220,6 +325,9 @@ function filterLmsForRole(lms, user) {
   if (role === "faculty" || role === "trainer") {
     return {
       ...lms,
+      supportTickets: (lms.supportTickets || [])
+        .filter((t) => t && typeof t === "object" && t.ownerId && t.ownerId === user.id)
+        .map(sanitizeTicketForNonAdmin),
       payments: [],
       adminProfile: { name: "", title: "" },
     };
@@ -243,11 +351,11 @@ function filterLmsForRole(lms, user) {
     submissions: (lms.submissions || []).filter((s) => isStudentOwned(s, user, "student")),
     certificates: (lms.certificates || []).filter((c) => isStudentOwned(c, user, "studentName")),
     payments: (lms.payments || []).filter((p) => isStudentOwned(p, user, "studentName")),
-    supportTickets: (lms.supportTickets || []).filter((t) =>
-      isStudentOwned(t, user, "submittedBy")
-    ),
-    notifications: (lms.notifications || []).filter(
-      (n) => n.role === "all" || n.role === "student"
+    supportTickets: (lms.supportTickets || [])
+      .filter((t) => t && typeof t === "object" && t.ownerId && t.ownerId === user.id)
+      .map(sanitizeTicketForNonAdmin),
+    notifications: (lms.notifications || []).filter((n) =>
+      isStudentNotificationVisible(n, user)
     ),
     auditEvents: [],
     studentProfile: scopedStudentProfile,
@@ -368,6 +476,9 @@ module.exports = async function handler(req, res) {
           }
           const sanitizedVal = sanitizeDeep(incoming[key]);
 
+          if (key === "supportTickets") {
+            continue;
+          }
           if (key === "auditEvents" && role !== "admin" && Array.isArray(sanitizedVal)) {
             const existingIds = new Set((lms.auditEvents || []).map((ev) => ev && ev.id).filter(Boolean));
             const newEvents = sanitizedVal
@@ -391,58 +502,70 @@ module.exports = async function handler(req, res) {
               const nameKeys = key === "submissions" ? ["student"] : ["studentName"];
               const existingList = lms[key] || [];
               const existingById = new Map();
+              const myExistingGraded = [];
               existingList.forEach((item) => {
-                if (item && item.id && isStudentOwned(item, user, ...nameKeys)) {
-                  existingById.set(item.id, item);
+                if (item && isStudentOwned(item, user, ...nameKeys)) {
+                  if (item.id) existingById.set(item.id, item);
+                  if (key === "submissions" && item.score !== null && item.score !== undefined) {
+                    myExistingGraded.push(item);
+                  }
                 }
               });
               const othersItems = existingList.filter((item) => !isStudentOwned(item, user, ...nameKeys));
-              const taggedMine = sanitizedVal
-                .filter((item) => item && typeof item === "object")
-                .map((item) => {
-                  const prev = item.id ? existingById.get(item.id) : null;
-                  const base = {
-                    ...item,
-                    ownerId: user.id,
-                    studentEmail: user.email,
-                  };
-                  if (key === "enrolments") {
-                    base.status = prev ? prev.status : "Pending";
-                  } else if (key === "submissions") {
-                    base.score = prev ? prev.score : null;
-                    if (prev && prev.feedback !== undefined) base.feedback = prev.feedback;
-                    else delete base.feedback;
-                  } else if (key === "payments") {
-                    base.status = prev ? prev.status : "Pending";
+
+              const isGradedForSameAssignment = (item) =>
+                myExistingGraded.some(
+                  (g) =>
+                    (item.assignmentId && g.assignmentId && item.assignmentId === g.assignmentId) ||
+                    (item.assignment && g.assignment && String(item.assignment).toLowerCase() === String(g.assignment).toLowerCase())
+                );
+
+              const seenIds = new Set();
+              const taggedMine = [];
+              for (const item of sanitizedVal) {
+                if (!item || typeof item !== "object") continue;
+                const prev = item.id ? existingById.get(item.id) : null;
+                if (key === "submissions") {
+                  if (prev && prev.score !== null && prev.score !== undefined) {
+                    // Graded submissions are immutable for students
+                    if (prev.id && !seenIds.has(prev.id)) {
+                      seenIds.add(prev.id);
+                      taggedMine.push(prev);
+                    }
+                    continue;
                   }
-                  return base;
-                });
+                  if (isGradedForSameAssignment(item)) {
+                    // Do not allow replacing a graded submission for the same assignment
+                    continue;
+                  }
+                }
+                const base = {
+                  ...item,
+                  ownerId: user.id,
+                  studentEmail: user.email,
+                };
+                if (key === "enrolments") {
+                  base.status = prev ? prev.status : "Pending";
+                } else if (key === "submissions") {
+                  base.score = null;
+                  delete base.feedback;
+                } else if (key === "payments") {
+                  base.status = prev ? prev.status : "Pending";
+                }
+                if (base.id) seenIds.add(base.id);
+                taggedMine.push(base);
+              }
+
+              if (key === "submissions") {
+                for (const graded of myExistingGraded) {
+                  if (!graded.id || !seenIds.has(graded.id)) {
+                    taggedMine.push(graded);
+                  }
+                }
+              }
               lms[key] = [...taggedMine, ...othersItems];
             } else if (key === "supportTickets" && Array.isArray(sanitizedVal)) {
-              const existingList = lms.supportTickets || [];
-              const existingById = new Map();
-              existingList.forEach((item) => {
-                if (item && item.id && isStudentOwned(item, user, "submittedBy")) {
-                  existingById.set(item.id, item);
-                }
-              });
-              const othersTickets = existingList.filter((item) => !isStudentOwned(item, user, "submittedBy"));
-              const taggedMine = sanitizedVal
-                .filter((item) => item && typeof item === "object")
-                .map((item) => {
-                  const prev = item.id ? existingById.get(item.id) : null;
-                  const ticket = {
-                    ...item,
-                    role: "student",
-                    ownerId: user.id,
-                    studentEmail: user.email,
-                    status: prev ? prev.status : "Open",
-                  };
-                  if (prev && prev.adminNote !== undefined) ticket.adminNote = prev.adminNote;
-                  else delete ticket.adminNote;
-                  return ticket;
-                });
-              lms.supportTickets = [...taggedMine, ...othersTickets];
+              lms.supportTickets = mergeScopedSupportTickets(lms.supportTickets || [], sanitizedVal, user, role);
             } else if (key === "quizzes" && Array.isArray(sanitizedVal)) {
               const incomingById = new Map();
               sanitizedVal.forEach((qz) => {
@@ -463,7 +586,7 @@ module.exports = async function handler(req, res) {
               );
               const existingStudentIds = new Set(
                 (lms.notifications || [])
-                  .filter((n) => n && (n.role === "student" || n.role === "all"))
+                  .filter((n) => isStudentNotificationVisible(n, user))
                   .map((n) => n.id)
               );
               const readMap = new Map();
@@ -481,6 +604,8 @@ module.exports = async function handler(req, res) {
                 .map((n) => (readMap.has(n.id) ? { ...n, unread: readMap.get(n.id) } : n));
               lms.notifications = [...pushedForOthers, ...updatedStudent, ...nonStudent].slice(0, 300);
             }
+          } else if (key === "supportTickets" && role !== "admin" && Array.isArray(sanitizedVal)) {
+            lms.supportTickets = mergeScopedSupportTickets(lms.supportTickets || [], sanitizedVal, user, role);
           } else {
             lms[key] = sanitizedVal;
           }
@@ -495,6 +620,8 @@ module.exports = async function handler(req, res) {
       if (user.role !== "admin") {
         return sendJson(res, 403, { error: "Administrator access required." }, req);
       }
+      db.deletedCourseSlugs = [];
+      ensureCoursesCatalog(db);
       db.lms = createInitialLmsState(db);
       await saveDb(db);
       return sendJson(res, 200, { ok: true, lms: db.lms }, req);

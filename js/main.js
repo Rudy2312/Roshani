@@ -65,7 +65,7 @@
       items: RT.CLIENT_RIBBONS.companies,
       crossItems: RT.CLIENT_RIBBONS.government,
       logoTone: "light",
-      crossLogoTone: "dark",
+      crossLogoTone: "light",
       ribbonGap: 0,
       crossMirror: true,
       crossOnTop: true,
@@ -84,7 +84,8 @@
       ribbonColor: "#244C3A",
       ribbonWidth: 60,
       itemHeight: 32,
-      logoMaxWidth: 120,
+      itemPad: 28,
+      logoMaxWidth: 118,
       edgeFade: 0,
       cross: true,
       crossColor: "#C96B50",
@@ -163,41 +164,64 @@
     if (sortMode === "z") list.sort((a, b) => b[1].localeCompare(a[1]));
 
     countEl.textContent = `${list.length} of ${COURSES.length} courses`;
+    const carousel = gridEl.closest("#course-carousel");
+    const courseArrows = carousel ? carousel.querySelectorAll(".course-row-arrow") : [];
 
-    gridEl.innerHTML =
-      list
-        .map((c) => {
-          const imgBase = (RT.COURSE_IMAGES && RT.COURSE_IMAGES[c[0]]
-            ? RT.COURSE_IMAGES[c[0]]
-            : c[0]
-          ).replace(/\.[^.]+$/, "");
-          const catFallback =
-            c[2] === AEC
-              ? "/assets/images/arch-bim.jpg"
-              : c[2] === SPECIAL
-                ? "/assets/images/studio-training.jpg"
-                : "/assets/images/mech-design.jpg";
-          const safeCover = getSafeCourseCoverUrl(c[6]);
-          const thumbSrc = safeCover || `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
-          const onErrorAttr = safeCover
-            ? `this.onerror=null;this.src='${esc(catFallback)}'`
-            : `RT.courseImgFallback(this)`;
-          const topicsHtml = (c[4] || []).map((t) => `<span>${esc(t)}</span>`).join("");
-          return `<article class="cc rv in">
-            <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${esc(c[1])} course details"></a>
-            <div class="th"><img src="${esc(thumbSrc)}" data-b="${esc(imgBase)}" data-n="0" data-cat-fallback="${esc(catFallback)}" onerror="${onErrorAttr}" alt="${esc(c[1])}" loading="lazy"></div>
-            <div class="cb">
-              <small>${esc(c[2])}</small>
-              <h3>${esc(c[1])}</h3>
-              <p>${esc(c[3])}</p>
-              ${topicsHtml ? `<div class="tp">${topicsHtml}</div>` : ""}
-              <div class="ac">
-                <a class="btn" href="/contact?enquiry=course&course=${encodeURIComponent(c[0])}" data-route="/contact" data-course-slug="${esc(c[0])}">Enquire Now</a>
-              </div>
-            </div>
-          </article>`;
-        })
-        .join("") || '<p style="color:var(--mu)">No matching courses.</p>';
+    const cardHtml = (c) => {
+      const imgBase = (RT.COURSE_IMAGES && RT.COURSE_IMAGES[c[0]]
+        ? RT.COURSE_IMAGES[c[0]]
+        : c[0]
+      ).replace(/\.[^.]+$/, "");
+      const catFallback =
+        c[2] === AEC
+          ? "/assets/images/arch-bim.jpg"
+          : c[2] === SPECIAL
+            ? "/assets/images/studio-training.jpg"
+            : "/assets/images/mech-design.jpg";
+      const safeCover = getSafeCourseCoverUrl(c[6]);
+      const thumbSrc = safeCover || `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
+      const onErrorAttr = safeCover
+        ? `this.onerror=null;this.src='${esc(catFallback)}'`
+        : `RT.courseImgFallback(this)`;
+      const topicsHtml = (c[4] || []).map((t) => `<span>${esc(t)}</span>`).join("");
+      return `<article class="cc rv in">
+        <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${esc(c[1])} course details"></a>
+        <div class="th"><img src="${esc(thumbSrc)}" data-b="${esc(imgBase)}" data-n="0" data-cat-fallback="${esc(catFallback)}" onerror="${onErrorAttr}" alt="${esc(c[1])}" loading="lazy"></div>
+        <div class="cb">
+          <small>${esc(c[2])}</small>
+          <h3>${esc(c[1])}</h3>
+          <p>${esc(c[3])}</p>
+          ${topicsHtml ? `<div class="tp">${topicsHtml}</div>` : ""}
+          <div class="ac">
+            <a class="btn" href="/contact?enquiry=course&course=${encodeURIComponent(c[0])}" data-route="/contact" data-course-slug="${esc(c[0])}">Enquire Now</a>
+          </div>
+        </div>
+      </article>`;
+    };
+
+    const COURSE_ROW_SPEED = 45;
+    if (!list.length) {
+      courseArrows.forEach((button) => { button.hidden = true; });
+      gridEl.className = "grid";
+      gridEl.innerHTML = '<p style="color:var(--mu)">No matching courses.</p>';
+      return;
+    }
+    const cards = list.map(cardHtml).join("");
+    if (list.length < 4) {
+      courseArrows.forEach((button) => { button.hidden = true; });
+      gridEl.className = "grid course-row course-row--static";
+      gridEl.innerHTML = `<div class="cm-group">${cards}</div>`;
+      return;
+    }
+    courseArrows.forEach((button) => { button.hidden = false; });
+    const dupCards = cards.replace(/<a /g, '<a tabindex="-1" ');
+    gridEl.className = "grid course-row";
+    gridEl.innerHTML = `<div class="cm-track"><div class="cm-group">${cards}</div><div class="cm-group" aria-hidden="true">${dupCards}</div></div>`;
+    const track = gridEl.firstElementChild;
+    requestAnimationFrame(() => {
+      const w = track.firstElementChild.offsetWidth;
+      if (w) track.style.setProperty("--cm-dur", `${Math.round(w / COURSE_ROW_SPEED)}s`);
+    });
   }
 
   async function syncCoursesFromApi() {
@@ -207,9 +231,20 @@
       const data = await res.json().catch(() => null);
       if (!data || !Array.isArray(data.courses) || data.courses.length === 0) return;
 
-      const nextList = data.courses
+      const deletedSlugs = new Set(
+        Array.isArray(data.deletedCourseSlugs)
+          ? data.deletedCourseSlugs.map((s) => String(s || "").trim().toLowerCase())
+          : []
+      );
+      const seenSlugs = new Set();
+      const nextList = [];
+
+      data.courses
         .filter((item) => item && item.slug && item.name)
-        .map((item) => {
+        .forEach((item) => {
+          const slugKey = String(item.slug).trim().toLowerCase();
+          if (deletedSlugs.has(slugKey) || seenSlugs.has(slugKey)) return;
+          seenSlugs.add(slugKey);
           const fallback = STATIC_COURSES_BY_SLUG.get(item.slug);
           const landingCategory = mapApiCategoryToLanding(item.category);
           const topics =
@@ -221,7 +256,7 @@
               ? item.modules
               : (fallback && fallback[5]) || [item.description || `${item.name} overview`];
           const coverImage = getSafeCourseCoverUrl(item.coverImage);
-          return [
+          nextList.push([
             item.slug,
             item.name,
             landingCategory,
@@ -229,8 +264,16 @@
             topics,
             modules,
             coverImage,
-          ];
+          ]);
         });
+
+      STATIC_COURSES_BY_SLUG.forEach((tuple, slug) => {
+        const slugKey = String(slug).trim().toLowerCase();
+        if (!seenSlugs.has(slugKey) && !deletedSlugs.has(slugKey)) {
+          seenSlugs.add(slugKey);
+          nextList.push(tuple);
+        }
+      });
 
       if (nextList.length > 0) {
         COURSES.length = 0;
@@ -270,10 +313,10 @@
         [SPECIAL, "Professional Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
       ];
 
-      activeCategory = PDM;
+      activeCategory = "All";
       chips.innerHTML = categoryCards
         .map(([category, title, description], index) => `
-          <button class="course-category-card${index === 0 ? " a" : ""}" data-c="${category}" type="button">
+          <button class="course-category-card" aria-pressed="false" data-c="${category}" type="button">
             <small>${String(index + 1).padStart(2, "0")}</small>
             <h3>${title}</h3>
             <p>${description}</p>
@@ -284,14 +327,75 @@
       chips.onclick = (e) => {
         const btn = e.target.closest(".course-category-card");
         if (!btn) return;
-        activeCategory = btn.dataset.c;
-        $$("#chips .course-category-card").forEach((x) => x.classList.toggle("a", x === btn));
+        activeCategory = activeCategory === btn.dataset.c ? "All" : btn.dataset.c;
+        $$("#chips .course-category-card").forEach((x) => {
+          const on = activeCategory !== "All" && x === btn;
+          x.classList.toggle("a", on);
+          x.setAttribute("aria-pressed", on ? "true" : "false");
+        });
         renderCourses();
       };
     }
 
+    function selectServiceTab(key) {
+      $$("#svc-tabs .svc-tab").forEach((t) => {
+        const on = t.dataset.svc === key;
+        t.classList.toggle("is-active", on);
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+      });
+      const panels = { software: "#svc-panel-software", training: "#courses", consultancy: "#svc-panel-consultancy" };
+      Object.keys(panels).forEach((k) => {
+        const el = $(panels[k]);
+        if (el) el.hidden = k !== key;
+      });
+    }
+    RT.selectServiceTab = selectServiceTab;
+    const svcTabs = $("#svc-tabs");
+    if (svcTabs) {
+      svcTabs.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-svc]");
+        if (btn) selectServiceTab(btn.dataset.svc);
+      });
+      svcTabs.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const tabs = $$("#svc-tabs .svc-tab");
+        const i = tabs.findIndex((t) => t.classList.contains("is-active"));
+        const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+        selectServiceTab(next.dataset.svc);
+        next.focus();
+      });
+      selectServiceTab("training");
+    }
+
     if ($("#q")) $("#q").oninput = renderCourses;
     if ($("#so")) $("#so").onchange = renderCourses;
+    const courseCarousel = $("#course-carousel");
+    if (courseCarousel) {
+      courseCarousel.addEventListener("click", (e) => {
+        const button = e.target.closest("[data-course-direction]");
+        if (!button || button.hidden) return;
+        const gridEl = $("#grid");
+        const track = gridEl && gridEl.querySelector(".cm-track");
+        const group = track && track.querySelector(".cm-group");
+        const firstCard = group && group.querySelector(".cc");
+        if (!gridEl || !firstCard) return;
+
+        const direction = Number(button.dataset.courseDirection);
+        const gap = parseFloat(getComputedStyle(group).gap) || 0;
+        const distance = firstCard.getBoundingClientRect().width + gap;
+        const animation = track.getAnimations()[0];
+        const duration = animation && animation.effect.getComputedTiming().duration;
+
+        if (animation && Number.isFinite(duration) && group.offsetWidth) {
+          const currentTime = Number(animation.currentTime) || 0;
+          const timeDelta = (duration * distance) / group.offsetWidth;
+          animation.currentTime = ((currentTime + direction * timeDelta) % duration + duration) % duration;
+        } else {
+          gridEl.scrollBy({ left: direction * distance, behavior: "smooth" });
+        }
+      });
+    }
     renderCourses();
 
   }
@@ -865,7 +969,7 @@
     else if (hash.startsWith("course-")) path = "/courses/" + hash.slice(7);
     else if (hash.startsWith("blog-")) path = "/blogs/" + hash.slice(5);
 
-    if (path === "/login" || path === "/signup") {
+    if (path === "/login" || path === "/signup" || path === "/auth/callback" || path === "/verify-email") {
       if (RT.currentUser) {
         history.replaceState(null, "", "/dashboard");
         path = "/dashboard";
@@ -1028,45 +1132,159 @@
     const ticker = $(".home-service-ticker");
     if (!ticker) return;
 
+    const track = ticker.querySelector(".home-service-track");
+    const originalGroup = track && track.querySelector(".home-service-group");
+    if (!track || !originalGroup) return;
+
     const carousel = ticker.closest(".home-service-carousel");
     const previousButton = carousel && carousel.querySelector(".home-service-arrow--prev");
     const nextButton = carousel && carousel.querySelector(".home-service-arrow--next");
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const makeCloneGroup = () => {
+      const clone = originalGroup.cloneNode(true);
+      clone.setAttribute("aria-hidden", "true");
+      clone.querySelectorAll("[tabindex]").forEach((el) => el.setAttribute("tabindex", "-1"));
+      return clone;
+    };
+
+    // Mount leading and trailing clones for seamless infinite wrapping in both directions
+    if (!track.dataset.infiniteReady) {
+      track.insertBefore(makeCloneGroup(), originalGroup);
+      track.appendChild(makeCloneGroup());
+      track.dataset.infiniteReady = "1";
+    }
+
+    let groupWidth = 0;
     let isDragging = false;
+    let isHovered = false;
+    let isFocused = false;
+    let isVisible = !("IntersectionObserver" in window);
+    let pauseAutoUntil = 0;
     let startX = 0;
     let startScroll = 0;
+    let rafId = 0;
+    let lastTime = 0;
+    let subPixelCarry = 0;
 
-    function updateArrowVisibility() {
-      const maxScroll = ticker.scrollWidth - ticker.clientWidth;
-      const canScroll = maxScroll > 1;
+    function measureGroup() {
+      const nextWidth = originalGroup.getBoundingClientRect().width;
+      if (nextWidth > 0) {
+        const hadWidth = groupWidth > 0;
+        groupWidth = nextWidth;
+        if (!hadWidth) {
+          ticker.scrollLeft = groupWidth;
+        }
+      }
+      const canScroll = groupWidth > ticker.clientWidth + 1;
+      if (previousButton) previousButton.hidden = !canScroll;
+      if (nextButton) nextButton.hidden = !canScroll;
+    }
 
-      if (previousButton) previousButton.hidden = !canScroll || ticker.scrollLeft <= 1;
-      if (nextButton) nextButton.hidden = !canScroll || maxScroll - ticker.scrollLeft <= 1;
+    function normalizeLoopScroll() {
+      if (groupWidth <= 0) return;
+      if (ticker.scrollLeft >= groupWidth * 2) {
+        ticker.scrollLeft -= groupWidth;
+      } else if (ticker.scrollLeft <= 1) {
+        ticker.scrollLeft += groupWidth;
+      }
     }
 
     function scrollByCard(direction) {
-      const card = ticker.querySelector(".home-service-card");
-      const group = ticker.querySelector(".home-service-group");
-      const gap = group ? parseFloat(getComputedStyle(group).columnGap) || 0 : 0;
+      normalizeLoopScroll();
+      const card = originalGroup.querySelector(".home-service-card");
+      const gap = parseFloat(getComputedStyle(originalGroup).columnGap) || 0;
       const distance = card ? card.getBoundingClientRect().width + gap : ticker.clientWidth * 0.8;
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      pauseAutoUntil = performance.now() + 900;
+      ticker.scrollBy({
+        left: direction * distance,
+        behavior: reducedMotionQuery.matches ? "auto" : "smooth",
+      });
+    }
 
-      ticker.scrollBy({ left: direction * distance, behavior: reducedMotion ? "auto" : "smooth" });
+    function tick(now) {
+      rafId = 0;
+      if (
+        document.hidden ||
+        !isVisible ||
+        isDragging ||
+        isHovered ||
+        isFocused ||
+        reducedMotionQuery.matches ||
+        groupWidth <= ticker.clientWidth + 1
+      ) {
+        lastTime = 0;
+        return;
+      }
+
+      if (now < pauseAutoUntil) {
+        lastTime = now;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      if (!lastTime) lastTime = now;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      subPixelCarry += dt * 42;
+      const step = Math.trunc(subPixelCarry);
+      if (step >= 1) {
+        subPixelCarry -= step;
+        ticker.scrollLeft += step;
+        normalizeLoopScroll();
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function wakeAutoScroll() {
+      if (!rafId && !reducedMotionQuery.matches && !document.hidden && isVisible) {
+        lastTime = 0;
+        rafId = requestAnimationFrame(tick);
+      }
     }
 
     if (previousButton) previousButton.addEventListener("click", () => scrollByCard(-1));
     if (nextButton) nextButton.addEventListener("click", () => scrollByCard(1));
-    ticker.addEventListener("scroll", updateArrowVisibility, { passive: true });
-    window.addEventListener("resize", updateArrowVisibility);
+    ticker.addEventListener("scroll", normalizeLoopScroll, { passive: true });
+    window.addEventListener("resize", measureGroup);
+    document.addEventListener("visibilitychange", wakeAutoScroll);
+
+    if (carousel) {
+      carousel.addEventListener("mouseenter", () => { isHovered = true; });
+      carousel.addEventListener("mouseleave", () => {
+        isHovered = false;
+        wakeAutoScroll();
+      });
+      carousel.addEventListener("focusin", () => { isFocused = true; });
+      carousel.addEventListener("focusout", (e) => {
+        if (!carousel.contains(e.relatedTarget)) {
+          isFocused = false;
+          wakeAutoScroll();
+        }
+      });
+    }
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          isVisible = Boolean(entries[0] && entries[0].isIntersecting);
+          if (isVisible) wakeAutoScroll();
+        },
+        { threshold: 0.05 }
+      );
+      io.observe(ticker);
+    }
 
     if (window.ResizeObserver) {
-      const resizeObserver = new ResizeObserver(updateArrowVisibility);
+      const resizeObserver = new ResizeObserver(measureGroup);
       resizeObserver.observe(ticker);
-      const track = ticker.querySelector(".home-service-track");
-      if (track) resizeObserver.observe(track);
+      resizeObserver.observe(originalGroup);
     }
 
     ticker.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.target && e.target.closest && e.target.closest("a, button")) return;
       isDragging = true;
       startX = e.clientX;
       startScroll = ticker.scrollLeft;
@@ -1079,7 +1297,9 @@
     ticker.addEventListener("pointermove", (e) => {
       if (!isDragging) return;
       ticker.scrollLeft = startScroll - (e.clientX - startX);
-      updateArrowVisibility();
+      normalizeLoopScroll();
+      startScroll = ticker.scrollLeft;
+      startX = e.clientX;
     });
 
     const endDrag = (e) => {
@@ -1089,11 +1309,13 @@
       if (e && ticker.releasePointerCapture) {
         try { ticker.releasePointerCapture(e.pointerId); } catch {}
       }
+      wakeAutoScroll();
     };
 
     ticker.addEventListener("pointerup", endDrag);
     ticker.addEventListener("pointercancel", endDrag);
-    updateArrowVisibility();
+    measureGroup();
+    wakeAutoScroll();
   }
 
   /* --------------------------------------------------------------------------
@@ -1198,6 +1420,78 @@
     wake();
   }
 
+  function initToolboxPopup() {
+    const popup = $("#toolboxPopup");
+    const exploreBtn = $("#tbPopupExplore");
+    const closeBtn = $("#tbPopupClose");
+    const laterBtn = $("#tbPopupLater");
+    if (!popup || !exploreBtn) return;
+
+    let shown = false;
+    let delayTimer = null;
+
+    function closePopup() {
+      popup.classList.remove("open");
+      setTimeout(() => {
+        if (!popup.classList.contains("open")) popup.hidden = true;
+      }, 320);
+    }
+
+    function isSafeToShow() {
+      const mainEl = $("#main");
+      const gateEl = $("#gate");
+      const mdEl = $("#md");
+      if (document.hidden) return false;
+      if (mainEl && mainEl.style.display === "none") return false;
+      if (gateEl && gateEl.classList.contains("open")) return false;
+      if (mdEl && mdEl.classList.contains("open")) return false;
+      return true;
+    }
+
+    function showPopup() {
+      if (shown) return;
+      if (!isSafeToShow()) {
+        delayTimer = setTimeout(showPopup, 3000);
+        return;
+      }
+      shown = true;
+      popup.hidden = false;
+      requestAnimationFrame(() => popup.classList.add("open"));
+    }
+
+    function goToToolbox() {
+      closePopup();
+      if (location.pathname !== "/" && RT.navigate) {
+        RT.navigate("/");
+      }
+      const pin = $("#tools-pin");
+      if (!pin) return;
+      requestAnimationFrame(() => {
+        const r = pin.getBoundingClientRect();
+        const pinTop = window.scrollY + r.top;
+        const span = Math.max(1, pin.offsetHeight - (window.innerHeight || 1));
+        const targetY = Math.round(pinTop + span * 0.21);
+        if (RT.wakeToolsShowcase) RT.wakeToolsShowcase();
+        window.scrollTo({ top: targetY, behavior: "smooth" });
+      });
+    }
+
+    exploreBtn.addEventListener("click", goToToolbox);
+    if (closeBtn) closeBtn.addEventListener("click", closePopup);
+    if (laterBtn) laterBtn.addEventListener("click", closePopup);
+    popup.addEventListener("click", (e) => {
+      if (e.target === popup) closePopup();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && popup.classList.contains("open")) closePopup();
+    });
+
+    delayTimer = setTimeout(showPopup, 30000);
+    window.addEventListener("beforeunload", () => {
+      if (delayTimer) clearTimeout(delayTimer);
+    });
+  }
+
   /* --------------------------------------------------------------------------
      About Stats Count-Up Animation
      -------------------------------------------------------------------------- */
@@ -1255,11 +1549,24 @@
   initHomeServiceTicker();
   initAboutStats();
   initToolsShowcase();
+  initToolboxPopup();
   initCourses();
   initSections();
   initForms();
   if (RT.initBlogs) RT.initBlogs();
   RT.initEffects();
+
+  const qCards = $$(".q-grid .q-card");
+  if (qCards.length) {
+    qCards.forEach((card) => {
+      card.addEventListener("mouseenter", () => {
+        qCards.forEach((c) => {
+          if (c !== card) c.open = false;
+        });
+        card.open = true;
+      });
+    });
+  }
 
   // ── Cursor-gradient heading ─────────────────────────────────────────────
   (function initGradientHeading() {

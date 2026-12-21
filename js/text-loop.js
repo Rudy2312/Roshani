@@ -162,6 +162,9 @@
         crossItems: undefined,
         itemHeight: 34,
         logoMaxWidth: 132,
+        logoWithName: false, // true: each logo sits on a tile with the organisation name beside it
+        chipPad: 7,
+        chipGap: 10,
         itemPad: 22,
         logoTone: "light", // "light" | "dark" | "none" (recolour mono logos for the ribbon)
         crossLogoTone: "dark",
@@ -189,12 +192,12 @@
     const d = props.path || buildPath(props.shape, props.curviness, props.ribbonWidth, false);
     const crossD = props.cross
       ? props.path ||
-        buildPath(
-          props.shape,
-          props.curviness,
-          props.ribbonWidth,
-          props.crossMirror && (props.shape === "wave" || props.shape === "arch" || props.shape === "circle")
-        )
+      buildPath(
+        props.shape,
+        props.curviness,
+        props.ribbonWidth,
+        props.crossMirror && (props.shape === "wave" || props.shape === "arch" || props.shape === "circle")
+      )
       : "";
 
     const fade = buildFade(props.edgeFade);
@@ -225,12 +228,12 @@
     const paintAttrs = (ink, opacity) =>
       props.outline
         ? {
-            fill: "none",
-            stroke: ink,
-            "stroke-opacity": opacity,
-            "stroke-width": props.outlineWidth,
-            "stroke-linejoin": "round",
-          }
+          fill: "none",
+          stroke: ink,
+          "stroke-opacity": opacity,
+          "stroke-width": props.outlineWidth,
+          "stroke-linejoin": "round",
+        }
         : { fill: ink, "fill-opacity": opacity };
 
     const root = document.createElement("div");
@@ -367,14 +370,17 @@
 
 
     /* ---- Items mode: logos / short labels laid out along a path ------------ */
-    const probeEl = svgEl("text", { class: "text-loop-measure", style: textCss, "aria-hidden": "true" }, "");
+    const probeEl = svgEl("text", { class: "text-loop-text text-loop-measure", style: textCss, "aria-hidden": "true" }, "");
     svg.appendChild(probeEl);
     const textWidth = (str) => {
-      probeEl.textContent = str;
+      const s = String(str || "");
+      const fallback = s.length * (props.fontSize * 0.62 + (props.letterSpacing || 0));
+      probeEl.textContent = s;
       try {
-        return probeEl.getComputedTextLength();
+        const len = probeEl.getComputedTextLength();
+        return Math.max(len || 0, fallback);
       } catch {
-        return str.length * props.fontSize * 0.6;
+        return fallback;
       }
     };
 
@@ -401,11 +407,26 @@
 
       function dims(it) {
         if (it.logo && it.aspect) {
-          let logoW = props.itemHeight * it.aspect;
-          let logoH = props.itemHeight;
-          if (logoW > props.logoMaxWidth) {
-            logoW = props.logoMaxWidth;
+          const s = it.scale || 1;
+          const baseH = it.height || props.itemHeight * s;
+          const maxW = it.maxWidth || props.logoMaxWidth * s;
+          let logoW = baseH * it.aspect;
+          let logoH = baseH;
+          if (logoW > maxW) {
+            logoW = maxW;
             logoH = logoW / it.aspect;
+          }
+          if (props.logoWithName) {
+            const chipW = logoW + props.chipPad * 2;
+            const chipH = props.itemHeight + props.chipPad * 2;
+            return {
+              w: chipW + props.chipGap + textWidth(it.label),
+              h: chipH,
+              logoW,
+              logoH,
+              chipW,
+              chipH,
+            };
           }
           return {
             w: logoW,
@@ -493,7 +514,45 @@
         let cum = 0;
         for (let r = 0; r < reps; r++) {
           seq.forEach((e) => {
-            if (e.it.logo) {
+            if (e.it.logo && props.logoWithName) {
+              const g = svgEl("g", { "aria-hidden": "true" });
+              const left = -e.w / 2;
+              g.appendChild(
+                svgEl("rect", {
+                  x: left,
+                  y: -e.chipH / 2,
+                  width: e.chipW,
+                  height: e.chipH,
+                  rx: 9,
+                  fill: e.it.chipBg || "#FFFFFF",
+                })
+              );
+              g.appendChild(
+                svgEl("image", {
+                  class: "text-loop-logo",
+                  href: e.it.logo,
+                  x: left + props.chipPad + (e.chipW - props.chipPad * 2 - e.logoW) / 2,
+                  y: -e.logoH / 2,
+                  width: e.logoW,
+                  height: e.logoH,
+                  preserveAspectRatio: "xMidYMid meet",
+                })
+              );
+              const nameEl = svgEl("text", {
+                class: "text-loop-text",
+                style: textCss,
+                x: left + e.chipW + props.chipGap,
+                y: 0,
+                "text-anchor": "start",
+                "dominant-baseline": "central",
+                dy: "0.04em",
+                fill: ink,
+              }, e.it.label);
+              g.appendChild(nameEl);
+              if (e.it.name && e.it.name !== e.it.label) g.appendChild(svgEl("title", null, e.it.name));
+              layer.appendChild(g);
+              nodes.push({ g, start: cum, len: e.w, height: e.h });
+            } else if (e.it.logo) {
               const g = svgEl("g", { "aria-hidden": "true" });
               const cls = "text-loop-logo" + (e.it.raw || tone === "none" ? "" : ` text-loop-logo--${tone}`);
               const el = svgEl("image", {
@@ -653,7 +712,7 @@
 
     measure();
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(measure).catch(() => {});
+      document.fonts.ready.then(measure).catch(() => { });
     }
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
@@ -673,7 +732,7 @@
     const boosting = props.scrollBoost > 0 && !reduced;
 
     let hoverScale = 1;
-    let hoverTarget = 1;  
+    let hoverTarget = 1;
     let fling = 0;
     let boost = 0;
     let scrollVelocity = 0;

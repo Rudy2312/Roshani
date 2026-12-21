@@ -275,6 +275,91 @@
     document.title = `${article.title} – Roshani Technologies Blog`;
   };
 
+  function setNewsletterStatus(el, text, tone) {
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "blog-nl-status" + (tone ? " is-" + tone : "");
+  }
+
+  function initNewsletterForm() {
+    const form = document.getElementById("blogNewsletterForm");
+    if (!form || form.dataset.bound === "1") return;
+    form.dataset.bound = "1";
+
+    const nameInput = document.getElementById("blogNewsletterName");
+    const emailInput = document.getElementById("blogNewsletterEmail");
+    const submitBtn = document.getElementById("blogNewsletterSubmit");
+    const statusEl = document.getElementById("blogNewsletterStatus");
+    const defaultBtnText = submitBtn ? submitBtn.textContent : "Join Newsletter →";
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = String(emailInput ? emailInput.value : "").trim();
+      const name = String(nameInput ? nameInput.value : "").trim();
+
+      if (!/^\S+@\S+\.\S+$/.test(email)) {
+        setNewsletterStatus(statusEl, "Please enter a valid email address.", "error");
+        if (emailInput) emailInput.focus();
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Subscribing...";
+      }
+      setNewsletterStatus(statusEl, "", "");
+
+      try {
+        const res = await fetch("/api/enquiries", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "newsletter",
+            data: {
+              email,
+              name,
+              source: "blogs",
+              subject: "Roshani Newsletter Subscription",
+              service: "Newsletter",
+            },
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setNewsletterStatus(statusEl, data.error || "Unable to subscribe right now. Please try again.", "error");
+          return;
+        }
+        if (data.alreadySubscribed) {
+          setNewsletterStatus(statusEl, data.message || "You are already subscribed to Roshani updates.", "info");
+          return;
+        }
+        form.reset();
+        setNewsletterStatus(
+          statusEl,
+          data.message || "Subscribed! You will now receive all emails and updates from Roshani Technologies.",
+          "success"
+        );
+      } catch {
+        setNewsletterStatus(statusEl, "Network error. Please check your connection and try again.", "error");
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = defaultBtnText;
+        }
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initNewsletterForm);
+  } else {
+    initNewsletterForm();
+  }
+
+  RT.initNewsletterForm = initNewsletterForm;
   RT.refreshBlogs = fetchPublicBlogs;
-  RT.initBlogs = fetchPublicBlogs;
+  RT.initBlogs = function () {
+    initNewsletterForm();
+    return fetchPublicBlogs();
+  };
 })(window.RT);

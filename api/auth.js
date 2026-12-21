@@ -20,6 +20,10 @@ const {
   isSupabaseAuthConfigured,
   sendPasswordResetOtp,
   verifyPasswordResetOtp,
+  sendSignupConfirmationLink,
+  resendSignupConfirmationLink,
+  verifySignupAccessToken,
+  verifySignupTokenHash,
 } = require("./_lib/supabase-auth");
 const {
   checkRateLimit,
@@ -32,13 +36,29 @@ const {
   clearFailedLogin,
 } = require("./_lib/security");
 
-const ALLOWED_SIGNUP_ROLES = new Set(["student", "trainer", "guest"]);
+const DEFAULT_SIGNUP_ROLE = "student";
+
+function hashVerificationToken(raw) {
+  return crypto.createHash("sha256").update(String(raw || "")).digest("hex");
+}
+
+function getVerificationRedirectUrl(req) {
+  const safeOrigin = getSafeOriginFromRequest(req);
+  return `${safeOrigin}/auth/callback`;
+}
 
 function syncUserToLmsDirectory(db, user) {
   if (!db.lms || typeof db.lms !== "object" || !Array.isArray(db.lms.users)) return;
   const email = String(user.email || "").toLowerCase();
   if (!email) return;
-  if (db.lms.users.some((u) => String(u.email || "").toLowerCase() === email)) return;
+  const mappedStatus = user.status === "suspended" ? "Blocked" : user.verified ? "Verified" : "Active";
+  const existing = db.lms.users.find(
+    (u) => u.id === user.id || String(u.email || "").toLowerCase() === email
+  );
+  if (existing) {
+    existing.status = mappedStatus;
+    return;
+  }
   db.lms.users.push({
     id: user.id,
     name: user.name,
@@ -51,7 +71,7 @@ function syncUserToLmsDirectory(db, user) {
     batch: "2026",
     email: user.email,
     phone: user.phone || "",
-    status: user.status === "suspended" ? "Blocked" : user.verified ? "Verified" : "Active",
+    status: mappedStatus,
   });
 }
 
@@ -260,6 +280,7 @@ module.exports = async function handler(req, res) {
     const KNOWN_POST_ACTIONS = new Set([
       "signup",
       "login",
+      "complete-email-verification",
       "verify-email",
       "resend-verification",
       "forgot-password",
@@ -281,7 +302,6 @@ module.exports = async function handler(req, res) {
       const email = sanitizePlainText(body.email, 254).toLowerCase();
       const password = String(body.password || "");
       const confirmPassword = String(body.confirmPassword || "");
-      const requestedRole = String(body.role || "student").trim().toLowerCase();
       const agreed = Boolean(body.agreed);
 
       if (name.length < 2) return sendJson(res, 400, { error: "Please enter your full name." }, req);
@@ -294,11 +314,57 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 409, { error: "An account with this email already exists. Please log in." }, req);
       }
 
-      // Security: Never allow self-assigning admin role during signup
-      const role = ALLOWED_SIGNUP_ROLES.has(requestedRole) ? requestedRole : "student";
+      const supabaseConfigured = isSupabaseAuthConfigured();
+      const offlineTestFallback =
+        process.env.ROSHANI_LOCAL_ONLY === "1" &&
+        !process.env.VERCEL &&
+        process.env.NODE_ENV !== "production";
+      if (!supabaseConfigured && !offlineTestFallback) {
+        return sendJson(res, 503, {
+          error: "Email verification service is not configured on this server. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY).",
+        }, req);
+      }
+
+      // Public signup always assigns the default student role (no role selection on signup)
+      const role = DEFAULT_SIGNUP_ROLE;
       const { salt, hash } = hashPassword(password);
-      const verifyToken = crypto.randomBytes(3).toString("hex").toUpperCase();
       const now = new Date().toISOString();
+      let verifyDeliveryMethod = "supabase";
+      let verifyLinkTokenHash = "";
+      let verifyLinkExpires = 0;
+
+      if (supabaseConfigured) {
+        const redirectTo = getVerificationRedirectUrl(req);
+        const supaSignup = await sendSignupConfirmationLink(email, password, {
+          name,
+          role,
+          redirectTo,
+        });
+        if (!supaSignup.ok) {
+          if (supaSignup.rateLimited) {
+            return sendJson(res, 429, {
+              error: `Too many verification emails requested. Try again in ${supaSignup.retryAfterSeconds}s.`,
+            }, req);
+          }
+          if (supaSignup.status === 503) {
+            return sendJson(res, 503, { error: supaSignup.error }, req);
+          }
+          console.error("Supabase signup confirmation email error:", supaSignup.error);
+          return sendJson(res, 502, {
+            error: "Unable to send verification email right now. Please check Supabase Auth Custom SMTP settings.",
+          }, req);
+        }
+        if (supaSignup.autoConfirmed) {
+          return sendJson(res, 503, {
+            error: "Email confirmation must be enabled in Supabase Auth settings before new accounts can be activated.",
+          }, req);
+        }
+      } else {
+        const rawLinkToken = crypto.randomBytes(32).toString("hex");
+        verifyDeliveryMethod = "local-test";
+        verifyLinkTokenHash = hashVerificationToken(rawLinkToken);
+        verifyLinkExpires = Date.now() + 24 * 60 * 60 * 1000;
+      }
 
       const newUser = {
         id: "usr-" + crypto.randomBytes(6).toString("hex"),
@@ -306,8 +372,8 @@ module.exports = async function handler(req, res) {
         email,
         role,
         verified: false,
-        verifyToken,
-        verifyAttempts: 0,
+        verifyDeliveryMethod,
+        ...(verifyLinkTokenHash ? { verifyLinkTokenHash, verifyLinkExpires } : {}),
         tokenVersion: 0,
         salt,
         passwordHash: hash,
@@ -324,17 +390,16 @@ module.exports = async function handler(req, res) {
         db,
         newUser.id,
         "Verify your email",
-        `Your verification code is ${verifyToken}. Verify your account to unlock article submissions.`
+        "Check your inbox and click the Verify My Email button to activate your account."
       );
-      addActivity(db, newUser, "Account created", `Registered as ${role}`);
+      addActivity(db, newUser, "Account created", `Registered as ${role} (pending email verification)`);
       await saveDb(db, { syncTables: ["users"] });
 
-      const token = signToken(buildSessionClaims(newUser), 60 * 60 * 24 * 7);
-      setSessionCookie(res, token, true, req);
-
       return sendJson(res, 201, {
+        requiresEmailVerification: true,
+        email: newUser.email,
         user: sanitizeUser(newUser),
-        message: "Account created. Please check your dashboard notifications to verify your email.",
+        message: "Your account registration is almost complete! We have sent a verification link to your email address. Please check your inbox and click the Verify My Email button to activate your account.",
       }, req);
     }
 
@@ -376,7 +441,15 @@ module.exports = async function handler(req, res) {
 
       clearFailedLogin(user);
 
-      // Direct session login without 2-step OTP (works for password users and demo accounts).
+      if (!user.verified) {
+        return sendJson(res, 403, {
+          error: "Please verify your email address before signing in. Check your inbox and click Verify My Email, or request a new verification link below.",
+          needsEmailVerification: true,
+          email: user.email,
+        }, req);
+      }
+
+      // Direct session login without 2-step OTP (works for verified password users and demo accounts).
       const sessionToken = signToken(
         buildSessionClaims(user),
         remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
@@ -390,67 +463,177 @@ module.exports = async function handler(req, res) {
       }, req);
     }
 
-    if (action === "verify-email") {
-      const rl = checkRateLimit(req, res, "auth-verify-email", { max: 15, windowMs: 15 * 60 * 1000 });
+    if (action === "complete-email-verification") {
+      const rl = checkRateLimit(req, res, "auth-verify-email", { max: 20, windowMs: 15 * 60 * 1000 });
       if (!rl.allowed) {
-        return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
+        return sendJson(res, 429, { error: `Too many verification attempts. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
 
-      const sessionUser = getSessionUser(req, db);
-      const email = sanitizePlainText(body.email || (sessionUser && sessionUser.email) || "", 254).toLowerCase();
-      const code = sanitizePlainText(body.code, 16).toUpperCase();
+      const accessToken = sanitizePlainText(body.accessToken || "", 4096);
+      const tokenHash = sanitizePlainText(body.tokenHash || "", 512);
+      const verifyType = sanitizePlainText(body.type || "signup", 32).toLowerCase();
+      const localVerifyToken = sanitizePlainText(body.localVerifyToken || "", 256);
+      const suppliedEmail = sanitizePlainText(body.email || "", 254).toLowerCase();
 
-      const user = db.users.find((u) => u.email === email);
-      if (!user) return sendJson(res, 400, { error: "Invalid verification code." }, req);
-      if (user.verified) return sendJson(res, 200, { user: sanitizeUser(user), message: "Email is already verified." }, req);
-      if (user.verifyLockedUntil && Date.now() < user.verifyLockedUntil) {
-        return sendJson(res, 429, { error: "Too many invalid attempts. Please wait before trying again." }, req);
-      }
-      if (!user.verifyToken || !code || !timingSafeStringEqual(user.verifyToken, code)) {
-        user.verifyAttempts = (user.verifyAttempts || 0) + 1;
-        if (user.verifyAttempts >= 5) {
-          user.verifyLockedUntil = Date.now() + 15 * 60 * 1000;
-          user.verifyAttempts = 0;
-          await saveDb(db, { syncTables: [] });
-          return sendJson(res, 429, { error: "Too many invalid attempts. Please wait 15 minutes or request a new code." }, req);
+      const supabaseConfigured = isSupabaseAuthConfigured();
+      const offlineTestFallback =
+        process.env.ROSHANI_LOCAL_ONLY === "1" &&
+        !process.env.VERCEL &&
+        process.env.NODE_ENV !== "production";
+
+      let verifiedEmail = "";
+
+      if (supabaseConfigured && (accessToken || tokenHash)) {
+        const supaResult = accessToken
+          ? await verifySignupAccessToken(accessToken)
+          : await verifySignupTokenHash(tokenHash, verifyType);
+        if (!supaResult.ok) {
+          if (supaResult.rateLimited) {
+            return sendJson(res, 429, {
+              error: `Too many requests. Try again in ${supaResult.retryAfterSeconds}s.`,
+            }, req);
+          }
+          if (supaResult.serviceError) {
+            return sendJson(res, supaResult.status === 503 ? 503 : 502, {
+              error: "Unable to verify email confirmation right now. Please try again.",
+            }, req);
+          }
+          return sendJson(res, 400, {
+            error: "This verification link is invalid, already used, or has expired. Please request a new verification link.",
+          }, req);
         }
-        await saveDb(db, { syncTables: [] });
-        return sendJson(res, 400, { error: "Invalid verification code." }, req);
+        verifiedEmail = supaResult.email;
+      } else if (!supabaseConfigured && offlineTestFallback && localVerifyToken && /^\S+@\S+\.\S+$/.test(suppliedEmail)) {
+        const candidate = db.users.find((u) => u.email === suppliedEmail);
+        if (
+          !candidate ||
+          candidate.verifyDeliveryMethod !== "local-test" ||
+          !candidate.verifyLinkTokenHash ||
+          Date.now() > (candidate.verifyLinkExpires || 0) ||
+          !timingSafeStringEqual(candidate.verifyLinkTokenHash, hashVerificationToken(localVerifyToken))
+        ) {
+          return sendJson(res, 400, {
+            error: "This verification link is invalid, already used, or has expired. Please request a new verification link.",
+          }, req);
+        }
+        verifiedEmail = candidate.email;
+      } else if (!supabaseConfigured && !offlineTestFallback) {
+        return sendJson(res, 503, {
+          error: "Email verification service is not configured on this server.",
+        }, req);
+      } else {
+        return sendJson(res, 400, {
+          error: "Invalid or missing verification link parameters. Please use the Verify My Email link from your inbox or request a new one.",
+        }, req);
+      }
+
+      const user = db.users.find((u) => u.email === verifiedEmail);
+      if (!user) {
+        return sendJson(res, 404, {
+          error: "No Roshani LMS account matches this email address. Please sign up first.",
+        }, req);
+      }
+      if (user.status === "suspended") {
+        return sendJson(res, 403, { error: "This account has been suspended. Contact an administrator." }, req);
+      }
+      if (user.verified) {
+        syncUserToLmsDirectory(db, user);
+        return sendJson(res, 200, {
+          verified: true,
+          alreadyVerified: true,
+          user: sanitizeUser(user),
+          message: "Email verified successfully! You can now sign in to your Roshani Technologies account.",
+        }, req);
       }
 
       user.verified = true;
       delete user.verifyToken;
       delete user.verifyAttempts;
       delete user.verifyLockedUntil;
-      addNotification(db, user.id, "Email verified", "Your email address is now verified.");
-      addActivity(db, user, "Email verified", "Completed email verification");
+      delete user.verifyLinkTokenHash;
+      delete user.verifyLinkExpires;
+      delete user.verifyDeliveryMethod;
+      syncUserToLmsDirectory(db, user);
+      addNotification(db, user.id, "Email verified", "Your email address is verified and your account is active.");
+      addActivity(db, user, "Email verified", "Completed email link verification");
       await saveDb(db, { syncTables: ["users"] });
 
       return sendJson(res, 200, {
+        verified: true,
         user: sanitizeUser(user),
-        message: "Email verified successfully.",
+        message: "Email verified successfully! You can now sign in to your Roshani Technologies account.",
+      }, req);
+    }
+
+    if (action === "verify-email") {
+      return sendJson(res, 400, {
+        error: "Please verify your account using the Verify My Email link sent to your email address.",
       }, req);
     }
 
     if (action === "resend-verification") {
-      const rl = checkRateLimit(req, res, "auth-resend-verification", { max: 10, windowMs: 15 * 60 * 1000 });
+      const rl = checkRateLimit(req, res, "auth-resend-verification", { max: 6, windowMs: 15 * 60 * 1000 });
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
 
-      const user = getSessionUser(req, db);
-      if (!user) return sendJson(res, 401, { error: "Authentication required." }, req);
-      if (user.verified) return sendJson(res, 200, { message: "Email is already verified." }, req);
+      const sessionUser = getSessionUser(req, db);
+      const email = sanitizePlainText(body.email || (sessionUser && sessionUser.email) || "", 254).toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) {
+        return sendJson(res, 400, { error: "Please enter a valid email address." }, req);
+      }
 
-      const newVerifyToken = crypto.randomBytes(3).toString("hex").toUpperCase();
-      user.verifyToken = newVerifyToken;
-      user.verifyAttempts = 0;
-      delete user.verifyLockedUntil;
-      addNotification(db, user.id, "New verification code", `Your new verification code is ${newVerifyToken}.`);
+      const supabaseConfigured = isSupabaseAuthConfigured();
+      const offlineTestFallback =
+        process.env.ROSHANI_LOCAL_ONLY === "1" &&
+        !process.env.VERCEL &&
+        process.env.NODE_ENV !== "production";
+      if (!supabaseConfigured && !offlineTestFallback) {
+        return sendJson(res, 503, {
+          error: "Email verification service is not configured on this server.",
+        }, req);
+      }
+
+      const user = db.users.find((u) => u.email === email);
+      if (!user || user.status === "suspended") {
+        return sendJson(res, 200, {
+          message: "If an unverified account exists for this email, a verification link has been sent.",
+        }, req);
+      }
+      if (user.verified) {
+        return sendJson(res, 200, {
+          alreadyVerified: true,
+          message: "Email is already verified! You can sign in to your Roshani Technologies account.",
+        }, req);
+      }
+
+      if (supabaseConfigured) {
+        const resendRes = await resendSignupConfirmationLink(email, getVerificationRedirectUrl(req));
+        if (!resendRes.ok) {
+          if (resendRes.rateLimited) {
+            return sendJson(res, 429, {
+              error: `Too many verification requests. Try again in ${resendRes.retryAfterSeconds}s.`,
+            }, req);
+          }
+          if (resendRes.status === 503) {
+            return sendJson(res, 503, { error: resendRes.error }, req);
+          }
+          console.error("Supabase resend confirmation error:", resendRes.error);
+          return sendJson(res, 502, {
+            error: "Unable to resend verification email right now. Please check Supabase Auth Custom SMTP settings.",
+          }, req);
+        }
+        user.verifyDeliveryMethod = "supabase";
+      } else {
+        const rawLinkToken = crypto.randomBytes(32).toString("hex");
+        user.verifyDeliveryMethod = "local-test";
+        user.verifyLinkTokenHash = hashVerificationToken(rawLinkToken);
+        user.verifyLinkExpires = Date.now() + 24 * 60 * 60 * 1000;
+      }
+
       await saveDb(db, { syncTables: [] });
-
       return sendJson(res, 200, {
-        message: "A new verification code has been sent to your dashboard notifications.",
+        message: "A new verification link has been sent to your email address. Please check your inbox and click Verify My Email.",
       }, req);
     }
 

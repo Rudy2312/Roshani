@@ -1,5 +1,5 @@
 1:"$Sreact.fragment"
-2:"/dashboard/_next/static/chunks/01daq76rbr_im.js"
+2:"/dashboard/_next/static/chunks/2kxzijp6prafn.js"
 3:I[90708,["$2"],"LmsProvider"]
 4:I[27704,["$2"],"default"]
 5:I[11336,["$2"],"default"]

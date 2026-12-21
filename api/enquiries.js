@@ -25,6 +25,7 @@ const ALLOWED_ENQUIRY_FIELDS = [
   "preferredDate",
   "participants",
   "consent",
+  "source",
 ];
 
 module.exports = async function handler(req, res) {
@@ -68,6 +69,63 @@ module.exports = async function handler(req, res) {
           field === "message" || field === "msg" || field === "notes" ? 2000 : 200
         );
       }
+    }
+
+    if (type === "newsletter") {
+      cleanData.subject = cleanData.subject || "Roshani Newsletter Subscription";
+      cleanData.service = cleanData.service || "Newsletter";
+      cleanData.source = cleanData.source || "blogs";
+
+      db.newsletterSubscribers = Array.isArray(db.newsletterSubscribers) ? db.newsletterSubscribers : [];
+      const existingSub = db.newsletterSubscribers.find(
+        (sub) => String(sub && sub.email ? sub.email : "").toLowerCase() === email
+      );
+      if (existingSub) {
+        return sendJson(res, 200, {
+          alreadySubscribed: true,
+          subscriber: existingSub,
+          message: "You are already subscribed to receive emails from Roshani Technologies.",
+        }, req);
+      }
+
+      const subscriber = {
+        id: "nl-" + crypto.randomBytes(6).toString("hex"),
+        email,
+        name: cleanData.name || "",
+        source: cleanData.source,
+        status: "active",
+        subscribedAt: new Date().toISOString(),
+      };
+      db.newsletterSubscribers.unshift(subscriber);
+
+      const entry = {
+        id: "enq-" + crypto.randomBytes(6).toString("hex"),
+        type: "newsletter",
+        data: cleanData,
+        createdAt: subscriber.subscribedAt,
+      };
+      db.enquiries = db.enquiries || [];
+      db.enquiries.unshift(entry);
+
+      (db.users || [])
+        .filter((u) => u.role === "admin")
+        .forEach((adm) =>
+          addNotification(
+            db,
+            adm.id,
+            "New newsletter subscriber",
+            `${cleanData.name ? `${cleanData.name} (${email})` : email} subscribed from Blogs`
+          )
+        );
+
+      addActivity(db, null, "Subscribed to newsletter", email);
+      await saveDb(db);
+
+      return sendJson(res, 201, {
+        enquiry: entry,
+        subscriber,
+        message: "Subscribed! You will now receive all emails and updates from Roshani Technologies.",
+      }, req);
     }
 
     const entry = {

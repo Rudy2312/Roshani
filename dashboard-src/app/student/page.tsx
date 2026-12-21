@@ -17,7 +17,11 @@ import {
   UserIcon,
   VideoIcon,
 } from "@/components/Icons";
-import { CertificateItem, normalizeCourseCategory } from "@/lib/lms-data";
+import {
+  CertificateItem,
+  isStudentNotificationVisible,
+  normalizeCourseCategory,
+} from "@/lib/lms-data";
 import { useLmsStore } from "@/lib/lms-store";
 import useDashboardTab from "@/lib/use-dashboard-tab";
 import HelpSupportPanel from "@/components/HelpSupportPanel";
@@ -103,8 +107,19 @@ export default function StudentDashboardPage() {
   ].filter((v) => v.trim().length > 0).length;
   const profileCompletionPct = Math.round((filledProfileFields / 5) * 100);
 
-  const studentNotifs = state.notifications.filter(
-    (n) => n.role === "student" || n.role === "all"
+  const myDirectoryUser = state.users.find(
+    (u) =>
+      Boolean(studentProfile.email.trim()) &&
+      u.email.toLowerCase() === studentProfile.email.trim().toLowerCase()
+  );
+  const currentStudentTarget = {
+    id: myDirectoryUser?.id,
+    email: studentProfile.email.trim(),
+    name: studentProfile.name.trim(),
+  };
+
+  const studentNotifs = state.notifications.filter((n) =>
+    isStudentNotificationVisible(n, currentStudentTarget)
   );
   const unreadCount = studentNotifs.filter((n) => n.unread).length;
 
@@ -229,11 +244,21 @@ export default function StudentDashboardPage() {
       c.subtitle.toLowerCase().includes(q)
   );
 
+  const isSubmissionGraded = (sub?: { score?: number | null }) =>
+    Boolean(sub && sub.score !== null && sub.score !== undefined);
+
   const handleAssignmentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadingAssignmentId || !selectedFileName.trim()) return;
     const asg = state.assignments.find((a) => a.id === uploadingAssignmentId);
     if (!asg) return;
+    const existingSub = mySubmissionsByAsg.get(asg.id) ?? mySubmissionsByAsg.get(asg.title);
+    if (isSubmissionGraded(existingSub)) {
+      setUploadingAssignmentId(null);
+      setSelectedFileName("");
+      setSelectedFileDataUrl("");
+      return;
+    }
     const now = new Date();
     const nowTime = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -245,29 +270,38 @@ export default function StudentDashboardPage() {
     );
     const submitter = studentProfile.name.trim() || "Student";
 
-    setState((prev) => ({
-      ...prev,
-      submissions: [
-        {
-          id: `sub-${Date.now()}`,
-          assignmentId: asg.id,
-          student: submitter,
-          assignment: asg.title,
-          fileName: selectedFileName.trim(),
-          ...(selectedFileDataUrl ? { fileDataUrl: selectedFileDataUrl } : {}),
-          submittedAt: nowTime,
-          isLate,
-          score: null,
-        },
-        ...prev.submissions.filter(
-          (s) =>
-            !(
-              (s.assignmentId === asg.id || s.assignment === asg.title) &&
-              s.student.toLowerCase() === submitter.toLowerCase()
-            )
-        ),
-      ],
-    }));
+    setState((prev) => {
+      const alreadyGraded = prev.submissions.some(
+        (s) =>
+          (s.assignmentId === asg.id || s.assignment === asg.title) &&
+          s.student.toLowerCase() === submitter.toLowerCase() &&
+          isSubmissionGraded(s)
+      );
+      if (alreadyGraded) return prev;
+      return {
+        ...prev,
+        submissions: [
+          {
+            id: `sub-${Date.now()}`,
+            assignmentId: asg.id,
+            student: submitter,
+            assignment: asg.title,
+            fileName: selectedFileName.trim(),
+            ...(selectedFileDataUrl ? { fileDataUrl: selectedFileDataUrl } : {}),
+            submittedAt: nowTime,
+            isLate,
+            score: null,
+          },
+          ...prev.submissions.filter(
+            (s) =>
+              !(
+                (s.assignmentId === asg.id || s.assignment === asg.title) &&
+                s.student.toLowerCase() === submitter.toLowerCase()
+              )
+          ),
+        ],
+      };
+    });
     pushNotification("faculty", `Submission received: ${asg.title}`, `${submitter} uploaded ${selectedFileName.trim()}`);
     logAudit("ASSIGNMENT_SUBMITTED", `${asg.title} • ${selectedFileName.trim()}`, submitter);
     setUploadingAssignmentId(null);
@@ -279,14 +313,15 @@ export default function StudentDashboardPage() {
     const submitter = studentProfile.name.trim() || "Student";
     setState((prev) => ({
       ...prev,
-      submissions: prev.submissions.filter(
-        (s) =>
-          !(
-            (s.assignmentId === asgId || s.assignment === asgTitle) &&
-            (!studentProfile.name.trim() ||
-              s.student.toLowerCase() === submitter.toLowerCase())
-          )
-      ),
+      submissions: prev.submissions.filter((s) => {
+        const matchesAssignment =
+          (s.assignmentId === asgId || s.assignment === asgTitle) &&
+          (!studentProfile.name.trim() ||
+            s.student.toLowerCase() === submitter.toLowerCase());
+        if (!matchesAssignment) return true;
+        // Graded submissions cannot be deleted by students
+        return isSubmissionGraded(s);
+      }),
     }));
   };
 
@@ -1117,13 +1152,15 @@ export default function StudentDashboardPage() {
                           >
                             Grade
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSubmission(a.id, a.title)}
-                            className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#C96B50] hover:bg-[#F6F0E4]"
-                          >
-                            Remove File
-                          </button>
+                          {!isSubmissionGraded(sub) && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSubmission(a.id, a.title)}
+                              className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#C96B50] hover:bg-[#F6F0E4]"
+                            >
+                              Remove File
+                            </button>
+                          )}
                         </>
                       ) : controls.allowStudentUploads ? (
                         <button
@@ -1300,7 +1337,9 @@ export default function StudentDashboardPage() {
                   setState((prev) => ({
                     ...prev,
                     notifications: prev.notifications.map((n) =>
-                      n.role === "student" || n.role === "all" ? { ...n, unread: false } : n
+                      isStudentNotificationVisible(n, currentStudentTarget)
+                        ? { ...n, unread: false }
+                        : n
                     ),
                   }))
                 }

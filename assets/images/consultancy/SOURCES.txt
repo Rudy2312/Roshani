@@ -1,0 +1,9 @@
+Local WebP versions of illustrative photographs from Unsplash
+https://unsplash.com/license
+
+construction.webp https://images.unsplash.com/photo-1503387762-592deb58ef4e
+crane.webp https://images.unsplash.com/photo-1541888946425-d81bb19240f5
+interior.webp https://images.unsplash.com/photo-1600210492486-724fe5c67fb0
+office.webp https://images.unsplash.com/photo-1497366754035-f200968a6e72
+shed.webp https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d
+steel.webp https://images.unsplash.com/photo-1504307651254-35680f356dfd

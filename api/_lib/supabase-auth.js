@@ -3,7 +3,7 @@
 /**
  * Roshani Technologies – Supabase Auth REST helper
  *
- * Powers password reset emails (and optional email OTP flows later) via
+ * Powers signup confirmation links and password reset OTP emails via
  * Supabase Auth + Custom SMTP without replacing custom `rt_session` cookies
  * or migrating the entire user directory out of Roshani's store.
  *
@@ -257,6 +257,196 @@ async function sendPasswordResetOtp(email, metadata = {}) {
   return otpRes;
 }
 
+async function findSupabaseUserByEmail(email) {
+  const { baseUrl, secretKey } = getSupabaseAuthConfig();
+  if (!baseUrl || !secretKey) return { ok: false, skipped: true };
+
+  const target = String(email || "").trim().toLowerCase();
+  if (!target) return { ok: false, error: "Email required." };
+
+  const res = await supabaseAuthFetch(`/admin/users?page=1&per_page=100`, {
+    method: "GET",
+    apiKey: secretKey,
+  });
+  if (!res.ok) return res;
+
+  const list = Array.isArray(res.data && res.data.users)
+    ? res.data.users
+    : Array.isArray(res.data)
+      ? res.data
+      : [];
+  const matched = list.find((u) => String((u && u.email) || "").trim().toLowerCase() === target);
+  if (!matched) return { ok: true, user: null };
+  return { ok: true, user: matched };
+}
+
+/**
+ * Register a user in Supabase Auth so Supabase sends the "Confirm signup"
+ * email containing {{ .ConfirmationURL }} redirecting back to `redirectTo`.
+ */
+async function sendSignupConfirmationLink(email, password, { name = "", role = "student", redirectTo = "" } = {}) {
+  const { publicKey, secretKey } = getSupabaseAuthConfig();
+  if (!isSupabaseAuthConfigured()) {
+    return {
+      ok: false,
+      status: 503,
+      serviceError: true,
+      error: "Email verification service is not configured on this server. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY).",
+    };
+  }
+
+  const query = redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : "";
+  const signupPayload = {
+    email,
+    password,
+    data: { name, role, app: "roshani-lms" },
+  };
+
+  let res = await supabaseAuthFetch(`/signup${query}`, {
+    method: "POST",
+    apiKey: publicKey,
+    body: signupPayload,
+  });
+
+  // If the account already exists in Supabase auth.users (e.g. from an earlier deleted DB record),
+  // attempt to resend confirmation or cleanly reset the stale auth.users row when secretKey is available.
+  if (!res.ok) {
+    const errCode = String(res.errorCode || "");
+    const lower = String(res.error || "").toLowerCase();
+    if (errCode === "user_already_exists" || lower.includes("already registered")) {
+      const resendRes = await resendSignupConfirmationLink(email, redirectTo);
+      if (resendRes.ok) {
+        return { ok: true, resent: true };
+      }
+      if (secretKey) {
+        const lookup = await findSupabaseUserByEmail(email);
+        if (lookup.ok && lookup.user && lookup.user.id) {
+          await supabaseAuthFetch(`/admin/users/${encodeURIComponent(lookup.user.id)}`, {
+            method: "DELETE",
+            apiKey: secretKey,
+          });
+          res = await supabaseAuthFetch(`/signup${query}`, {
+            method: "POST",
+            apiKey: publicKey,
+            body: signupPayload,
+          });
+        }
+      }
+    }
+  }
+
+  if (!res.ok) return res;
+
+  const supaUser = (res.data && res.data.user) || res.data || {};
+  const autoConfirmed = Boolean(res.data && res.data.access_token && (supaUser.email_confirmed_at || supaUser.confirmed_at));
+  return {
+    ok: true,
+    confirmationSentAt: supaUser.confirmation_sent_at || (res.data && res.data.confirmation_sent_at) || null,
+    autoConfirmed,
+  };
+}
+
+/**
+ * Resend the Supabase "Confirm signup" email confirmation link for an unconfirmed user.
+ */
+async function resendSignupConfirmationLink(email, redirectTo = "") {
+  const { publicKey } = getSupabaseAuthConfig();
+  if (!isSupabaseAuthConfigured()) {
+    return {
+      ok: false,
+      status: 503,
+      serviceError: true,
+      error: "Email verification service is not configured on this server.",
+    };
+  }
+  const query = redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : "";
+  return supabaseAuthFetch(`/resend${query}`, {
+    method: "POST",
+    apiKey: publicKey,
+    body: {
+      type: "signup",
+      email,
+    },
+  });
+}
+
+/**
+ * Verify a Supabase Auth access token returned in the ConfirmationURL redirect fragment
+ * by calling Supabase Auth `/auth/v1/user` server-side.
+ */
+async function verifySignupAccessToken(accessToken) {
+  const { publicKey } = getSupabaseAuthConfig();
+  if (!isSupabaseAuthConfigured()) {
+    return {
+      ok: false,
+      status: 503,
+      serviceError: true,
+      error: "Email verification service is not configured on this server.",
+    };
+  }
+  const token = String(accessToken || "").trim();
+  if (!token) {
+    return { ok: false, status: 400, error: "Verification token is missing." };
+  }
+  const res = await supabaseAuthFetch("/user", {
+    method: "GET",
+    apiKey: publicKey,
+    bearerJwt: token,
+  });
+  if (!res.ok) return res;
+  const supaUser = res.data || {};
+  const email = String(supaUser.email || "").trim().toLowerCase();
+  const confirmed = Boolean(supaUser.email_confirmed_at || supaUser.confirmed_at);
+  if (!email || !confirmed) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Email verification could not be confirmed.",
+    };
+  }
+  return { ok: true, email, user: supaUser };
+}
+
+/**
+ * Verify a Supabase `token_hash` from a confirmation link (`/auth/v1/verify`).
+ */
+async function verifySignupTokenHash(tokenHash, type = "signup") {
+  const { publicKey } = getSupabaseAuthConfig();
+  if (!isSupabaseAuthConfigured()) {
+    return {
+      ok: false,
+      status: 503,
+      serviceError: true,
+      error: "Email verification service is not configured on this server.",
+    };
+  }
+  const hash = String(tokenHash || "").trim();
+  if (!hash) {
+    return { ok: false, status: 400, error: "Verification token hash is missing." };
+  }
+  const allowedType = type === "email" ? "email" : "signup";
+  const res = await supabaseAuthFetch("/verify", {
+    method: "POST",
+    apiKey: publicKey,
+    body: {
+      token_hash: hash,
+      type: allowedType,
+    },
+  });
+  if (!res.ok) return res;
+  const supaUser = (res.data && res.data.user) || {};
+  const email = String(supaUser.email || "").trim().toLowerCase();
+  const confirmed = Boolean(supaUser.email_confirmed_at || supaUser.confirmed_at || (res.data && res.data.access_token));
+  if (!email || !confirmed) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Invalid or expired verification link.",
+    };
+  }
+  return { ok: true, email, user: supaUser };
+}
+
 async function verifyPasswordResetOtp(email, token, verifyType = "recovery") {
   const type = verifyType === "email" ? "email" : "recovery";
   return verifyEmailOtp(email, token, type);
@@ -271,4 +461,8 @@ module.exports = {
   verifyEmailOtp,
   sendPasswordResetOtp,
   verifyPasswordResetOtp,
+  sendSignupConfirmationLink,
+  resendSignupConfirmationLink,
+  verifySignupAccessToken,
+  verifySignupTokenHash,
 };

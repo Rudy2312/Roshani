@@ -18,6 +18,7 @@ import {
   FacultyProfileData,
   LectureItem,
   NotificationItem,
+  NotificationRecipient,
   PaymentItem,
   PortalControlsData,
   RoleKey,
@@ -81,7 +82,12 @@ interface LmsContextValue {
   hydrated: boolean;
   setState: React.Dispatch<React.SetStateAction<LmsState>>;
   logAudit: (action: string, detail: string, actor?: string) => void;
-  pushNotification: (role: RoleKey | "all", title: string, meta: string) => void;
+  pushNotification: (
+    role: RoleKey | "all",
+    title: string,
+    meta: string,
+    recipient?: NotificationRecipient
+  ) => void;
   resetAllData: () => void;
 }
 
@@ -204,11 +210,12 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
 
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     syncTimerRef.current = setTimeout(() => {
+      const { supportTickets: _omitSupportTickets, ...lmsWithoutTickets } = state;
       fetch("/api/lms", {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lms: state }),
+        body: JSON.stringify({ lms: lmsWithoutTickets }),
       }).catch(() => {
         // Offline fallback — localStorage still retains state
       });
@@ -235,7 +242,12 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
-  const pushNotification = (role: RoleKey | "all", title: string, meta: string) => {
+  const pushNotification = (
+    role: RoleKey | "all",
+    title: string,
+    meta: string,
+    recipient?: NotificationRecipient
+  ) => {
     setState((prev) => ({
       ...prev,
       notifications: [
@@ -245,6 +257,9 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
           title,
           meta,
           unread: true,
+          ...(recipient?.recipientId ? { recipientId: recipient.recipientId } : {}),
+          ...(recipient?.recipientEmail ? { recipientEmail: recipient.recipientEmail } : {}),
+          ...(recipient?.recipientName ? { recipientName: recipient.recipientName } : {}),
         },
         ...prev.notifications,
       ],
