@@ -15,6 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/extra.css?v=7">
+  <link rel="stylesheet" href="/css/consultancy.css">
   <link rel="stylesheet" href="/css/leadership.css?v=3">
   <link rel="stylesheet" href="/css/auth.css">
   <link rel="stylesheet" href="/css/specular-button.css">
@@ -30,6 +31,7 @@
   <script src="/js/gate.js?v=5" defer></script>
   <script src="/js/main.js?v=7" defer></script>
   <script src="/js/leadership.js" defer></script>
+  <script src="/js/consultancy.js" defer></script>
 </head>
 
 <body class="ld">
@@ -669,20 +671,171 @@
       </div>
 
       <div class="svc-part svc-panel" id="svc-panel-software" role="tabpanel" aria-labelledby="svc-tab-software" hidden>
-        <h3 style="font-size:clamp(1.6rem,3.6vw,2.6rem);margin-bottom:10px">Software Solutions</h3>
-        <p style="color:var(--mu);max-width:58ch;margin:0 0 18px">Licensed CAD, BIM and product design software
-          tailored for engineering offices, studios and educational labs.</p>
-        <p><a class="btn p" href="/contact?enquiry=service&amp;service=software-solutions" data-route="/contact"
-            data-service-slug="software-solutions">Enquire Now</a></p>
+        <div class="software-layout">
+          <div class="software-intro">
+            <div class="software-label">01 / SOFTWARE SOLUTIONS</div>
+            <h3>Transforming Ideas Into Engineering Excellence.</h3>
+            <p>We help engineering teams, design studios and educational labs choose and license software for design, simulation and construction planning.</p>
+            <a class="btn p" href="/contact?enquiry=service&amp;service=software-solutions" data-route="/contact"
+              data-service-slug="software-solutions">Enquire Now</a>
+            <img src="/assets/images/hero-sketch.png" alt="" loading="lazy" width="1672" height="941">
+          </div>
+          <ol class="software-portfolio" aria-label="Technology portfolio">
+            <li><h4>CAD / CAM / CAE</h4><p>Design, manufacturing and engineering simulation.</p></li>
+            <li><h4>BIM &amp; Infrastructure</h4><p>Intelligent building design and construction planning.</p></li>
+            <li><h4>AR / VR Technologies</h4><p>Immersive and interactive digital experiences.</p></li>
+            <li><h4>Data Analytics &amp; BI</h4><p>Data-driven insights and business intelligence.</p></li>
+            <li><h4>GIS Solutions</h4><p>Geospatial mapping and spatial analysis.</p></li>
+            <li><h4>Graphics &amp; Visualisation</h4><p>Rendering, animation and digital communication.</p></li>
+          </ol>
+        </div>
+        <ul class="software-highlights" aria-label="Software services">
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 19H4V3h11l4 4v4M14 3v5h5M8 9h3m-3 4h4"/><circle cx="17" cy="15" r="3"/><path d="M15 17.5V22l2-1.5 2 1.5v-4.5"/></svg>
+            Software Licensing
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 12l2 2 4-4"/></svg>
+            Hardware Compatibility
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-4a9 9 0 0 1 18 0v5q0 5-8 5M3 11h4v6H5q-2 0-2-2m18-4h-4v6h4"/></svg>
+            Technical Guidance
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M2 20a8 7 0 0 1 16 0M16 4a4 4 0 0 1 0 8m2 2q4 1 4 6"/></svg>
+            Skilled Manpower
+          </li>
+        </ul>
       </div>
 
       <div class="svc-part svc-panel" id="svc-panel-consultancy" role="tabpanel" aria-labelledby="svc-tab-consultancy" hidden>
-        <h3 style="font-size:clamp(1.6rem,3.6vw,2.6rem);margin-bottom:10px">Engineering Consultancy</h3>
-        <p style="color:var(--mu);max-width:58ch;margin:0 0 18px">Technical consultancy covering architectural
-          planning, interior detailing, structural modelling, BIM coordination and product design support.</p>
-        <p><a class="btn p" href="/contact?enquiry=service&amp;service=architecture-interior-structural-consultancy"
-            data-route="/contact"
-            data-service-slug="architecture-interior-structural-consultancy">Enquire Now</a></p>
+        <div class="ec-hero">
+          <div>
+            <h3>Engineering Consultancy</h3>
+            <p>Technical consultancy covering architectural planning, interior detailing, structural modelling, BIM coordination and product design support.</p>
+            <a class="btn p" href="/contact?enquiry=service&amp;service=architecture-interior-structural-consultancy"
+              data-route="/contact" data-service-slug="architecture-interior-structural-consultancy">Enquire Now</a>
+          </div>
+          <img src="/assets/images/hero-arch-cad.webp" loading="lazy" alt="Modern home transitioning from a rendered facade to a wireframe drawing">
+        </div>
+
+        <section>
+          <h4>Our Engineering Expertise</h4>
+          <p class="ec-subtitle">Transforming ideas into practical, precise and efficient engineering solutions.</p>
+          <p class="ec-summary">Roshani provides multidisciplinary engineering consultancy, combining technical knowledge with modern design tools to support architectural, structural, interior and product development requirements.</p>
+          <div class="ec-services">
+            <article class="ec-card">
+              <div class="ec-image"><img loading="lazy" src="/assets/images/auth-arch-cad.webp" alt="Glass house rendering with architectural drawing lines"></div>
+              <h5><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#drafting-compass"></use></svg>Architectural Design &amp; Planning</h5>
+              <ul>
+                <li>Conceptual design and planning</li>
+                <li>Building layout development</li>
+                <li>Architectural drawings</li>
+                <li>3D modelling and visualization</li>
+                <li>Space planning and optimization</li>
+              </ul>
+            </article>
+            <article class="ec-card">
+              <div class="ec-image"><img loading="lazy" src="/assets/images/consultancy/interior.webp" alt="Living room with seating arranged around a coffee table"></div>
+              <h5><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#sofa"></use></svg>Interior Design &amp; Detailing</h5>
+              <ul>
+                <li>Residential and commercial interiors</li>
+                <li>Space utilization planning</li>
+                <li>Furniture layout and detailing</li>
+                <li>Interior visualization</li>
+                <li>Detailed working drawings</li>
+              </ul>
+            </article>
+            <article class="ec-card">
+              <div class="ec-image"><img loading="lazy" src="/assets/images/consultancy/steel.webp" alt="Workers fixing reinforcing steel on a concrete slab"></div>
+              <h5><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#building-2"></use></svg>Structural Engineering</h5>
+              <ul>
+                <li>Structural modelling and analysis</li>
+                <li>Steel and concrete design</li>
+                <li>Structural detailing</li>
+                <li>Engineering calculations</li>
+                <li>Design review and optimization</li>
+              </ul>
+            </article>
+            <article class="ec-card">
+              <div class="ec-image"><img loading="lazy" src="/assets/images/hero-bim.webp" alt="Three-dimensional building model showing structural and service systems"></div>
+              <h5><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#boxes"></use></svg>BIM Consultancy</h5>
+              <ul>
+                <li>Building Information Modelling</li>
+                <li>Multidisciplinary coordination</li>
+                <li>Clash detection</li>
+                <li>BIM documentation</li>
+                <li>Model management</li>
+              </ul>
+            </article>
+            <article class="ec-card">
+              <div class="ec-image"><img loading="lazy" src="/assets/images/mech-design.webp" alt="Cutaway assembly of a mechanical transmission"></div>
+              <h5><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#cog"></use></svg>Product Design &amp; Development</h5>
+              <ul>
+                <li>Conceptual product design</li>
+                <li>Mechanical component modelling</li>
+                <li>Assembly design</li>
+                <li>Product visualization</li>
+                <li>Manufacturing drawings</li>
+              </ul>
+            </article>
+            <article class="ec-card">
+              <div class="ec-image"><img loading="lazy" src="/assets/images/consultancy/construction.webp" alt="Designer drafting a dimensioned floor plan"></div>
+              <h5><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#pencil-ruler"></use></svg>CAD Drafting &amp; Documentation</h5>
+              <ul>
+                <li>2D drafting and detailing</li>
+                <li>3D CAD modelling</li>
+                <li>Technical documentation</li>
+                <li>Drawing conversion</li>
+                <li>Engineering drawing standardization</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section>
+          <h4>Our Consultancy Process</h4>
+          <ol class="ec-steps">
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#clipboard-list"></use></svg><span>01</span>Requirement Analysis</li>
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#lightbulb"></use></svg><span>02</span>Concept &amp; Planning</li>
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#monitor-cog"></use></svg><span>03</span>Design &amp; Development</li>
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#list-checks"></use></svg><span>04</span>Review &amp; Validation</li>
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#package-check"></use></svg><span>05</span>Final Delivery</li>
+          </ol>
+        </section>
+
+        <section>
+          <h4>Why Choose Roshani?</h4>
+          <ul class="ec-features">
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#graduation-cap"></use></svg>Technical Expertise</li>
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#monitor"></use></svg>Advanced Design Tools</li>
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#sliders-horizontal"></use></svg>Customized Solutions</li>
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#badge-check"></use></svg>Quality &amp; Precision</li>
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#scan-line"></use></svg>Design Optimization</li>
+            <li><svg aria-hidden="true"><use href="/assets/consultancy-icons.svg#headset"></use></svg>Dedicated Technical Support</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>Our Projects</h4>
+          <p class="ec-summary">Illustrative concepts only. These examples do not represent completed Roshani projects.</p>
+          <div class="ec-projects"></div>
+          <button type="button" class="ec-all" aria-haspopup="dialog">View All Projects <span aria-hidden="true">↗</span></button>
+          <dialog aria-labelledby="ec-gallery-title">
+            <form method="dialog"><button aria-label="Close gallery" autofocus>×</button></form>
+            <h4 id="ec-gallery-title">Illustrative project concepts</h4>
+            <div class="ec-gallery"></div>
+          </dialog>
+        </section>
+
+        <div class="ec-banner">
+          <img loading="lazy" src="/assets/images/consultancy/crane.webp" alt="Construction team overlooking an industrial building site">
+          <h4>Let's Build Something Together</h4>
+          <p>Have an engineering challenge or a project in mind? Connect with our team to explore tailored engineering solutions that meet your technical and business requirements.</p>
+          <a class="btn p" href="/contact?enquiry=service&amp;service=architecture-interior-structural-consultancy"
+              data-route="/contact" data-service-slug="architecture-interior-structural-consultancy">Request a Consultation</a>
+        </div>
       </div>
 
       <div class="svc-part svc-panel" id="courses" role="tabpanel" aria-labelledby="svc-tab-training">
