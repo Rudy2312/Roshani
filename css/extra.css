@@ -2526,3 +2526,128 @@ h2.mh-gradient {
     padding: 22px 20px 20px;
   }
 }
+
+/* Blog Newsletter */
+#blogsNewsletterSection {
+  margin-top: 56px;
+  padding-bottom: 12px;
+}
+
+.blog-newsletter {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 28px;
+  align-items: center;
+  padding: 36px 40px;
+  border-radius: 26px;
+  background: radial-gradient(circle at top right, rgba(201, 107, 80, 0.24), transparent 52%), var(--dk);
+  color: #FFFDF7;
+  box-shadow: 0 24px 50px -28px rgba(24, 56, 43, 0.55);
+}
+
+.blog-nl-eyebrow {
+  color: #F4A58D;
+  margin-bottom: 8px;
+}
+
+.blog-nl-copy h3 {
+  margin: 0 0 10px;
+  font-size: clamp(1.55rem, 2.8vw, 2.15rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: #FFFDF7;
+}
+
+.blog-nl-copy p {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: rgba(255, 253, 247, 0.82);
+}
+
+.blog-nl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.blog-nl-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.blog-nl-fields input {
+  width: 100%;
+  min-width: 0;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 253, 247, 0.2);
+  background: rgba(255, 253, 247, 0.96);
+  color: var(--dk);
+  font-size: 0.94rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.blog-nl-fields input:focus {
+  border-color: var(--or);
+  box-shadow: 0 0 0 3px rgba(201, 107, 80, 0.28);
+}
+
+.blog-nl-btn {
+  white-space: nowrap;
+  padding: 13px 22px;
+  border-radius: 14px;
+}
+
+.blog-nl-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.blog-nl-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(255, 253, 247, 0.68);
+}
+
+.blog-nl-status {
+  min-height: 20px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.blog-nl-status.is-success {
+  color: #9EE6B8;
+}
+
+.blog-nl-status.is-info {
+  color: #FCD59A;
+}
+
+.blog-nl-status.is-error {
+  color: #FFB4A8;
+}
+
+@media (max-width: 960px) {
+  .blog-newsletter {
+    grid-template-columns: 1fr;
+    padding: 28px 24px;
+    gap: 20px;
+  }
+
+  .blog-nl-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .blog-nl-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
-  <link rel="stylesheet" href="/css/extra.css?v=6">
+  <link rel="stylesheet" href="/css/extra.css?v=7">
   <link rel="stylesheet" href="/css/leadership.css?v=3">
   <link rel="stylesheet" href="/css/auth.css">
   <link rel="stylesheet" href="/css/specular-button.css">
@@ -23,7 +23,7 @@
   <script src="/js/text-loop.js" defer></script>
   <script src="/js/masked-heading.js" defer></script>
   <script src="/js/effects.js" defer></script>
-  <script src="/js/blogs.js" defer></script>
+  <script src="/js/blogs.js?v=2" defer></script>
   <script src="/js/portal.js" defer></script>
   <script src="/js/modules.js" defer></script>
   <script src="/js/sections.js" defer></script>
@@ -616,6 +616,24 @@
 
   <section id="page-blogs" class="page-view" style="display:none;padding-top:118px;background:var(--bg2)">
     <div class="w" id="blogsRoot"></div>
+    <div class="w" id="blogsNewsletterSection">
+      <div class="blog-newsletter">
+        <div class="blog-nl-copy">
+          <div class="eyebrow blog-nl-eyebrow">Newsletter</div>
+          <h3>Join a newsletter.</h3>
+          <p>Get all engineering insights, course &amp; batch updates, and announcements from Roshani Technologies straight to your inbox.</p>
+        </div>
+        <form id="blogNewsletterForm" class="blog-nl-form" novalidate>
+          <div class="blog-nl-fields">
+            <input type="text" id="blogNewsletterName" name="name" placeholder="Your name (optional)" autocomplete="name" maxlength="100" aria-label="Your name">
+            <input type="email" id="blogNewsletterEmail" name="email" placeholder="Enter your email address" autocomplete="email" maxlength="254" required aria-label="Email address">
+            <button type="submit" class="btn p blog-nl-btn" id="blogNewsletterSubmit">Join Newsletter →</button>
+          </div>
+          <p class="blog-nl-note">Receive all emails and updates from Roshani Technologies. No spam.</p>
+          <div id="blogNewsletterStatus" class="blog-nl-status" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+    </div>
   </section>
 
   <section id="page-faq" class="page-view" style="display:none;padding-top:118px">

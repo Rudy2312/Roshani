@@ -1307,4 +1307,42 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     assert.equal(betaIds.has("notif-legacy-seat"), false);
     assert.equal(betaIds.has("notif-broadcast-lec"), true);
   });
+
+  it("subscribes valid emails to blog newsletter via /api/enquiries and deduplicates repeats", async () => {
+    const invalid = await request("/api/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "newsletter",
+        data: { email: "not-an-email", name: "Tester", source: "blogs" },
+      }),
+    });
+    assert.equal(invalid.status, 400);
+
+    const email = `reader.${Date.now()}@example.com`;
+    const created = await request("/api/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "newsletter",
+        data: { email, name: "Blog Reader", source: "blogs" },
+      }),
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.subscriber.email, email.toLowerCase());
+    assert.equal(created.json.subscriber.source, "blogs");
+    assert.equal(created.json.enquiry.type, "newsletter");
+    assert.equal(created.json.enquiry.data.service, "Newsletter");
+
+    const duplicate = await request("/api/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "newsletter",
+        data: { email: email.toUpperCase(), source: "blogs" },
+      }),
+    });
+    assert.equal(duplicate.status, 200);
+    assert.equal(duplicate.json.alreadySubscribed, true);
+  });
 });
