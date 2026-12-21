@@ -178,6 +178,100 @@ test("CAS RPC: initial seed, concurrent conflict, syncTables, bigint strings, an
   }
 });
 
+test("Existing production store migrates the NATA and Baroda blog seeds once", async () => {
+  const origEnv = { ...process.env };
+  const origFetch = global.fetch;
+  const legacyGateArticle = {
+    id: "blog-6",
+    slug: "gate-preparation-and-practical-engineering-careers",
+    title: "Balancing GATE Preparation with Practical CAD and BIM Skills",
+    status: "Published",
+  };
+  const existingArticle = {
+    id: "blog-existing",
+    slug: "existing-editorial",
+    title: "Existing editorial",
+    status: "Published",
+  };
+  let remoteRow = {
+    data: {
+      users: [],
+      blogs: [legacyGateArticle, existingArticle],
+      enquiries: [],
+    },
+    version: "41",
+  };
+  let casWrites = 0;
+
+  try {
+    setupSupabaseEnv();
+
+    global.fetch = async (url, opts = {}) => {
+      const requestUrl = String(url);
+      if (requestUrl.includes("/rest/v1/roshani_store?id=eq.")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{ data: JSON.parse(JSON.stringify(remoteRow.data)), version: remoteRow.version }],
+        };
+      }
+      if (requestUrl.includes("/rest/v1/rpc/roshani_cas_store")) {
+        const body = JSON.parse(opts.body);
+        if (String(body.p_expected_version) !== remoteRow.version) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [{ applied: false, new_version: remoteRow.version }],
+          };
+        }
+        remoteRow = {
+          data: body.p_data,
+          version: String(BigInt(remoteRow.version) + 1n),
+        };
+        casWrites += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{ applied: true, new_version: remoteRow.version }],
+        };
+      }
+      if (requestUrl.includes("/rest/v1/roshani_")) {
+        return { ok: true, status: 201, text: async () => "" };
+      }
+      throw new Error(`Unexpected fetch: ${requestUrl}`);
+    };
+
+    const { loadDb } = require("../api/_lib/store");
+    const migrated = await loadDb();
+    const slugs = migrated.blogs.map((blog) => blog.slug);
+
+    assert.ok(slugs.includes("nata-training-institute-dream-big-excel-bigger"));
+    assert.ok(slugs.includes("baroda-heritage-innovation-dreams"));
+    assert.equal(slugs.filter((slug) => slug === "nata-training-institute-dream-big-excel-bigger").length, 1);
+    assert.equal(slugs.filter((slug) => slug === "baroda-heritage-innovation-dreams").length, 1);
+    assert.equal(new Set(migrated.blogs.map((blog) => blog.id)).size, migrated.blogs.length);
+    assert.equal(
+      migrated.blogs.find((blog) => blog.slug === "nata-training-institute-dream-big-excel-bigger").status,
+      "Published"
+    );
+    assert.equal(
+      migrated.blogs.find((blog) => blog.slug === "baroda-heritage-innovation-dreams").status,
+      "Published"
+    );
+    assert.equal(migrated.blogs.find((blog) => blog.id === legacyGateArticle.id).title, legacyGateArticle.title);
+    assert.equal(migrated.blogs.find((blog) => blog.id === existingArticle.id).title, existingArticle.title);
+    assert.equal(remoteRow.version, "42");
+    assert.equal(casWrites, 1);
+
+    await loadDb();
+    assert.equal(remoteRow.version, "42");
+    assert.equal(casWrites, 1);
+  } finally {
+    global.fetch = origFetch;
+    process.env = origEnv;
+  }
+});
+
 
 test("Production never falls back to KV when Supabase is unconfigured", async () => {
   const origEnv = { ...process.env };
