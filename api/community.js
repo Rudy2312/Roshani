@@ -235,11 +235,17 @@ module.exports = async function handler(req, res) {
 
     if (action === "accept") {
       const questionId = Number(body.questionId);
-      const answerId = body.answerId === null || body.answerId === undefined ? null : Number(body.answerId);
+      const hasAnswerId = Object.prototype.hasOwnProperty.call(body, "answerId") && body.answerId !== undefined;
+      const isNull = hasAnswerId && body.answerId === null;
+      const parsedAnswerId = !isNull && hasAnswerId && body.answerId !== "" ? Number(body.answerId) : NaN;
+      const isValidId = Number.isInteger(parsedAnswerId) && parsedAnswerId > 0;
+      if (!Number.isInteger(questionId) || questionId <= 0 || (!isNull && !isValidId)) {
+        return sendJson(res, 400, { error: "Valid questionId and either a positive integer answerId or explicit null are required." });
+      }
       const result = await rpc("community_accept_answer", {
         p_actor_id: user.id,
         p_question_id: questionId,
-        p_answer_id: answerId,
+        p_answer_id: isNull ? null : parsedAnswerId,
       });
       return sendJson(res, 200, result);
     }

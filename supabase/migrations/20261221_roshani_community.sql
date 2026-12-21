@@ -346,7 +346,7 @@ begin
       select author_id into v_prev_author from public.community_answers where id = v_prev_answer_id;
       if v_prev_author is not null and v_prev_author <> v_q_author then
         insert into public.community_point_transactions (user_id, event_type, points, reference_id)
-        values (v_prev_author, 'accepted_answer_reversal', -25, 'answer:' || v_prev_answer_id || ':unacc:' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+        values (v_prev_author, 'accepted_answer_reversal', -25, 'answer:' || v_prev_answer_id || ':unacc:' || gen_random_uuid()::text);
       end if;
     end if;
     return jsonb_build_object('ok', true, 'accepted_answer_id', null);
@@ -365,7 +365,7 @@ begin
     select author_id into v_prev_author from public.community_answers where id = v_prev_answer_id;
     if v_prev_author is not null and v_prev_author <> v_q_author then
       insert into public.community_point_transactions (user_id, event_type, points, reference_id)
-      values (v_prev_author, 'accepted_answer_reversal', -25, 'answer:' || v_prev_answer_id || ':rev:' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+      values (v_prev_author, 'accepted_answer_reversal', -25, 'answer:' || v_prev_answer_id || ':rev:' || gen_random_uuid()::text);
     end if;
   end if;
 
@@ -374,7 +374,7 @@ begin
 
   if v_new_author <> v_q_author and v_prev_answer_id is distinct from p_answer_id then
     insert into public.community_point_transactions (user_id, event_type, points, reference_id)
-    values (v_new_author, 'accepted_answer', 25, 'answer:' || p_answer_id || ':acc:' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+    values (v_new_author, 'accepted_answer', 25, 'answer:' || p_answer_id || ':acc:' || gen_random_uuid()::text);
   end if;
 
   return jsonb_build_object('ok', true, 'accepted_answer_id', p_answer_id);
