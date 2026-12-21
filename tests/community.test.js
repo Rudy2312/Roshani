@@ -99,11 +99,11 @@ test("Community API: accept action validates answerId (mocked)", async () => {
       return { status: 200, ok: true, json: async () => ({ ok: true }) };
     }
     if (u.includes("/rest/v1/roshani_users")) {
-      const payload = JSON.stringify([{ id: "u-test", role: "student", status: "Active" }]);
+      const payload = JSON.stringify([{ id: "u-test", role: "student", status: "Active", verified: true, token_version: 0 }]);
       return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
     }
     if (u.includes("/rest/v1/roshani_store")) {
-      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student" }] } }]);
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student", status: "Active", verified: true, tokenVersion: 0 }] } }]);
       return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
     }
     if (u.includes("/rest/v1/rpc/")) {
