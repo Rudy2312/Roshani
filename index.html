@@ -16,10 +16,12 @@
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/extra.css?v=9">
   <link rel="stylesheet" href="/css/consultancy.css">
+  <link rel="stylesheet" href="/css/software.css">
   <link rel="stylesheet" href="/css/leadership.css?v=3">
   <link rel="stylesheet" href="/css/auth.css">
   <link rel="stylesheet" href="/css/specular-button.css">
   <script src="/js/data.js" defer></script>
+  <script src="/js/software.js" defer></script>
   <script src="/js/specular-button.js" defer></script>
   <script src="/js/text-loop.js" defer></script>
   <script src="/js/masked-heading.js" defer></script>
@@ -683,42 +685,346 @@
       </div>
 
       <div class="svc-part svc-panel" id="svc-panel-software" role="tabpanel" aria-labelledby="svc-tab-software" hidden>
-        <div class="software-layout">
-          <div class="software-intro">
-            <div class="software-label">01 / SOFTWARE SOLUTIONS</div>
-            <h3>Transforming Ideas Into Engineering Excellence.</h3>
-            <p>Roshani helps engineering teams, design studios and teaching labs select and license software for modelling, simulation and construction planning.</p>
-            <a class="btn p" href="/contact?enquiry=service&amp;service=software-solutions" data-route="/contact"
-              data-service-slug="software-solutions">Enquire Now</a>
-            <img src="/assets/images/hero-sketch.webp" alt="" loading="lazy" width="1672" height="941">
+        <div class="ss-wrap">
+          <div class="ss-hero">
+            <div>
+              <h3>Software Solutions</h3>
+              <strong>Empowering Design. Engineering Innovation.</strong>
+              <p>Explore professional CAD, BIM and product design software solutions that support engineering, architecture, manufacturing and infrastructure development.</p>
+              <div class="ss-actions">
+                <a href="#ss-catalogue" class="btn p" data-filter="All Software">Explore Software</a>
+                <a class="btn p" href="/contact?enquiry=service&amp;service=software-solutions" data-route="/contact" data-service-slug="software-solutions">Request a Quote</a>
+              </div>
+            </div>
+            <img src="/assets/images/hero-bim.webp" alt="Architectural building model with exposed wireframe detail">
           </div>
-          <ol class="software-portfolio" aria-label="Technology portfolio">
-            <li><h4>CAD / CAM / CAE</h4><p>Design, manufacturing and engineering simulation.</p></li>
-            <li><h4>BIM &amp; Infrastructure</h4><p>Intelligent building design and construction planning.</p></li>
-            <li><h4>AR / VR Technologies</h4><p>Immersive and interactive digital experiences.</p></li>
-            <li><h4>Data Analytics &amp; BI</h4><p>Data-driven insights and business intelligence.</p></li>
-            <li><h4>GIS Solutions</h4><p>Geospatial mapping and spatial analysis.</p></li>
-            <li><h4>Graphics &amp; Visualisation</h4><p>Rendering, animation and digital communication.</p></li>
-          </ol>
+          <section>
+            <h4>Powerful Tools for Professional Excellence</h4>
+            <p>Discover specialized software solutions designed to simplify complex engineering workflows, improve design accuracy and enhance productivity.</p>
+            <div class="ss-grid">
+              <article>
+                <div class="ss-picture">
+                  <img loading="lazy" src="/assets/images/studio-training.webp" alt="">
+                </div>
+                <div class="ss-body">
+                  <svg aria-hidden="true">
+                    <use href="/assets/consultancy-icons.svg#pencil-ruler">
+                  </use>
+                </svg>
+                <h5>CAD & Drafting</h5>
+                <ul>
+                  <li>2D drafting and documentation</li>
+                  <li>3D modelling</li>
+                  <li>Technical drawing creation</li>
+                  <li>Design visualization</li>
+                </ul>
+                <a href="#ss-catalogue" data-filter="CAD">Explore Solutions →</a>
+              </div>
+            </article>
+            <article>
+              <div class="ss-picture">
+                <img loading="lazy" src="/assets/images/courses/revit-architecture-structure-mep.webp" alt="">
+              </div>
+              <div class="ss-body">
+                <svg aria-hidden="true">
+                  <use href="/assets/consultancy-icons.svg#building-2">
+                </use>
+              </svg>
+              <h5>Architecture & BIM</h5>
+              <ul>
+                <li>Architectural modelling</li>
+                <li>Building Information Modelling</li>
+                <li>Multidisciplinary coordination</li>
+                <li>Construction documentation</li>
+              </ul>
+              <a href="#ss-catalogue" data-filter="BIM">Explore Solutions →</a>
+            </div>
+          </article>
+          <article>
+            <div class="ss-picture">
+              <img loading="lazy" src="/assets/images/courses/staad-pro.webp" alt="">
+            </div>
+            <div class="ss-body">
+              <svg aria-hidden="true">
+                <use href="/assets/consultancy-icons.svg#boxes">
+              </use>
+            </svg>
+            <h5>Structural Engineering</h5>
+            <ul>
+              <li>Structural modelling</li>
+              <li>Structural analysis and design</li>
+              <li>Steel and concrete structures</li>
+              <li>Engineering documentation</li>
+            </ul>
+            <a href="#ss-catalogue" data-filter="Structural">Explore Solutions →</a>
+          </div>
+        </article>
+        <article>
+          <div class="ss-picture">
+            <img loading="lazy" src="/assets/images/mech-design.webp" alt="">
+          </div>
+          <div class="ss-body">
+            <svg aria-hidden="true">
+              <use href="/assets/consultancy-icons.svg#cog">
+            </use>
+          </svg>
+          <h5>Mechanical & Product Design</h5>
+          <ul>
+            <li>Mechanical component design</li>
+            <li>Parametric modelling</li>
+            <li>Assembly development</li>
+            <li>Manufacturing documentation</li>
+          </ul>
+          <a href="#ss-catalogue" data-filter="Mechanical">Explore Solutions →</a>
         </div>
-        <ul class="software-highlights" aria-label="Software services">
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 19H4V3h11l4 4v4M14 3v5h5M8 9h3m-3 4h4"/><circle cx="17" cy="15" r="3"/><path d="M15 17.5V22l2-1.5 2 1.5v-4.5"/></svg>
-            Software Licensing
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 12l2 2 4-4"/></svg>
-            Hardware Compatibility
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-4a9 9 0 0 1 18 0v5q0 5-8 5M3 11h4v6H5q-2 0-2-2m18-4h-4v6h4"/></svg>
-            Technical Guidance
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M2 20a8 7 0 0 1 16 0M16 4a4 4 0 0 1 0 8m2 2q4 1 4 6"/></svg>
-            Skilled Manpower
-          </li>
+      </article>
+      <article>
+        <div class="ss-picture">
+          <img loading="lazy" src="/assets/images/courses/autodesk-nastran.webp" alt="">
+        </div>
+        <div class="ss-body">
+          <svg aria-hidden="true">
+            <use href="/assets/consultancy-icons.svg#scan-line">
+          </use>
+        </svg>
+        <h5>Engineering Analysis & Simulation</h5>
+        <ul>
+          <li>Finite element analysis</li>
+          <li>Engineering simulation</li>
+          <li>Performance evaluation</li>
+          <li>Design optimization</li>
         </ul>
+        <a href="#ss-catalogue" data-filter="Simulation">Explore Solutions →</a>
+      </div>
+    </article>
+    <article>
+      <div class="ss-picture">
+        <img loading="lazy" src="/assets/images/courses/d5-render.webp" alt="">
+      </div>
+      <div class="ss-body">
+        <svg aria-hidden="true">
+          <use href="/assets/consultancy-icons.svg#monitor">
+        </use>
+      </svg>
+      <h5>Visualization & Rendering</h5>
+      <ul>
+        <li>Photorealistic rendering</li>
+        <li>Architectural visualization</li>
+        <li>Product visualization</li>
+        <li>Design presentations</li>
+      </ul>
+      <a href="#ss-catalogue" data-filter="Visualization">Explore Solutions →</a>
+    </div>
+  </article>
+</div>
+</section>
+<section id="ss-catalogue">
+<h4>Software Product Catalogue</h4>
+<input type="search" aria-label="Search software by name or category" placeholder="Search software products…" id="ss-search">
+<div class="ss-filters">
+  <button type="button" data-filter="All Software" aria-pressed="true">All Software</button>
+  <button type="button" data-filter="CAD" aria-pressed="false">CAD</button>
+  <button type="button" data-filter="BIM" aria-pressed="false">BIM</button>
+  <button type="button" data-filter="Structural" aria-pressed="false">Structural</button>
+  <button type="button" data-filter="Mechanical" aria-pressed="false">Mechanical</button>
+  <button type="button" data-filter="Simulation" aria-pressed="false">Simulation</button>
+  <button type="button" data-filter="Visualization" aria-pressed="false">Visualization</button>
+</div>
+<p role="status" id="ss-count">
+</p>
+<div id="ss-products" class="ss-grid">
+</div>
+<button type="button" id="ss-more" class="btn">Show more products</button>
+</section>
+<section>
+<h4>Software Licensing &amp; Support</h4>
+<div class="ss-tiles">
+<article>
+  <svg aria-hidden="true">
+    <use href="/assets/consultancy-icons.svg#badge-check">
+  </use>
+</svg>
+<strong>Software Licensing</strong>
+<p>Assistance in identifying suitable software licensing options.</p>
+</article>
+<article>
+<svg aria-hidden="true">
+  <use href="/assets/consultancy-icons.svg#monitor-cog">
+</use>
+</svg>
+<strong>Installation &amp; Configuration</strong>
+<p>Technical guidance for software installation and setup.</p>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#headset">
+</use>
+</svg>
+<strong>Technical Support</strong>
+<p>Assistance with software-related queries and technical challenges.</p>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#graduation-cap">
+</use>
+</svg>
+<strong>Training &amp; Implementation</strong>
+<p>Support for learning software tools and integrating them into professional workflows.</p>
+</article>
+</div>
+</section>
+<section>
+<h4>Our Software Solution Process</h4>
+<ol class="ss-steps">
+<li>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#clipboard-list">
+</use>
+</svg>
+<small>01</small>Understand Requirements</li>
+<li>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#lightbulb">
+</use>
+</svg>
+<small>02</small>Recommend Software</li>
+<li>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#badge-check">
+</use>
+</svg>
+<small>03</small>Licensing Assistance</li>
+<li>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#graduation-cap">
+</use>
+</svg>
+<small>04</small>Implementation &amp; Training</li>
+<li>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#headset">
+</use>
+</svg>
+<small>05</small>Ongoing Support</li>
+</ol>
+</section>
+<section>
+<h4>Industries We Serve</h4>
+<div class="ss-tiles">
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#pencil-ruler">
+</use>
+</svg>
+<strong>Architecture</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#building-2">
+</use>
+</svg>
+<strong>Construction</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#boxes">
+</use>
+</svg>
+<strong>Structural Engineering</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#cog">
+</use>
+</svg>
+<strong>Manufacturing</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#scan-line">
+</use>
+</svg>
+<strong>Infrastructure</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#monitor">
+</use>
+</svg>
+<strong>Industrial Engineering</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#lightbulb">
+</use>
+</svg>
+<strong>Product Development</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#graduation-cap">
+</use>
+</svg>
+<strong>Education &amp; Training</strong>
+</article>
+</div>
+</section>
+<section>
+<h4>Why Choose Roshani?</h4>
+<div class="ss-tiles">
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#monitor">
+</use>
+</svg>
+<strong>Professional Software Solutions</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#cog">
+</use>
+</svg>
+<strong>Technical Expertise</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#badge-check">
+</use>
+</svg>
+<strong>Licensing Guidance</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#building-2">
+</use>
+</svg>
+<strong>Industry-Oriented Solutions</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#graduation-cap">
+</use>
+</svg>
+<strong>Training &amp; Implementation</strong>
+</article>
+<article>
+<svg aria-hidden="true">
+<use href="/assets/consultancy-icons.svg#headset">
+</use>
+</svg>
+<strong>Dedicated Technical Support</strong>
+</article>
+</div>
+</section>
+<section class="ss-banner">
+<h4>Find the Right Software for Your Business</h4>
+<p>Whether you are designing buildings, developing products or managing complex engineering projects, connect with our team to explore suitable software solutions.</p>
+<div class="ss-actions">
+<a class="btn p" href="/contact?enquiry=service&amp;service=software-solutions" data-route="/contact" data-service-slug="software-solutions">Request a Quote</a>
+<a class="btn p" href="/contact?enquiry=service&amp;service=software-solutions" data-route="/contact" data-service-slug="software-solutions">Talk to an Expert</a>
+</div>
+</section>
+</div>
       </div>
 
       <div class="svc-part svc-panel" id="svc-panel-consultancy" role="tabpanel" aria-labelledby="svc-tab-consultancy" hidden>

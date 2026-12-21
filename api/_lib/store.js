@@ -892,6 +892,106 @@ const DEFAULT_COURSES = [
   },
 ];
 
+const BLOG_SEED_MIGRATION = "published-blogs-nata-baroda-2026-12";
+
+function createNataBlogSeed(now) {
+  return {
+    id: "blog-seed-nata-training-institute",
+    slug: "nata-training-institute-dream-big-excel-bigger",
+    title: "NATA Training Institute: Dream Big, Excel Bigger in Exams with India’s Top Ranked #1",
+    excerpt: "An overview of architecture entrance pathways, eligibility and the NATA drawing, composition and MCQ pattern included in this guide.",
+    content: `Architecture is a highly preferred specialization that deals with study and creating designs of buildings and structures.
+
+There are a variety of entrance examinations in India to offer admission to the most popular B.Arch and M.Arch programs.
+
+The admission to Architecture courses are offered through marks obtained by students in various entrance tests like NATA, JEE Main Paper 2 for B.Arch and B.Plan, JEE Advanced AAT and more.
+
+The entrance exams for Design and Architecture admission are conducted at state level, national level, and university levels.
+
+The individuals can opt pursuing a Design and Architecture program for a well established career with a handsome salary.
+
+The students who completed 10+2 with Mathematics as a compulsory subject and looking for better career opportunities in the Architecture field must choose this specialization for a rewarding career.
+
+The admission to the course is offered based on the entrance test score following online seat allotment counseling process.
+
+NATA EXAM PATTERN
+Mode: Computer-Based Test (Online)
+Duration: 3 Hours
+Part A – Drawing and Composition Test: 90 Minutes
+Part B – MCQs: 90 Minutes
+Medium: English and Hindi
+Number of Questions: 48
+
+PART A – DRAWING AND COMPOSITION TEST
+A1 – Composition and Colour: 25 marks
+A2 – Sketching and Composition (Black and White): 25 marks
+A3 – 3D Composition: 30 marks
+
+PART B – MCQs
+B1 – 30 Questions × 2 marks: 60 marks
+B2 – 15 Questions × 4 marks: 60 marks`,
+    category: "Career Guidance and Skill Development",
+    tags: ["NATA", "B.Arch", "M.Arch", "Architecture Entrance", "JEE Main Paper 2"],
+    featuredImage: "/assets/images/arch-bim.webp",
+    authorId: "usr-faculty-1",
+    authorName: "Roshani Technical Faculty",
+    authorRole: "Faculty",
+    sourceLinks: [],
+    status: "Published",
+    readingTime: "3 min read",
+    createdAt: now,
+    updatedAt: now,
+    publishedAt: now,
+  };
+}
+
+function createBarodaBlogSeed(now) {
+  return {
+    id: "blog-seed-baroda-heritage-innovation",
+    slug: "baroda-heritage-innovation-dreams",
+    title: "Baroda: Where Heritage Meets Innovation, and Dreams Find Their Path",
+    excerpt: "A celebration of Baroda’s heritage, opportunity and the people shaping its future, including Roshani Technologies’ role in the city’s learning community.",
+    content: `Heritage and Innovation in Baroda — a city where the echoes of history harmonize with the pulse of tomorrow.
+From timeless architecture to cutting-edge ideas, every corner inspires new possibilities.
+
+As an educational hub and a flourishing business ecosystem, Baroda is a vibrant blend of talent, creativity, and ambition. It’s a city where global giants thrive, startups rise, and knowledge connects to opportunity.
+
+At Roshani Technologies Pvt. Ltd., we’re honored to be part of this journey — nurturing the minds and dreams that will shape the future.
+
+— Dipak Shah
+
+Watch Now: https://www.instagram.com/reel/DKoR7W_TDe3/?utm_source=ig_web_copy_link&igsh=MWJ2bmp0aDRsYzB5bA==
+
+Roshani Technologies Pvt. Ltd.: Illuminating Baroda’s Path to Excellence and Innovation
+
+In vibrant Baroda, where timeless heritage meets a forward-looking spirit, Roshani Technologies Pvt. Ltd. has spent nearly four decades nurturing minds and shaping futures.
+
+With a rich heritage rooted in experience and excellence, Roshani Technologies has touched the lives of over 10 million students. Each student’s journey is a story of growth, discovery and triumph, fueled by a commitment to bridge education and real-world opportunity.
+
+Our curriculum features over 100 industry-ready courses designed to ignite creativity, foster critical thinking and build skills for today’s evolving industries. Our faculty guide learners with practical experience and personal mentorship.
+
+Situated in Baroda, Roshani Technologies embodies innovation meeting tradition. We are proud to help learners pursue opportunities in India and beyond.
+
+As a torchbearer of educational excellence for nearly four decades, Roshani Technologies continues to redefine learning. Our legacy is built on trust, our progress fueled by passion, and our future shaped by every student who walks through our doors.
+
+Ready to take the next step toward a brighter future? Explore our courses, connect with expert mentors and join a community of innovators. Your journey to excellence begins here.`,
+    category: "Company News and Events",
+    tags: ["Baroda", "Vadodara", "Heritage", "Innovation", "Education"],
+    featuredImage: "/assets/images/arch-bim.webp",
+    authorId: "usr-admin-1",
+    authorName: "Dipak Shah",
+    authorRole: "Founder",
+    sourceLinks: [
+      "https://www.instagram.com/reel/DKoR7W_TDe3/?utm_source=ig_web_copy_link&igsh=MWJ2bmp0aDRsYzB5bA==",
+    ],
+    status: "Published",
+    readingTime: "5 min read",
+    createdAt: now,
+    updatedAt: now,
+    publishedAt: now,
+  };
+}
+
 function createSeedData() {
   const isProd = isProductionRuntime();
   const rawAdminEmail = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -1034,25 +1134,7 @@ function createSeedData() {
         updatedAt: now,
         publishedAt: now,
       },
-      {
-        id: "blog-6",
-        slug: "nata-training-institute-dream-big-excel-bigger",
-        title: "NATA Training Institute: Dream Big, Excel Bigger in Exams with India’s Top Ranked #1",
-        excerpt: "An overview of architecture entrance pathways, eligibility and the NATA drawing, composition and MCQ pattern included in this guide.",
-        content: `Architecture is a highly preferred specialization that deals with study and creating designs of buildings and structures.\n\nThere are a variety of entrance examinations in India to offer admission to the most popular B.Arch and M.Arch programs.\n\nThe admission to Architecture courses are offered through marks obtained by students in various entrance tests like NATA, JEE Main Paper 2 for B.Arch and B.Plan, JEE Advanced AAT and more.\n\nThe entrance exams for Design and Architecture admission are conducted at state level, national level, and university levels.\n\nThe individuals can opt pursuing a Design and Architecture program for a well established career with a handsome salary.\n\nThe students who completed 10+2 with Mathematics as a compulsory subject and looking for better career opportunities in the Architecture field must choose this specialization for a rewarding career.\n\nThe admission to the course is offered based on the entrance test score following online seat allotment counseling process.\n\nNATA EXAM PATTERN\n\nMode: Computer-Based Test (Online)\nDuration: 3 Hours\nPart A – Drawing and Composition Test: 90 Minutes\nPart B – MCQs: 90 Minutes\nMedium: English and Hindi\nNumber of Questions: 48\n\nPART A – DRAWING AND COMPOSITION TEST\nA1 – Composition and Colour: 25 marks\nA2 – Sketching and Composition (Black and White): 25 marks\nA3 – 3D Composition: 30 marks\n\nPART B – MCQs\nB1 – 30 Questions × 2 marks: 60 marks\nB2 – 15 Questions × 4 marks: 60 marks`,
-        category: "Career Guidance and Skill Development",
-        tags: ["NATA", "B.Arch", "M.Arch", "Architecture Entrance", "JEE Main Paper 2"],
-        featuredImage: "/assets/images/arch-bim.webp",
-        authorId: facultyId,
-        authorName: "Roshani Technical Faculty",
-        authorRole: "Faculty",
-        sourceLinks: [],
-        status: "Published",
-        readingTime: "3 min read",
-        createdAt: now,
-        updatedAt: now,
-        publishedAt: now,
-      },
+      createNataBlogSeed(now),
       {
         id: "blog-5",
         slug: "sustainable-design-parametric-facades",
@@ -1072,27 +1154,7 @@ function createSeedData() {
         updatedAt: now,
         publishedAt: now,
       },
-      {
-        id: "blog-7",
-        slug: "baroda-heritage-innovation-dreams",
-        title: "Baroda: Where Heritage Meets Innovation, and Dreams Find Their Path",
-        excerpt: "A celebration of Baroda’s heritage, opportunity and the people shaping its future, including Roshani Technologies’ role in the city’s learning community.",
-        content: `Heritage and Innovation in Baroda — a city where the echoes of history harmonize with the pulse of tomorrow.\nFrom timeless architecture to cutting-edge ideas, every corner inspires new possibilities.\n\nAs an educational hub and a flourishing business ecosystem, Baroda is a vibrant blend of talent, creativity, and ambition. It’s a city where global giants thrive, startups rise, and knowledge connects to opportunity.\n\nAt Roshani Technologies Pvt. Ltd., we’re honored to be part of this journey — nurturing the minds and dreams that will shape the future.\n\n— Dipak Shah\n\nWatch Now: https://www.instagram.com/reel/DKoR7W_TDe3/?utm_source=ig_web_copy_link&igsh=MWJ2bmp0aDRsYzB5bA==\n\nRoshani Technologies Pvt. Ltd.: Illuminating Baroda’s Path to Excellence and Innovation\n\nIn vibrant Baroda, where timeless heritage meets a forward-looking spirit, Roshani Technologies Pvt. Ltd. has spent nearly four decades nurturing minds and shaping futures.\n\nWith a rich heritage rooted in experience and excellence, Roshani Technologies has touched the lives of over 10 million students. Each student’s journey is a story of growth, discovery and triumph, fueled by a commitment to bridge education and real-world opportunity.\n\nOur curriculum features over 100 industry-ready courses designed to ignite creativity, foster critical thinking and build skills for today’s evolving industries. Our faculty guide learners with practical experience and personal mentorship.\n\nSituated in Baroda, Roshani Technologies embodies innovation meeting tradition. We are proud to help learners pursue opportunities in India and beyond.\n\nAs a torchbearer of educational excellence for nearly four decades, Roshani Technologies continues to redefine learning. Our legacy is built on trust, our progress fueled by passion, and our future shaped by every student who walks through our doors.\n\nReady to take the next step toward a brighter future? Explore our courses, connect with expert mentors and join a community of innovators. Your journey to excellence begins here.`,
-        category: "Company News and Events",
-        tags: ["Baroda", "Vadodara", "Heritage", "Innovation", "Education"],
-        featuredImage: "/assets/images/arch-bim.webp",
-        authorId: adminId,
-        authorName: "Dipak Shah",
-        authorRole: "Founder",
-        sourceLinks: [
-          "https://www.instagram.com/reel/DKoR7W_TDe3/?utm_source=ig_web_copy_link&igsh=MWJ2bmp0aDRsYzB5bA==",
-        ],
-        status: "Published",
-        readingTime: "5 min read",
-        createdAt: now,
-        updatedAt: now,
-        publishedAt: now,
-      },
+      createBarodaBlogSeed(now),
     ],
     notifications: [
       {
@@ -1116,6 +1178,7 @@ function createSeedData() {
       },
     ],
     _demoSeeded: true,
+    _seedMigrations: [BLOG_SEED_MIGRATION],
   };
 }
 
@@ -1417,6 +1480,46 @@ function ensureDemoAccounts(db) {
   return true;
 }
 
+function ensurePublishedBlogSeeds(db) {
+  const completedMigrations = Array.isArray(db._seedMigrations) ? db._seedMigrations : [];
+  if (completedMigrations.includes(BLOG_SEED_MIGRATION)) return false;
+
+  if (!Array.isArray(db.blogs)) db.blogs = [];
+  const existingSlugs = new Set(
+    db.blogs.map((blog) => String((blog && blog.slug) || "").trim().toLowerCase()).filter(Boolean)
+  );
+  const now = new Date().toISOString();
+  for (const article of [createNataBlogSeed(now), createBarodaBlogSeed(now)]) {
+    if (existingSlugs.has(article.slug)) continue;
+    db.blogs.push(article);
+    existingSlugs.add(article.slug);
+  }
+
+  db._seedMigrations = [...completedMigrations, BLOG_SEED_MIGRATION];
+  return true;
+}
+
+function ensureDbMigrations(db) {
+  let changed = ensureDemoAccounts(db);
+  if (ensurePublishedBlogSeeds(db)) changed = true;
+  return changed;
+}
+
+async function saveDbMigrations(db, reloadDb) {
+  if (!ensureDbMigrations(db)) return db;
+  try {
+    await saveDb(db);
+    return db;
+  } catch (err) {
+    if (!reloadDb || !err || err.code !== "CONFLICT") throw err;
+    const latest = await reloadDb();
+    if (!latest) throw err;
+    if (!ensureDbMigrations(latest)) return latest;
+    await saveDb(latest);
+    return latest;
+  }
+}
+
 async function loadDb() {
   const isProd = isProductionRuntime();
   const { baseUrl: supaUrl, secret: supaSecret } = getSupabaseConfig();
@@ -1424,8 +1527,7 @@ async function loadDb() {
   if ((isProd || process.env.ROSHANI_LOCAL_ONLY !== "1") && supaUrl && supaSecret) {
     const existing = await supabaseGet();
     if (existing) {
-      if (ensureDemoAccounts(existing)) await saveDb(existing);
-      return existing;
+      return saveDbMigrations(existing, supabaseGet);
     }
     const seeded = createSeedData();
     try {
@@ -1435,8 +1537,7 @@ async function loadDb() {
       if (err && err.code === "CONFLICT") {
         const reloaded = await supabaseGet();
         if (reloaded) {
-          if (ensureDemoAccounts(reloaded)) await saveDb(reloaded);
-          return reloaded;
+          return saveDbMigrations(reloaded, supabaseGet);
         }
       }
       throw err;
@@ -1447,8 +1548,7 @@ async function loadDb() {
     const raw = await kvFetch("GET", KV_KEY);
     if (raw) {
       const existing = JSON.parse(raw);
-      if (ensureDemoAccounts(existing)) await saveDb(existing);
-      return existing;
+      return saveDbMigrations(existing);
     }
     const seeded = createSeedData();
     await kvFetch("SET", KV_KEY, JSON.stringify(seeded));
@@ -1469,8 +1569,7 @@ async function loadDb() {
     }
 
     if (existing) {
-      if (ensureDemoAccounts(existing)) await saveDb(existing);
-      return existing;
+      return saveDbMigrations(existing);
     }
   }
 

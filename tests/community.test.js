@@ -1,0 +1,154 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const handler = require("../api/community");
+
+function createMockRes() {
+  return {
+    statusCode: 200,
+    headers: {},
+    body: "",
+    setHeader(k, v) { this.headers[k] = v; },
+    writeHead(code, h) { this.statusCode = code; Object.assign(this.headers, h || {}); },
+    end(chunk) { if (chunk) this.body += chunk; },
+    json() { return JSON.parse(this.body || "{}"); },
+  };
+}
+
+test("Community API: returns 503 cleanly when Supabase is not configured", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  try {
+    const req = { method: "GET", url: "/api/community?resource=questions", headers: {} };
+    const res = createMockRes();
+    await handler(req, res);
+    assert.equal(res.statusCode, 503);
+    assert.match(res.json().error, /Supabase/i);
+  } finally {
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+  }
+});
+
+test("Community API: allows guest public read and rejects guest mutations with 401", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+  global.fetch = async () => ({ status: 200, ok: true, json: async () => [{ id: 1, title: "Sample" }], text: async () => "[]" });
+
+  try {
+    const getReq = { method: "GET", url: "/api/community?resource=questions&limit=10", headers: {} };
+    const getRes = createMockRes();
+    await handler(getReq, getRes);
+    assert.equal(getRes.statusCode, 200);
+    assert.equal(getRes.json().questions.length, 1);
+
+    const postReq = { method: "POST", url: "/api/community", headers: { host: "localhost:4000", origin: "http://localhost:4000" } };
+    const postRes = createMockRes();
+    await handler(postReq, postRes);
+    assert.equal(postRes.statusCode, 401);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
+
+test("Community API: validates question id and returns 502 on Supabase network failure", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  try {
+    const badReq = { method: "GET", url: "/api/community?resource=question&id=-5", headers: {} };
+    const badRes = createMockRes();
+    await handler(badReq, badRes);
+    assert.equal(badRes.statusCode, 400);
+
+    global.fetch = async () => { throw new Error("network down"); };
+    const failReq = { method: "GET", url: "/api/community?resource=questions", headers: {} };
+    const failRes = createMockRes();
+    await handler(failReq, failRes);
+    assert.equal(failRes.statusCode, 502);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
+
+test("Community API: accept action validates answerId (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  let rpcCalls = 0;
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/rpc/community_accept_answer")) {
+      rpcCalls++;
+      return { status: 200, ok: true, json: async () => ({ ok: true }) };
+    }
+    if (u.includes("/rest/v1/roshani_users")) {
+      const payload = JSON.stringify([{ id: "u-test", role: "student", status: "Active", verified: true, token_version: 0 }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student", status: "Active", verified: true, tokenVersion: 0 }] } }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
+
+  try {
+    const { Readable } = require("node:stream");
+    const makeReq = (payload) => {
+      const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
+      req.method = "POST";
+      req.url = "/api/community";
+      req.headers = {
+        host: "localhost:4000",
+        origin: "http://localhost:4000",
+        cookie: `rt_session=${token}`,
+      };
+      return req;
+    };
+
+    for (const bad of [undefined, "", 0, -1, 1.5, "abc"]) {
+      const body = bad === undefined ? { action: "accept", questionId: 10 } : { action: "accept", questionId: 10, answerId: bad };
+      const res = createMockRes();
+      await handler(makeReq(body), res);
+      assert.equal(res.statusCode, 400);
+    }
+    assert.equal(rpcCalls, 0);
+
+    const resNull = createMockRes();
+    await handler(makeReq({ action: "accept", questionId: 10, answerId: null }), resNull);
+    assert.equal(resNull.statusCode, 200);
+
+    const resValid = createMockRes();
+    await handler(makeReq({ action: "accept", questionId: 10, answerId: 42 }), resValid);
+    assert.equal(resValid.statusCode, 200);
+    assert.equal(rpcCalls, 2);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
