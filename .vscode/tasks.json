@@ -812,42 +812,5 @@
 			"isBackground": false,
 			"problemMatcher": []
 		},
-		{
-			"label": "Fast-forward homepage stats commit",
-			"type": "shell",
-			"command": "git",
-			"args": [
-				"merge",
-				"--ff-only",
-				"8578f50"
-			],
-			"isBackground": false,
-			"problemMatcher": []
-		},
-		{
-			"label": "Review VS Code task change",
-			"type": "shell",
-			"command": "git",
-			"args": [
-				"diff",
-				"--",
-				".vscode/tasks.json"
-			],
-			"isBackground": false,
-			"problemMatcher": []
-		},
-		{
-			"label": "Stage resolved merge files",
-			"type": "shell",
-			"command": "git",
-			"args": [
-				"add",
-				"--",
-				"css/extra.css",
-				".vscode/tasks.json"
-			],
-			"isBackground": false,
-			"problemMatcher": []
-		}
 	]
 }

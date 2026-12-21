@@ -135,7 +135,7 @@
       img.src = `/assets/images/courses/${encodeURIComponent(img.dataset.b)}.${exts[n]}`;
     } else if (!img.dataset.fallbackDone) {
       img.dataset.fallbackDone = "1";
-      img.src = img.dataset.catFallback || "/assets/images/banner-cad.webp";
+      img.src = img.dataset.catFallback || "/assets/images/banner-cad.jpg";
     } else {
       img.onerror = null;
     }
@@ -172,10 +172,10 @@
       ).replace(/\.[^.]+$/, "");
       const catFallback =
         c[2] === AEC
-          ? "/assets/images/arch-bim.webp"
+          ? "/assets/images/arch-bim.jpg"
           : c[2] === SPECIAL
-            ? "/assets/images/studio-training.webp"
-            : "/assets/images/mech-design.webp";
+            ? "/assets/images/studio-training.jpg"
+            : "/assets/images/mech-design.jpg";
       const safeCover = getSafeCourseCoverUrl(c[6]);
       const thumbSrc = safeCover || `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
       const onErrorAttr = safeCover
@@ -375,17 +375,17 @@
   function initSections() {
     const se = $("#se");
     if (se) {
-      se.innerHTML = '<img src="/assets/images/banner-cad.webp" alt="CAD, BIM and Engineering Design"><h2>From drawing to design to build.</h2>';
+      se.innerHTML = '<img src="/assets/images/banner-cad.jpg" alt="CAD, BIM and Engineering Design"><h2>From drawing to design to build.</h2>';
     }
 
     const ag = $("#ag");
     if (ag) {
       const approachImages = [
-        "/assets/images/banner-cad.webp",
-        "/assets/images/studio-training.webp",
-        "/assets/images/arch-bim.webp",
-        "/assets/images/mech-design.webp",
-        "/assets/images/studio-training.webp",
+        "/assets/images/banner-cad.jpg",
+        "/assets/images/studio-training.jpg",
+        "/assets/images/arch-bim.jpg",
+        "/assets/images/mech-design.jpg",
+        "/assets/images/studio-training.jpg",
       ];
       ag.innerHTML = [
         "Concepts",
@@ -451,24 +451,15 @@
         .map((x, i) => `<button class="chip" data-x="${i}">${x[0]}</button>`)
         .join("");
 
-      const prefersReducedMotion =
-        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
       function selectExpertise(idx) {
         $$("#xt .chip").forEach((c, j) => c.classList.toggle("a", j === idx));
         $("#xtx").innerHTML = `<h3 style="font-size:1.8rem;margin-bottom:14px">${expertiseTabs[idx][0]}</h3><p style="color:var(--mu);max-width:44ch">${expertiseTabs[idx][1]}</p>`;
         $("#xl").textContent = expertiseTabs[idx][3];
         const target = expertiseTabs[idx][2];
-        const numEl = $("#xn");
-        if (!numEl) return;
-        if (prefersReducedMotion) {
-          numEl.textContent = target;
-          return;
-        }
         const t0 = performance.now();
         function animateNum(t) {
           const p = Math.min(1, (t - t0) / 900);
-          numEl.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+          $("#xn").textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
           if (p < 1) requestAnimationFrame(animateNum);
         }
         requestAnimationFrame(animateNum);
@@ -487,88 +478,6 @@
         }
       }).observe($("#xn"));
     }
-
-    function initStatCounters() {
-      const candidates = $$(".home-stat-num, [data-count], [data-target], [data-n], .stat-num, .stat-value, .counter-value");
-      if (!candidates.length) return;
-      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-      function parseTarget(el) {
-        const raw = (el.dataset.count || el.dataset.target || el.dataset.n || el.textContent || "").trim();
-        const m = raw.match(/^([^\d-]*)(-?[\d,]+(?:\.\d+)?)(.*)$/);
-        if (!m) return null;
-        const numStr = m[2].replace(/,/g, "");
-        const value = parseFloat(numStr);
-        if (!Number.isFinite(value)) return null;
-        const decimals = (numStr.split(".")[1] || "").length;
-        const hasCommas = m[2].includes(",");
-        return { prefix: m[1], value, suffix: m[3], decimals, hasCommas, raw };
-      }
-
-      function formatValue(val, spec) {
-        const fixed = spec.decimals > 0 ? val.toFixed(spec.decimals) : String(Math.round(val));
-        if (!spec.hasCommas) return `${spec.prefix}${fixed}${spec.suffix}`;
-        const [intPart, decPart] = fixed.split(".");
-        const formatted = Number(intPart).toLocaleString("en-IN");
-        return `${spec.prefix}${decPart !== undefined ? `${formatted}.${decPart}` : formatted}${spec.suffix}`;
-      }
-
-      function animateCounter(el) {
-        if (el.dataset.counted === "1") return;
-        const spec = parseTarget(el);
-        if (!spec) return;
-        el.dataset.counted = "1";
-        if (reduced) {
-          el.textContent = spec.raw;
-          return;
-        }
-        const duration = Math.max(300, Number(el.dataset.duration) || 1600);
-        const t0 = performance.now();
-        el.textContent = formatValue(0, spec);
-        function step(now) {
-          const p = Math.min(1, (now - t0) / duration);
-          const eased = 1 - Math.pow(1 - p, 3);
-          el.textContent = p < 1 ? formatValue(spec.value * eased, spec) : spec.raw;
-          if (p < 1) requestAnimationFrame(step);
-        }
-        requestAnimationFrame(step);
-      }
-
-      function startObserver() {
-        if (!("IntersectionObserver" in window)) {
-          candidates.forEach(animateCounter);
-          return;
-        }
-        const io = new IntersectionObserver(
-          (entries, obs) => {
-            entries.forEach((entry) => {
-              if (!entry.isIntersecting) return;
-              animateCounter(entry.target);
-              obs.unobserve(entry.target);
-            });
-          },
-          { threshold: 0.15 }
-        );
-        candidates.forEach((el) => io.observe(el));
-      }
-
-      if (document.body.classList.contains("ld") && "MutationObserver" in window) {
-        const mo = new MutationObserver(() => {
-          if (!document.body.classList.contains("ld")) {
-            mo.disconnect();
-            startObserver();
-          }
-        });
-        mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-        setTimeout(() => {
-          mo.disconnect();
-          startObserver();
-        }, 4500);
-      } else {
-        startObserver();
-      }
-    }
-    initStatCounters();
 
     const kf = $("#kf");
     if (kf) {
@@ -634,7 +543,7 @@
           .filter((x) => activeProjectCategory === "All" || x[0][1] === activeProjectCategory)
           .map(([p]) => {
             const isArch = p[1].includes("Architectural") || p[1].includes("BIM") || p[1].includes("Structural");
-            const imgSrc = isArch ? "/assets/images/arch-bim.webp" : "/assets/images/mech-design.webp";
+            const imgSrc = isArch ? "/assets/images/arch-bim.jpg" : "/assets/images/mech-design.jpg";
             return `<div class="pc" tabindex="0"><img src="${imgSrc}" alt="${p[0]}" loading="lazy"><div><small>${p[1]} · ${p[2]} · Sample</small><b>${p[0]}</b><p>${p[3]}</p></div></div>`;
           })
           .join("");
