@@ -103,8 +103,8 @@ test("Community API: accept action validates answerId (mocked)", async () => {
       return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
     }
     if (u.includes("/rest/v1/rpc/")) {
-      const payload = JSON.stringify({ applied: true });
-      return { status: 200, ok: true, json: async () => ({ applied: true }), text: async () => payload };
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
     }
     return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
   };
