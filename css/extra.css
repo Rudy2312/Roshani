@@ -2498,3 +2498,225 @@ h2.mh-gradient {
     display: none;
   }
 }
+
+/* Interactive Toolbox Popup (#toolboxPopup) */
+.tb-popup[hidden] {
+  display: none !important;
+}
+
+.tb-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(17, 24, 39, 0.58);
+  backdrop-filter: blur(8px);
+}
+
+.tb-popup-card {
+  position: relative;
+  width: min(820px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  background: var(--card, #FFFFFF);
+  border: 1px solid rgba(41, 39, 34, 0.14);
+  border-radius: 26px;
+  overflow: hidden;
+  box-shadow: 0 32px 70px -24px rgba(17, 24, 39, 0.55);
+}
+
+.tb-popup-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(41, 39, 34, 0.16);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--te, #18382B);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.tb-popup-close:hover {
+  background: var(--te, #18382B);
+  color: #FFFFFF;
+}
+
+.tb-popup-visual {
+  background: var(--te, #18382B);
+  color: #FFFDF7;
+  padding: 26px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.tb-popup-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.12);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tb-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--or, #C96B50);
+  display: inline-block;
+}
+
+.tb-mini-stack {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.tb-mini-card {
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tb-mini-card small {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+}
+
+.tb-mini-card svg {
+  width: 100%;
+  height: 54px;
+}
+
+.tb-mini-card strong {
+  font-size: 0.85rem;
+}
+
+.tb-mini-card--light {
+  background: #F6F0E4;
+  color: #18382B;
+}
+
+.tb-mini-card--dark {
+  background: rgba(255, 253, 247, 0.08);
+  border: 1px solid rgba(255, 253, 247, 0.16);
+  color: #FFFDF7;
+}
+
+.tb-popup-visual-foot {
+  font-size: 0.76rem;
+  color: rgba(255, 253, 247, 0.78);
+  font-weight: 600;
+}
+
+.tb-popup-body {
+  padding: 30px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+
+.tb-popup-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--or, #C96B50);
+}
+
+.tb-popup-body h3 {
+  margin: 0;
+  font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+  line-height: 1.1;
+  color: var(--te, #18382B);
+}
+
+.tb-popup-body p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--mu, #5B584F);
+}
+
+.tb-popup-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.tb-popup-pills span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(41, 39, 34, 0.14);
+  background: #F6F0E4;
+  color: var(--te, #18382B);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.tb-popup-actions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .tb-popup-card {
+    grid-template-columns: 1fr;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .tb-popup-visual {
+    padding: 20px;
+  }
+
+  .tb-popup-body {
+    padding: 22px 20px;
+  }
+}
+
+/* Student Experiences Accordion Animation (.q-card) */
+.q-card {
+  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.q-card::details-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, content-visibility 0.32s allow-discrete;
+}
+
+.q-card[open]::details-content {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.q-card > div,
+.q-card > p {
+  overflow: hidden;
+}
