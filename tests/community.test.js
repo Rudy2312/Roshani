@@ -105,8 +105,8 @@ test("Community API: accept action validates answerId (mocked)", async () => {
     return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
   };
 
-  const { signSession } = require("../api/_lib/auth");
-  const token = signSession("u-test", "student");
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
 
   try {
     const makeReq = (payload) => {
