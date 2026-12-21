@@ -84,7 +84,8 @@
       ribbonColor: "#244C3A",
       ribbonWidth: 60,
       itemHeight: 32,
-      logoMaxWidth: 120,
+      itemPad: 28,
+      logoMaxWidth: 118,
       edgeFade: 0,
       cross: true,
       crossColor: "#C96B50",
@@ -164,40 +165,58 @@
 
     countEl.textContent = `${list.length} of ${COURSES.length} courses`;
 
-    gridEl.innerHTML =
-      list
-        .map((c) => {
-          const imgBase = (RT.COURSE_IMAGES && RT.COURSE_IMAGES[c[0]]
-            ? RT.COURSE_IMAGES[c[0]]
-            : c[0]
-          ).replace(/\.[^.]+$/, "");
-          const catFallback =
-            c[2] === AEC
-              ? "/assets/images/arch-bim.jpg"
-              : c[2] === SPECIAL
-                ? "/assets/images/studio-training.jpg"
-                : "/assets/images/mech-design.jpg";
-          const safeCover = getSafeCourseCoverUrl(c[6]);
-          const thumbSrc = safeCover || `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
-          const onErrorAttr = safeCover
-            ? `this.onerror=null;this.src='${esc(catFallback)}'`
-            : `RT.courseImgFallback(this)`;
-          const topicsHtml = (c[4] || []).map((t) => `<span>${esc(t)}</span>`).join("");
-          return `<article class="cc rv in">
-            <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${esc(c[1])} course details"></a>
-            <div class="th"><img src="${esc(thumbSrc)}" data-b="${esc(imgBase)}" data-n="0" data-cat-fallback="${esc(catFallback)}" onerror="${onErrorAttr}" alt="${esc(c[1])}" loading="lazy"></div>
-            <div class="cb">
-              <small>${esc(c[2])}</small>
-              <h3>${esc(c[1])}</h3>
-              <p>${esc(c[3])}</p>
-              ${topicsHtml ? `<div class="tp">${topicsHtml}</div>` : ""}
-              <div class="ac">
-                <a class="btn" href="/contact?enquiry=course&course=${encodeURIComponent(c[0])}" data-route="/contact" data-course-slug="${esc(c[0])}">Enquire Now</a>
-              </div>
-            </div>
-          </article>`;
-        })
-        .join("") || '<p style="color:var(--mu)">No matching courses.</p>';
+    const cardHtml = (c) => {
+      const imgBase = (RT.COURSE_IMAGES && RT.COURSE_IMAGES[c[0]]
+        ? RT.COURSE_IMAGES[c[0]]
+        : c[0]
+      ).replace(/\.[^.]+$/, "");
+      const catFallback =
+        c[2] === AEC
+          ? "/assets/images/arch-bim.jpg"
+          : c[2] === SPECIAL
+            ? "/assets/images/studio-training.jpg"
+            : "/assets/images/mech-design.jpg";
+      const safeCover = getSafeCourseCoverUrl(c[6]);
+      const thumbSrc = safeCover || `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
+      const onErrorAttr = safeCover
+        ? `this.onerror=null;this.src='${esc(catFallback)}'`
+        : `RT.courseImgFallback(this)`;
+      const topicsHtml = (c[4] || []).map((t) => `<span>${esc(t)}</span>`).join("");
+      return `<article class="cc rv in">
+        <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${esc(c[1])} course details"></a>
+        <div class="th"><img src="${esc(thumbSrc)}" data-b="${esc(imgBase)}" data-n="0" data-cat-fallback="${esc(catFallback)}" onerror="${onErrorAttr}" alt="${esc(c[1])}" loading="lazy"></div>
+        <div class="cb">
+          <small>${esc(c[2])}</small>
+          <h3>${esc(c[1])}</h3>
+          <p>${esc(c[3])}</p>
+          ${topicsHtml ? `<div class="tp">${topicsHtml}</div>` : ""}
+          <div class="ac">
+            <a class="btn" href="/contact?enquiry=course&course=${encodeURIComponent(c[0])}" data-route="/contact" data-course-slug="${esc(c[0])}">Enquire Now</a>
+          </div>
+        </div>
+      </article>`;
+    };
+
+    const COURSE_ROW_SPEED = 45;
+    if (!list.length) {
+      gridEl.className = "grid";
+      gridEl.innerHTML = '<p style="color:var(--mu)">No matching courses.</p>';
+      return;
+    }
+    const cards = list.map(cardHtml).join("");
+    if (list.length < 4) {
+      gridEl.className = "grid course-row course-row--static";
+      gridEl.innerHTML = `<div class="cm-group">${cards}</div>`;
+      return;
+    }
+    const dupCards = cards.replace(/<a /g, '<a tabindex="-1" ');
+    gridEl.className = "grid course-row";
+    gridEl.innerHTML = `<div class="cm-track"><div class="cm-group">${cards}</div><div class="cm-group" aria-hidden="true">${dupCards}</div></div>`;
+    const track = gridEl.firstElementChild;
+    requestAnimationFrame(() => {
+      const w = track.firstElementChild.offsetWidth;
+      if (w) track.style.setProperty("--cm-dur", `${Math.round(w / COURSE_ROW_SPEED)}s`);
+    });
   }
 
   async function syncCoursesFromApi() {
@@ -289,10 +308,10 @@
         [SPECIAL, "Professional Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
       ];
 
-      activeCategory = PDM;
+      activeCategory = "All";
       chips.innerHTML = categoryCards
         .map(([category, title, description], index) => `
-          <button class="course-category-card${index === 0 ? " a" : ""}" data-c="${category}" type="button">
+          <button class="course-category-card" aria-pressed="false" data-c="${category}" type="button">
             <small>${String(index + 1).padStart(2, "0")}</small>
             <h3>${title}</h3>
             <p>${description}</p>
@@ -303,10 +322,45 @@
       chips.onclick = (e) => {
         const btn = e.target.closest(".course-category-card");
         if (!btn) return;
-        activeCategory = btn.dataset.c;
-        $$("#chips .course-category-card").forEach((x) => x.classList.toggle("a", x === btn));
+        activeCategory = activeCategory === btn.dataset.c ? "All" : btn.dataset.c;
+        $$("#chips .course-category-card").forEach((x) => {
+          const on = activeCategory !== "All" && x === btn;
+          x.classList.toggle("a", on);
+          x.setAttribute("aria-pressed", on ? "true" : "false");
+        });
         renderCourses();
       };
+    }
+
+    function selectServiceTab(key) {
+      $$("#svc-tabs .svc-tab").forEach((t) => {
+        const on = t.dataset.svc === key;
+        t.classList.toggle("is-active", on);
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+      });
+      const panels = { software: "#svc-panel-software", training: "#courses", consultancy: "#svc-panel-consultancy" };
+      Object.keys(panels).forEach((k) => {
+        const el = $(panels[k]);
+        if (el) el.hidden = k !== key;
+      });
+    }
+    RT.selectServiceTab = selectServiceTab;
+    const svcTabs = $("#svc-tabs");
+    if (svcTabs) {
+      svcTabs.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-svc]");
+        if (btn) selectServiceTab(btn.dataset.svc);
+      });
+      svcTabs.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const tabs = $$("#svc-tabs .svc-tab");
+        const i = tabs.findIndex((t) => t.classList.contains("is-active"));
+        const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+        selectServiceTab(next.dataset.svc);
+        next.focus();
+      });
+      selectServiceTab("training");
     }
 
     if ($("#q")) $("#q").oninput = renderCourses;

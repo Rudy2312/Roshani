@@ -192,12 +192,12 @@
     const d = props.path || buildPath(props.shape, props.curviness, props.ribbonWidth, false);
     const crossD = props.cross
       ? props.path ||
-        buildPath(
-          props.shape,
-          props.curviness,
-          props.ribbonWidth,
-          props.crossMirror && (props.shape === "wave" || props.shape === "arch" || props.shape === "circle")
-        )
+      buildPath(
+        props.shape,
+        props.curviness,
+        props.ribbonWidth,
+        props.crossMirror && (props.shape === "wave" || props.shape === "arch" || props.shape === "circle")
+      )
       : "";
 
     const fade = buildFade(props.edgeFade);
@@ -228,12 +228,12 @@
     const paintAttrs = (ink, opacity) =>
       props.outline
         ? {
-            fill: "none",
-            stroke: ink,
-            "stroke-opacity": opacity,
-            "stroke-width": props.outlineWidth,
-            "stroke-linejoin": "round",
-          }
+          fill: "none",
+          stroke: ink,
+          "stroke-opacity": opacity,
+          "stroke-width": props.outlineWidth,
+          "stroke-linejoin": "round",
+        }
         : { fill: ink, "fill-opacity": opacity };
 
     const root = document.createElement("div");
@@ -370,14 +370,17 @@
 
 
     /* ---- Items mode: logos / short labels laid out along a path ------------ */
-    const probeEl = svgEl("text", { class: "text-loop-measure", style: textCss, "aria-hidden": "true" }, "");
+    const probeEl = svgEl("text", { class: "text-loop-text text-loop-measure", style: textCss, "aria-hidden": "true" }, "");
     svg.appendChild(probeEl);
     const textWidth = (str) => {
-      probeEl.textContent = str;
+      const s = String(str || "");
+      const fallback = s.length * (props.fontSize * 0.62 + (props.letterSpacing || 0));
+      probeEl.textContent = s;
       try {
-        return probeEl.getComputedTextLength();
+        const len = probeEl.getComputedTextLength();
+        return Math.max(len || 0, fallback);
       } catch {
-        return str.length * props.fontSize * 0.6;
+        return fallback;
       }
     };
 
@@ -404,10 +407,13 @@
 
       function dims(it) {
         if (it.logo && it.aspect) {
-          let logoW = props.itemHeight * it.aspect;
-          let logoH = props.itemHeight;
-          if (logoW > props.logoMaxWidth) {
-            logoW = props.logoMaxWidth;
+          const s = it.scale || 1;
+          const baseH = it.height || props.itemHeight * s;
+          const maxW = it.maxWidth || props.logoMaxWidth * s;
+          let logoW = baseH * it.aspect;
+          let logoH = baseH;
+          if (logoW > maxW) {
+            logoW = maxW;
             logoH = logoW / it.aspect;
           }
           if (props.logoWithName) {
@@ -706,7 +712,7 @@
 
     measure();
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(measure).catch(() => {});
+      document.fonts.ready.then(measure).catch(() => { });
     }
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
@@ -726,7 +732,7 @@
     const boosting = props.scrollBoost > 0 && !reduced;
 
     let hoverScale = 1;
-    let hoverTarget = 1;  
+    let hoverTarget = 1;
     let fling = 0;
     let boost = 0;
     let scrollVelocity = 0;
