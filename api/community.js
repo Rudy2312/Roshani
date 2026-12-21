@@ -1,10 +1,30 @@
 const { loadDb } = require("./_lib/store");
 const { getSessionUser, readBody, sendJson } = require("./_lib/auth");
 const { checkRateLimit, validateOrigin, sanitizePlainText } = require("./_lib/security");
-const { isSupabaseConfigured, supabaseRequest } = require("./_lib/supabase");
+const { getSupabaseConfig } = require("./_lib/supabase");
 
 function isAdminUser(user) {
   return String(user && user.role ? user.role : "").toLowerCase() === "admin";
+}
+
+function isSupabaseConfigured() {
+  const cfg = getSupabaseConfig();
+  return Boolean(cfg && cfg.baseUrl && cfg.secret);
+}
+
+async function supabaseRequest(path, options = {}) {
+  const cfg = getSupabaseConfig();
+  const res = await fetch(`${cfg.baseUrl}${path}`, {
+    ...options,
+    headers: {
+      apikey: cfg.secret,
+      Authorization: `Bearer ${cfg.secret}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+  });
+  const data = await res.json().catch(() => null);
+  return { status: res.status, data };
 }
 
 async function rpc(name, params) {
