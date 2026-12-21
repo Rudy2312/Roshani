@@ -252,11 +252,20 @@ module.exports = async function handler(req, res) {
 
     if (action === "quiz_submit") {
       const quizId = Number(body.quizId);
-      const answers = body.answers && typeof body.answers === "object" && !Array.isArray(body.answers) ? body.answers : {};
+      if (!Number.isInteger(quizId) || quizId <= 0 || !body.answers || typeof body.answers !== "object" || Array.isArray(body.answers)) {
+        return sendJson(res, 400, { error: "Valid quizId and answers object are required." });
+      }
+      const cleanAnswers = {};
+      for (const [qKey, optVal] of Object.entries(body.answers)) {
+        if (!/^[1-9]\d*$/.test(qKey) || typeof optVal !== "number" || !Number.isInteger(optVal) || optVal <= 0) {
+          return sendJson(res, 400, { error: "All quiz answers must map positive integer question IDs to positive integer option IDs." });
+        }
+        cleanAnswers[qKey] = optVal;
+      }
       const result = await rpc("community_submit_quiz_attempt", {
         p_user_id: user.id,
         p_quiz_id: quizId,
-        p_answers: answers,
+        p_answers: cleanAnswers,
       });
       return sendJson(res, 200, result);
     }
