@@ -2424,5 +2424,7 @@ body.website-loaded .whatsapp-chat-button {
   width: auto;
   object-fit: contain;
   border-radius: 999px;
+  background: #FFFFFF;
+  padding: 6px 14px;
   display: block;
 }
