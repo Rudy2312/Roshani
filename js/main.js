@@ -1199,10 +1199,61 @@
   }
 
   /* --------------------------------------------------------------------------
+     About Stats Count-Up Animation
+     -------------------------------------------------------------------------- */
+  function initAboutStats() {
+    const card = $(".about-stats-card");
+    if (!card) return;
+    const nums = Array.from(card.querySelectorAll("b[data-count]"));
+    if (!nums.length) return;
+
+    const formatVal = (el, val) => {
+      const suffix = el.dataset.suffix || "";
+      const str = el.dataset.comma === "1" ? Math.round(val).toLocaleString("en-US") : String(Math.round(val));
+      el.textContent = str + suffix;
+    };
+
+    const run = () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        nums.forEach((el) => formatVal(el, Number(el.dataset.count || 0)));
+        return;
+      }
+      const start = performance.now();
+      const duration = 1400;
+      const step = (now) => {
+        const p = Math.min((now - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        nums.forEach((el) => {
+          const target = Number(el.dataset.count || 0);
+          formatVal(el, target * eased);
+        });
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+
+    if ("IntersectionObserver" in window) {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            obs.disconnect();
+            run();
+          }
+        },
+        { threshold: 0.25 }
+      );
+      obs.observe(card);
+    } else {
+      run();
+    }
+  }
+
+  /* --------------------------------------------------------------------------
      Bootstrap
      -------------------------------------------------------------------------- */
   initMarquee();
   initHomeServiceTicker();
+  initAboutStats();
   initToolsShowcase();
   initCourses();
   initSections();
