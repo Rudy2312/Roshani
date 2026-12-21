@@ -11,6 +11,26 @@
   let cachedCategories = [];
   let activeCategory = "All";
   let searchQuery = "";
+  const BARODA_BLOG_SLUG = "baroda-heritage-innovation-dreams";
+  const BARODA_REEL_URL =
+    "https://www.instagram.com/reel/DKoR7W_TDe3/?utm_source=ig_web_copy_link&amp;igsh=MWJ2bmp0aDRsYzB5bA==";
+
+  function renderArticleContent(article) {
+    let content = String(article.content || "");
+    if (article.slug !== BARODA_BLOG_SLUG) return escapeHtml(content);
+
+    content = content.replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3]/gu, "");
+    const linkToken = "__BARODA_REEL_LINK__";
+    content = content.replace(
+      /Watch Now:\s*https:\/\/www\.instagram\.com\/reel\/[^\s]+|Watch Now/i,
+      linkToken
+    );
+    const safeContent = escapeHtml(content);
+    const reelLink = `<a href="${BARODA_REEL_URL}" target="_blank" rel="noopener noreferrer">Watch Now</a>`;
+    return safeContent.includes(linkToken)
+      ? safeContent.replace(linkToken, reelLink)
+      : `${safeContent}\n\n${reelLink}`;
+  }
 
   function formatDate(iso) {
     if (!iso) return "";
@@ -267,7 +287,7 @@
         </div>
         <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(article.title)}">
         <p style="font-size:1.18rem;color:var(--mu);margin-bottom:24px">${escapeHtml(article.excerpt)}</p>
-        <div class="blog-prose">${escapeHtml(article.content)}</div>
+        <div class="blog-prose">${renderArticleContent(article)}</div>
         <div class="tp" style="margin-top:24px">${(article.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</div>
         ${relatedHtml}
       </article>
