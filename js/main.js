@@ -135,7 +135,7 @@
       img.src = `/assets/images/courses/${encodeURIComponent(img.dataset.b)}.${exts[n]}`;
     } else if (!img.dataset.fallbackDone) {
       img.dataset.fallbackDone = "1";
-      img.src = img.dataset.catFallback || "/assets/images/banner-cad.webp";
+      img.src = img.dataset.catFallback || "/assets/images/banner-cad.jpg";
     } else {
       img.onerror = null;
     }
@@ -172,10 +172,10 @@
       ).replace(/\.[^.]+$/, "");
       const catFallback =
         c[2] === AEC
-          ? "/assets/images/arch-bim.webp"
+          ? "/assets/images/arch-bim.jpg"
           : c[2] === SPECIAL
-            ? "/assets/images/studio-training.webp"
-            : "/assets/images/mech-design.webp";
+            ? "/assets/images/studio-training.jpg"
+            : "/assets/images/mech-design.jpg";
       const safeCover = getSafeCourseCoverUrl(c[6]);
       const thumbSrc = safeCover || `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
       const onErrorAttr = safeCover
@@ -375,17 +375,17 @@
   function initSections() {
     const se = $("#se");
     if (se) {
-      se.innerHTML = '<img src="/assets/images/banner-cad.webp" alt="CAD, BIM and Engineering Design"><h2>From drawing to design to build.</h2>';
+      se.innerHTML = '<img src="/assets/images/banner-cad.jpg" alt="CAD, BIM and Engineering Design"><h2>From drawing to design to build.</h2>';
     }
 
     const ag = $("#ag");
     if (ag) {
       const approachImages = [
-        "/assets/images/banner-cad.webp",
-        "/assets/images/studio-training.webp",
-        "/assets/images/arch-bim.webp",
-        "/assets/images/mech-design.webp",
-        "/assets/images/studio-training.webp",
+        "/assets/images/banner-cad.jpg",
+        "/assets/images/studio-training.jpg",
+        "/assets/images/arch-bim.jpg",
+        "/assets/images/mech-design.jpg",
+        "/assets/images/studio-training.jpg",
       ];
       ag.innerHTML = [
         "Concepts",
@@ -543,7 +543,7 @@
           .filter((x) => activeProjectCategory === "All" || x[0][1] === activeProjectCategory)
           .map(([p]) => {
             const isArch = p[1].includes("Architectural") || p[1].includes("BIM") || p[1].includes("Structural");
-            const imgSrc = isArch ? "/assets/images/arch-bim.webp" : "/assets/images/mech-design.webp";
+            const imgSrc = isArch ? "/assets/images/arch-bim.jpg" : "/assets/images/mech-design.jpg";
             return `<div class="pc" tabindex="0"><img src="${imgSrc}" alt="${p[0]}" loading="lazy"><div><small>${p[1]} · ${p[2]} · Sample</small><b>${p[0]}</b><p>${p[3]}</p></div></div>`;
           })
           .join("");
@@ -1473,6 +1473,18 @@
   initForms();
   if (RT.initBlogs) RT.initBlogs();
   RT.initEffects();
+
+  const qCards = $$(".q-grid .q-card");
+  if (qCards.length) {
+    qCards.forEach((card) => {
+      card.addEventListener("mouseenter", () => {
+        qCards.forEach((c) => {
+          if (c !== card) c.open = false;
+        });
+        card.open = true;
+      });
+    });
+  }
 
   // ── Cursor-gradient heading ─────────────────────────────────────────────
   (function initGradientHeading() {

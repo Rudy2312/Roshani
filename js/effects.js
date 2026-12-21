@@ -22,20 +22,14 @@
     if (!ld || !lp) return;
 
     const path = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
-    let alreadyShown = false;
-    try {
-      alreadyShown = sessionStorage.getItem("rt_loader_shown") === "1";
-    } catch {}
+    const reducedMotion =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (alreadyShown || path !== "/") {
+    if (reducedMotion || path !== "/") {
       document.body.classList.remove("ld");
       ld.remove();
       return;
     }
-
-    try {
-      sessionStorage.setItem("rt_loader_shown", "1");
-    } catch {}
 
     let loaded = document.readyState === "complete";
     window.addEventListener("load", () => {
