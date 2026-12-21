@@ -202,7 +202,7 @@ returns integer
 language sql
 stable
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
   select coalesce(sum(points), 0)::integer
   from public.community_point_transactions
@@ -213,7 +213,7 @@ create or replace function public.community_award_welcome_bonus(p_user_id text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_inserted integer := 0;
@@ -240,7 +240,7 @@ create or replace function public.community_cast_vote(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_author_id text;
@@ -313,7 +313,7 @@ create or replace function public.community_accept_answer(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_actor_role text;
@@ -388,7 +388,7 @@ create or replace function public.community_redeem_reward(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_reward record;
@@ -442,7 +442,7 @@ create or replace function public.community_submit_quiz_attempt(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_total integer := 0;
@@ -534,7 +534,7 @@ create or replace function public.community_create_question(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_q record;
@@ -574,7 +574,7 @@ create or replace function public.community_create_answer(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_q_status text;
@@ -616,7 +616,7 @@ create or replace function public.community_moderate_question(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_role text;
