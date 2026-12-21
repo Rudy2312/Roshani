@@ -244,6 +244,15 @@
   margin: auto;
 }
 
+#svc-panel-consultancy dialog,
+#svc-panel-consultancy dialog * {
+  cursor: auto !important;
+}
+
+#svc-panel-consultancy dialog button {
+  cursor: pointer !important;
+}
+
 #svc-panel-consultancy dialog::backdrop { background: #221e19a8; }
 #svc-panel-consultancy dialog form {
   position: sticky;
