@@ -370,14 +370,17 @@
 
 
     /* ---- Items mode: logos / short labels laid out along a path ------------ */
-    const probeEl = svgEl("text", { class: "text-loop-measure", style: textCss, "aria-hidden": "true" }, "");
+    const probeEl = svgEl("text", { class: "text-loop-text text-loop-measure", style: textCss, "aria-hidden": "true" }, "");
     svg.appendChild(probeEl);
     const textWidth = (str) => {
-      probeEl.textContent = str;
+      const s = String(str || "");
+      const fallback = s.length * (props.fontSize * 0.62 + (props.letterSpacing || 0));
+      probeEl.textContent = s;
       try {
-        return probeEl.getComputedTextLength();
+        const len = probeEl.getComputedTextLength();
+        return Math.max(len || 0, fallback);
       } catch {
-        return str.length * props.fontSize * 0.6;
+        return fallback;
       }
     };
 
