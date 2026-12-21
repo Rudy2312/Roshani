@@ -96,7 +96,11 @@ module.exports = async function handler(req, res) {
     }
 
     if (resource === "me") {
-      const db = await loadDb();
+      if (!String(req.headers && req.headers.cookie ? req.headers.cookie : "").includes("rt_session=")) {
+    return sendJson(res, 401, { error: "Authentication required." });
+  }
+
+  const db = await loadDb();
       const user = getSessionUser(req, db);
       if (!user) return sendJson(res, 401, { error: "Authentication required." });
       const balance = await rpc("community_get_balance", { p_user_id: user.id });
@@ -124,6 +128,10 @@ module.exports = async function handler(req, res) {
   const rl = checkRateLimit(req, res, { keyPrefix: "community:write", max: 60, windowMs: 60_000 });
   if (!rl.allowed) {
     return sendJson(res, 429, { error: "Too many requests. Please slow down." });
+  }
+
+  if (!String(req.headers && req.headers.cookie ? req.headers.cookie : "").includes("rt_session=")) {
+    return sendJson(res, 401, { error: "Authentication required." });
   }
 
   const db = await loadDb();
