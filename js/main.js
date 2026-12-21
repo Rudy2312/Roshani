@@ -534,22 +534,39 @@
         requestAnimationFrame(step);
       }
 
-      if (!("IntersectionObserver" in window)) {
-        candidates.forEach(animateCounter);
-        return;
+      function startObserver() {
+        if (!("IntersectionObserver" in window)) {
+          candidates.forEach(animateCounter);
+          return;
+        }
+        const io = new IntersectionObserver(
+          (entries, obs) => {
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              animateCounter(entry.target);
+              obs.unobserve(entry.target);
+            });
+          },
+          { threshold: 0.15 }
+        );
+        candidates.forEach((el) => io.observe(el));
       }
 
-      const io = new IntersectionObserver(
-        (entries, obs) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            animateCounter(entry.target);
-            obs.unobserve(entry.target);
-          });
-        },
-        { threshold: 0.2 }
-      );
-      candidates.forEach((el) => io.observe(el));
+      if (document.body.classList.contains("ld") && "MutationObserver" in window) {
+        const mo = new MutationObserver(() => {
+          if (!document.body.classList.contains("ld")) {
+            mo.disconnect();
+            startObserver();
+          }
+        });
+        mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+        setTimeout(() => {
+          mo.disconnect();
+          startObserver();
+        }, 4500);
+      } else {
+        startObserver();
+      }
     }
     initStatCounters();
 
