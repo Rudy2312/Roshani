@@ -91,20 +91,22 @@ test("Community API: accept action validates answerId (mocked)", async () => {
   process.env.SUPABASE_URL = "https://example.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
 
-  const { createSessionToken } = require("../api/_lib/auth");
-  const { loadDb } = require("../api/_lib/store");
-  const db = await loadDb();
-  const demoUser = (db.users || []).find((u) => u && u.id) || { id: "u-test", role: "student" };
-  const token = createSessionToken(demoUser);
-
   let rpcCalls = 0;
   global.fetch = async (url) => {
-    if (String(url).includes("/rest/v1/rpc/community_accept_answer")) {
+    const u = String(url);
+    if (u.includes("/rest/v1/rpc/community_accept_answer")) {
       rpcCalls++;
       return { status: 200, ok: true, json: async () => ({ ok: true }) };
     }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student" }] } }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
     return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
   };
+
+  const { createSessionToken } = require("../api/_lib/auth");
+  const token = createSessionToken({ id: "u-test", role: "student" });
 
   try {
     const makeReq = (payload) => {
