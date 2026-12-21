@@ -157,8 +157,9 @@ module.exports = async function handler(req, res) {
       const description = sanitizePlainText(body.description, 4000);
       const category = sanitizePlainText(body.category || "General", 60);
       const tags = Array.isArray(body.tags) ? body.tags.slice(0, 5).map((t) => sanitizePlainText(t, 30)).filter(Boolean) : [];
-      if (title.length < 5 || description.length < 10) {
-        return sendJson(res, 400, { error: "Title (min 5) and description (min 10) are required." });
+      const clientRequestId = sanitizePlainText(body.clientRequestId || "", 80);
+      if (title.length < 5 || description.length < 10 || clientRequestId.length < 8) {
+        return sendJson(res, 400, { error: "Title (min 5), description (min 10), and clientRequestId (min 8) are required." });
       }
       const question = await rpc("community_create_question", {
         p_author_id: user.id,
@@ -166,6 +167,7 @@ module.exports = async function handler(req, res) {
         p_description: description,
         p_category: category,
         p_tags: tags,
+        p_client_request_id: clientRequestId,
       });
       return sendJson(res, 201, { question });
     }
@@ -173,13 +175,15 @@ module.exports = async function handler(req, res) {
     if (action === "answer") {
       const questionId = Number(body.questionId);
       const content = sanitizePlainText(body.content, 4000);
-      if (!Number.isInteger(questionId) || questionId <= 0 || content.length < 2) {
-        return sendJson(res, 400, { error: "Valid questionId and answer content are required." });
+      const clientRequestId = sanitizePlainText(body.clientRequestId || "", 80);
+      if (!Number.isInteger(questionId) || questionId <= 0 || content.length < 2 || clientRequestId.length < 8) {
+        return sendJson(res, 400, { error: "Valid questionId, answer content, and clientRequestId (min 8) are required." });
       }
       const answer = await rpc("community_create_answer", {
         p_author_id: user.id,
         p_question_id: questionId,
         p_content: content,
+        p_client_request_id: clientRequestId,
       });
       return sendJson(res, 201, { answer });
     }
@@ -269,26 +273,12 @@ module.exports = async function handler(req, res) {
       if (!Number.isInteger(questionId) || !["published", "hidden", "closed"].includes(nextStatus)) {
         return sendJson(res, 400, { error: "Invalid moderation parameters." });
       }
-      const { status: curStatus, data: curData } = await supabaseRequest(
-        `/rest/v1/community_questions?id=eq.${questionId}&select=id,status`
-      );
-      if (curStatus !== 200 || !Array.isArray(curData) || !curData[0]) {
-        return sendJson(res, 404, { error: "Question not found." });
-      }
-      const prevStatus = curData[0].status;
-      const { status, data } = await supabaseRequest(`/rest/v1/community_questions?id=eq.${questionId}`, {
-        method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ status: nextStatus, updated_at: new Date().toISOString() }),
+      const result = await rpc("community_moderate_question", {
+        p_moderator_id: user.id,
+        p_question_id: questionId,
+        p_new_status: nextStatus,
       });
-      if (status < 200 || status >= 300 || !Array.isArray(data) || !data[0]) {
-        return sendJson(res, 502, { error: "Failed to update question status." });
-      }
-      await supabaseRequest("/rest/v1/community_moderation_logs", {
-        method: "POST",
-        body: JSON.stringify({ moderator_id: user.id, question_id: questionId, previous_status: prevStatus, new_status: nextStatus }),
-      });
-      return sendJson(res, 200, { ok: true, questionId, previousStatus: prevStatus, status: nextStatus });
+      return sendJson(res, 200, result);
     }
 
     return sendJson(res, 400, { error: "Unknown action." });

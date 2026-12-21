@@ -264,6 +264,8 @@ begin
     raise exception 'Self-voting is not allowed';
   end if;
 
+  perform pg_advisory_xact_lock(hashtext(p_user_id || ':' || p_target_type || ':' || p_target_id));
+
   select value into v_prev
   from public.community_votes
   where user_id = p_user_id and target_type = p_target_type and target_id = p_target_id
@@ -395,6 +397,7 @@ begin
     raise exception 'Reward out of stock';
   end if;
 
+  perform 1 from public.roshani_users where id = p_user_id for update;
   v_balance := public.community_get_balance(p_user_id);
   if v_balance < v_reward.point_cost then
     raise exception 'Insufficient points balance';
@@ -503,12 +506,17 @@ grant execute on function public.community_redeem_reward(text, bigint) to servic
 revoke all on function public.community_submit_quiz_attempt(text, bigint, jsonb) from public, anon, authenticated;
 grant execute on function public.community_submit_quiz_attempt(text, bigint, jsonb) to service_role;
 
+alter table public.community_questions add column if not exists client_request_id text null;
+alter table public.community_answers add column if not exists client_request_id text null;
+
+drop function if exists public.community_create_question(text, text, text, text, text[]);
 create or replace function public.community_create_question(
   p_author_id text,
   p_title text,
   p_description text,
   p_category text default 'General',
-  p_tags text[] default '{}'
+  p_tags text[] default '{}',
+  p_client_request_id text default null
 )
 returns jsonb
 language plpgsql
@@ -518,8 +526,19 @@ as $$
 declare
   v_q record;
 begin
-  insert into public.community_questions (author_id, title, description, category, tags)
-  values (p_author_id, p_title, p_description, coalesce(nullif(trim(p_category), ''), 'General'), coalesce(p_tags, '{}'))
+  if p_client_request_id is not null then
+    select * into v_q from public.community_questions
+    where author_id = p_author_id and client_request_id = p_client_request_id;
+    if v_q.id is not null then
+      if v_q.title <> p_title or v_q.description <> p_description then
+        raise exception 'Idempotency conflict: request ID already used with different payload';
+      end if;
+      return to_jsonb(v_q);
+    end if;
+  end if;
+
+  insert into public.community_questions (author_id, title, description, category, tags, client_request_id)
+  values (p_author_id, p_title, p_description, coalesce(nullif(trim(p_category), ''), 'General'), coalesce(p_tags, '{}'), p_client_request_id)
   returning * into v_q;
 
   insert into public.community_point_transactions (user_id, event_type, points, reference_id)
@@ -529,10 +548,12 @@ begin
 end;
 $$;
 
+drop function if exists public.community_create_answer(text, bigint, text);
 create or replace function public.community_create_answer(
   p_author_id text,
   p_question_id bigint,
-  p_content text
+  p_content text,
+  p_client_request_id text default null
 )
 returns jsonb
 language plpgsql
@@ -543,13 +564,24 @@ declare
   v_q_status text;
   v_a record;
 begin
+  if p_client_request_id is not null then
+    select * into v_a from public.community_answers
+    where author_id = p_author_id and client_request_id = p_client_request_id;
+    if v_a.id is not null then
+      if v_a.question_id <> p_question_id or v_a.content <> p_content then
+        raise exception 'Idempotency conflict: request ID already used with different payload';
+      end if;
+      return to_jsonb(v_a);
+    end if;
+  end if;
+
   select status into v_q_status from public.community_questions where id = p_question_id;
   if v_q_status is null or v_q_status <> 'published' then
     raise exception 'Published question not found';
   end if;
 
-  insert into public.community_answers (question_id, author_id, content)
-  values (p_question_id, p_author_id, p_content)
+  insert into public.community_answers (question_id, author_id, content, client_request_id)
+  values (p_question_id, p_author_id, p_content, p_client_request_id)
   returning * into v_a;
 
   insert into public.community_point_transactions (user_id, event_type, points, reference_id)
@@ -559,11 +591,53 @@ begin
 end;
 $$;
 
-revoke all on function public.community_create_question(text, text, text, text, text[]) from public, anon, authenticated;
-grant execute on function public.community_create_question(text, text, text, text, text[]) to service_role;
+create or replace function public.community_moderate_question(
+  p_moderator_id text,
+  p_question_id bigint,
+  p_new_status text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+  v_prev_status text;
+begin
+  select role into v_role from public.roshani_users where id = p_moderator_id;
+  if v_role <> 'admin' then
+    raise exception 'Admin permission required';
+  end if;
 
-revoke all on function public.community_create_answer(text, bigint, text) from public, anon, authenticated;
-grant execute on function public.community_create_answer(text, bigint, text) to service_role;
+  if p_new_status not in ('published', 'hidden', 'closed') then
+    raise exception 'Invalid moderation status';
+  end if;
+
+  select status into v_prev_status from public.community_questions where id = p_question_id for update;
+  if v_prev_status is null then
+    raise exception 'Question not found';
+  end if;
+
+  update public.community_questions
+  set status = p_new_status, updated_at = now()
+  where id = p_question_id;
+
+  insert into public.community_moderation_logs (moderator_id, question_id, previous_status, new_status)
+  values (p_moderator_id, p_question_id, v_prev_status, p_new_status);
+
+  return jsonb_build_object('ok', true, 'questionId', p_question_id, 'previousStatus', v_prev_status, 'status', p_new_status);
+end;
+$$;
+
+revoke all on function public.community_create_question(text, text, text, text, text[], text) from public, anon, authenticated;
+grant execute on function public.community_create_question(text, text, text, text, text[], text) to service_role;
+
+revoke all on function public.community_create_answer(text, bigint, text, text) from public, anon, authenticated;
+grant execute on function public.community_create_answer(text, bigint, text, text) to service_role;
+
+revoke all on function public.community_moderate_question(text, bigint, text) from public, anon, authenticated;
+grant execute on function public.community_moderate_question(text, bigint, text) to service_role;
 
 create table if not exists public.community_moderation_logs (
   id bigint generated by default as identity primary key,
