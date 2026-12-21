@@ -44,6 +44,7 @@ checkJsRecursive(path.join(ROOT, "api"));
 // 2. Verify required assets exist
 const requiredFiles = [
   "index.html",
+  "community.html",
   "css/styles.css",
   "css/extra.css",
   "css/auth.css",
@@ -100,6 +101,10 @@ fs.mkdirSync(DIST, { recursive: true });
 fs.copyFileSync(
   path.join(ROOT, "index.html"),
   path.join(DIST, "index.html")
+);
+fs.copyFileSync(
+  path.join(ROOT, "community.html"),
+  path.join(DIST, "community.html")
 );
 
 copyRecursive(path.join(ROOT, "css"), path.join(DIST, "css"));
