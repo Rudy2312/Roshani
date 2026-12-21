@@ -235,7 +235,7 @@ module.exports = async function handler(req, res) {
 
     if (action === "accept") {
       const questionId = Number(body.questionId);
-      const answerId = Number(body.answerId);
+      const answerId = body.answerId === null || body.answerId === undefined ? null : Number(body.answerId);
       const result = await rpc("community_accept_answer", {
         p_actor_id: user.id,
         p_question_id: questionId,

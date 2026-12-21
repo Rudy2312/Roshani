@@ -339,6 +339,19 @@ begin
     raise exception 'Only the question author or an admin can accept an answer';
   end if;
 
+  if p_answer_id is null then
+    if v_prev_answer_id is not null then
+      update public.community_answers set is_accepted = false, updated_at = now() where id = v_prev_answer_id;
+      update public.community_questions set accepted_answer_id = null, updated_at = now() where id = p_question_id;
+      select author_id into v_prev_author from public.community_answers where id = v_prev_answer_id;
+      if v_prev_author is not null and v_prev_author <> v_q_author then
+        insert into public.community_point_transactions (user_id, event_type, points, reference_id)
+        values (v_prev_author, 'accepted_answer_reversal', -25, 'answer:' || v_prev_answer_id || ':unacc:' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+      end if;
+    end if;
+    return jsonb_build_object('ok', true, 'accepted_answer_id', null);
+  end if;
+
   select author_id into v_new_author
   from public.community_answers
   where id = p_answer_id and question_id = p_question_id;
