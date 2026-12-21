@@ -1,4 +1,4 @@
-:HL["/dashboard/_next/static/chunks/3g5jz1831u_z3.css","style"]
+:HL["/dashboard/_next/static/chunks/1v88_x0istqe0.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"QN77J3wsDL9nGzbf06VaU","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"gXN50PU1QYdZvae15Azy7","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
