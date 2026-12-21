@@ -567,6 +567,17 @@
       } else {
         startObserver();
       }
+
+      if (!window.__rtPageshowBound) {
+        window.__rtPageshowBound = true;
+        window.addEventListener("pageshow", (ev) => {
+          if (!ev.persisted) return;
+          $$(".home-stat-num, [data-count], [data-target], [data-n], .stat-num, .stat-value, .counter-value").forEach((el) => {
+            delete el.dataset.counted;
+          });
+          startObserver();
+        });
+      }
     }
     initStatCounters();
 
