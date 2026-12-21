@@ -294,9 +294,9 @@ export default function DashboardShell({
                   setProfileOpen(false);
                 }}
                 aria-label="Notifications"
-                className="relative flex h-8 w-8 items-center justify-center rounded-full border border-[#C9C4BA] bg-[#FFFFFF] text-[#003B3B] transition hover:bg-[#F6F0E4]"
+                className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-[#C9C4BA] bg-[#FFFFFF] text-[#003B3B] transition hover:bg-[#F6F0E4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#244C3A]/30"
               >
-                <BellIcon className="h-4 w-4" />
+                <BellIcon className="h-4 w-4 shrink-0" />
                 {notifications.length > 0 && (
                   <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#C96B50]" />
                 )}
