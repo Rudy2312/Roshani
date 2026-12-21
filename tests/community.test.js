@@ -117,18 +117,17 @@ test("Community API: accept action validates answerId (mocked)", async () => {
   const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
 
   try {
+    const { Readable } = require("node:stream");
     const makeReq = (payload) => {
-      const raw = JSON.stringify(payload);
-      return {
-        method: "POST",
-        url: "/api/community",
-        headers: {
-          host: "localhost:4000",
-          origin: "http://localhost:4000",
-          cookie: `rt_session=${token}`,
-        },
-        [Symbol.asyncIterator]: async function* () { yield Buffer.from(raw); },
+      const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
+      req.method = "POST";
+      req.url = "/api/community";
+      req.headers = {
+        host: "localhost:4000",
+        origin: "http://localhost:4000",
+        cookie: `rt_session=${token}`,
       };
+      return req;
     };
 
     for (const bad of [undefined, "", 0, -1, 1.5, "abc"]) {
