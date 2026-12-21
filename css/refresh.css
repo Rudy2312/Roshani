@@ -1,0 +1,107 @@
+/* Visual refresh: photo backgrounds, spacing, tablet/phone fixes */
+html,body{overflow-x:clip}
+#main h2.rv{--m:100%!important}
+#main section.toolbox,#main section.voices,#main section.cta-band,#main section.band,#about,#home-overview,#clients-showcase{padding:clamp(56px,7vw,96px) 0!important}
+
+/* hero */
+#hero{background:#0c2236;min-height:88svh}
+#hero .hero-bg{position:absolute;inset:0;width:auto;height:auto;max-width:none;margin:0;border-radius:0;opacity:1;background:url("/assets/images/hero-bim.jpg") 70% center/cover}
+#hero .hero-bg:after{background:linear-gradient(90deg,rgba(8,24,38,.94) 20%,rgba(8,24,38,.7) 50%,rgba(8,24,38,.15))}
+#hero #cv{display:none}
+#hero .hb{position:relative;z-index:2}
+#hero h1,#hero p,#hero .eyebrow{color:#fff!important}
+#hero .cta{display:flex;flex-wrap:wrap;gap:12px}
+#hero .cta .btn:not(.p){background:#fff;color:#18382B}
+
+/* section backgrounds: photo under a colour wash so text stays readable */
+#clients-showcase{background:linear-gradient(rgba(246,240,228,.9),rgba(246,240,228,.9)),url("/assets/images/hero-arch-cad.jpg") center/cover}
+#about{background:linear-gradient(rgba(246,240,228,.88),rgba(246,240,228,.92)),url("/assets/images/auth-arch-cad.jpg") center/cover}
+#home-overview{background:linear-gradient(rgba(239,228,211,.9),rgba(239,228,211,.93)),url("/assets/images/studio-training.jpg") center/cover!important}
+.band{background:linear-gradient(90deg,rgba(5,12,30,.85),rgba(5,12,30,.25)),url("/assets/images/draw-model-build.jpg") center/cover;color:#fff;min-height:380px;display:flex;align-items:center}
+.band h2{color:#fff;font-size:clamp(2.2rem,7vw,5rem);margin:0 0 12px}
+.toolbox{background:linear-gradient(rgba(16,40,31,.9),rgba(16,40,31,.94)),url("/assets/images/arch-bim.jpg") center/cover}
+.voices{background:linear-gradient(rgba(246,240,228,.9),rgba(246,240,228,.94)),url("/assets/images/studio-training.jpg") center/cover}
+.cta-band{background:linear-gradient(rgba(10,20,36,.74),rgba(10,20,36,.8)),url("/assets/images/banner-cad.jpg") center/cover;color:#fff;text-align:center}
+.toolbox h2,.toolbox .sub,.cta-band h2{color:#fff}
+.toolbox h2,.voices h2,.cta-band h2{margin:0 0 12px}
+.toolbox .sub,.cta-band p{margin:0 0 28px}
+.voices-eyebrow{margin:0 0 10px;color:#C96B50;font-size:.76rem;font-weight:800;letter-spacing:.16em}
+.voices-intro{margin:0;color:#52655a;max-width:620px}
+
+/* cards */
+.tc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.tc{display:block;background:#fffaf1;color:#18382B;border-radius:14px;overflow:hidden;transition:transform .2s}
+.tc:hover,.tc:focus-visible{transform:translateY(-4px)}
+.tc img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
+.tc h3{margin:16px 16px 6px;font-size:1.15rem}
+.tc p{margin:0 16px 18px;font-size:.92rem;line-height:1.55}
+.q-grid{display:flex;gap:14px;margin-top:30px;min-height:clamp(390px,42vw,520px)}
+.q-card{--testimonial-image:url("/assets/images/studio-training.jpg");position:relative;isolation:isolate;flex:0.72 1 0;min-width:0;overflow:hidden;padding:0;border:1px solid rgba(24,56,43,.22);border-radius:18px;background:#18382B;color:#fff;transition:flex .55s cubic-bezier(.2,.75,.25,1),border-color .25s,box-shadow .25s}
+.q-card:nth-child(2){--testimonial-image:url("/assets/images/auth-arch-cad.jpg")}
+.q-card:nth-child(3){--testimonial-image:url("/assets/images/hero-bim.jpg")}
+.q-card:nth-child(4){--testimonial-image:url("/assets/images/draw-model-build.jpg")}
+.q-card::before{position:absolute;z-index:-1;inset:0;background-image:linear-gradient(180deg,rgba(8,24,20,.48) 0%,rgba(8,24,20,.52) 42%,rgba(8,24,20,.94) 100%),var(--testimonial-image);background-position:center;background-size:cover;content:"";transition:transform .7s cubic-bezier(.2,.75,.25,1),filter .4s}
+.q-card:hover::before{transform:scale(1.035)}
+.q-card:hover{padding:0;background:#18382B}
+.q-card:hover summary{color:#fff}
+.q-card[open]{flex:4.15 1 0;border-color:rgba(201,107,80,.72);box-shadow:0 18px 42px rgba(24,56,43,.2)}
+.q-card summary{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px;cursor:pointer;list-style:none}
+.q-card summary::-webkit-details-marker{display:none}
+.q-card summary::after{content:none}
+.q-card[open] summary::after{display:none;content:none}
+.q-card summary:focus-visible{outline:3px solid #F6F0E4;outline-offset:-7px;border-radius:18px}
+.q-card-title{display:flex;flex-direction:column;gap:8px}
+.q-card-prompt{color:#f3c1a8;font-size:.85rem;font-weight:700;letter-spacing:.04em}
+.q-card-name{font-size:clamp(1.05rem,1.8vw,1.55rem);font-weight:750;line-height:1.15;text-wrap:pretty}
+.q-card[open] .q-card-name{font-size:clamp(1.8rem,3.2vw,2.7rem)}
+.q-card-copy{position:absolute;right:28px;bottom:140px;left:28px;max-width:660px;animation:testimonial-reveal .4s ease both}
+.q-card-copy blockquote{margin:0;color:rgba(255,255,255,.94);font-size:clamp(1rem,1.35vw,1.2rem);line-height:1.75}
+@keyframes testimonial-reveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* inner views: services, blogs, FAQ, contact */
+#page-services,#page-blogs,#page-faq{min-height:100vh;padding-bottom:80px!important}
+#page-services{background:linear-gradient(rgba(246,240,228,.9),rgba(246,240,228,.95)),url("/assets/images/mech-design.jpg") center/cover fixed!important}
+#page-blogs{background:linear-gradient(rgba(246,240,228,.9),rgba(246,240,228,.94)),url("/assets/images/hero-arch-cad.jpg") center/cover fixed!important}
+#page-faq{background:linear-gradient(rgba(246,240,228,.88),rgba(246,240,228,.93)),url("/assets/images/auth-arch-cad.jpg") center/cover fixed}
+#page-contact{background:linear-gradient(rgba(10,20,36,.7),rgba(10,20,36,.8)),url("/assets/images/banner-cad.jpg") center/cover fixed!important}
+footer{background-image:linear-gradient(rgba(16,40,31,.94),rgba(16,40,31,.96)),url("/assets/images/banner-cad.jpg")!important;background-size:cover!important}
+
+/* tablet and phone */
+@media(max-width:960px){
+  #hero{min-height:620px;justify-content:center;padding:112px 0 56px}
+  #hero .hero-bg:after{background:linear-gradient(rgba(8,24,38,.82),rgba(8,24,38,.72))}
+  .tc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .q-grid{min-height:440px}
+  .q-card{flex:.52 1 0}
+  .q-card[open]{flex:2.65 1 0}
+  .q-card summary{padding:18px}
+  .q-card-copy{right:22px;bottom:104px;left:22px}
+}
+@media(max-width:640px){
+  .q-grid{grid-template-columns:1fr}
+  .tc-grid{gap:12px}
+  .tc h3{margin:12px 12px 4px;font-size:1rem}
+  .tc p{margin:0 12px 14px;font-size:.83rem}
+  #page-services,#page-blogs,#page-faq,#page-contact{background-attachment:scroll!important}
+  .voices-eyebrow{font-size:.7rem}
+  .q-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:0}
+  .q-card{min-height:155px;border-radius:14px}
+  .q-card[open]{grid-column:1/-1;min-height:340px}
+  .q-card summary{padding:14px}
+  .q-card-prompt{font-size:.72rem}
+  .q-card-name,.q-card[open] .q-card-name{font-size:1.1rem}
+  .q-card-copy{right:18px;bottom:82px;left:18px}
+  .q-card-copy blockquote{font-size:.96rem;line-height:1.65}
+}
+@media(max-width:380px){
+  .q-card{min-height:140px}
+  .q-card summary{padding:11px}
+  .q-card-prompt{font-size:.66rem}
+  .q-card-name,.q-card[open] .q-card-name{font-size:1rem}
+  .q-card[open]{min-height:360px}
+}
+
+/* keep the header readable over photos */
+#hd{background:rgba(246,240,228,.96)}
+#page-contact .iq-heading,#page-contact .iq-desc,#page-contact .iq-eyebrow{color:#fff!important;-webkit-text-fill-color:#fff}
+#page-services h2,#page-blogs h2,#page-faq h2,#home-overview h2{padding-bottom:.14em;line-height:1.14}
