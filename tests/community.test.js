@@ -39,7 +39,7 @@ test("Community API: allows guest public read and rejects guest mutations with 4
   const prevFetch = global.fetch;
   process.env.SUPABASE_URL = "https://example.supabase.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
-  global.fetch = async () => ({ status: 200, json: async () => [{ id: 1, title: "Sample" }] });
+  global.fetch = async () => ({ status: 200, ok: true, json: async () => [{ id: 1, title: "Sample" }], text: async () => "[]" });
 
   try {
     const getReq = { method: "GET", url: "/api/community?resource=questions&limit=10", headers: {} };
