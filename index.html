@@ -639,7 +639,22 @@
           </select>
           <div id="cnt" aria-live="polite"></div>
         </div>
-        <div class="grid" id="grid"></div>
+        <div class="course-carousel" id="course-carousel" role="region" aria-roledescription="carousel"
+          aria-label="Training courses">
+          <button class="course-row-arrow course-row-arrow--prev" type="button" data-course-direction="-1"
+            aria-label="Previous courses" hidden>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <div class="grid" id="grid"></div>
+          <button class="course-row-arrow course-row-arrow--next" type="button" data-course-direction="1"
+            aria-label="Next courses" hidden>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   </section>
