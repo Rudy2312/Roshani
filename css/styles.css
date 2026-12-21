@@ -523,30 +523,27 @@ nav {
   top: 0;
   right: 0;
   bottom: 0;
-  left: 46%;
+  left: 38%;
   background-image: url("/assets/images/hero-bim.jpg");
   background-size: cover;
-  background-position: center;
-  opacity: 0.94;
-  filter: saturate(0.96) contrast(1.04);
+  background-position: right center;
+  opacity: 0.96;
+  filter: saturate(0.95) contrast(1.03);
   pointer-events: none;
   z-index: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.25) 18%, rgba(0, 0, 0, 0.78) 42%, #000 68%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.25) 18%, rgba(0, 0, 0, 0.78) 42%, #000 68%);
 }
 
 .hero-bg:after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg,
-      #E9DCCB 0%,
-      rgba(233, 220, 203, 0.9) 14%,
-      rgba(233, 220, 203, 0.35) 36%,
-      rgba(233, 220, 203, 0) 62%),
-    linear-gradient(180deg,
-      rgba(239, 228, 211, 0.45) 0%,
-      rgba(239, 228, 211, 0) 18%,
-      rgba(231, 217, 198, 0) 80%,
-      rgba(231, 217, 198, 0.5) 100%);
+  background: linear-gradient(180deg,
+      rgba(239, 228, 211, 0.35) 0%,
+      rgba(239, 228, 211, 0) 20%,
+      rgba(231, 217, 198, 0) 76%,
+      rgba(231, 217, 198, 0.65) 100%);
 }
 
 #cv {
@@ -651,6 +648,8 @@ nav {
     border-radius: 20px;
     overflow: hidden;
     opacity: 1;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .hero-bg:after {

@@ -65,7 +65,7 @@
       items: RT.CLIENT_RIBBONS.companies,
       crossItems: RT.CLIENT_RIBBONS.government,
       logoTone: "light",
-      crossLogoTone: "dark",
+      crossLogoTone: "light",
       ribbonGap: 0,
       crossMirror: true,
       crossOnTop: true,
