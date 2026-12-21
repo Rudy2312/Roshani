@@ -865,14 +865,61 @@ body.gate-on {
   }
 }
 
-.course-category-grid {
+#course-controls:not([hidden]) {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+#course-controls button {
+  background: var(--card);
+  color: var(--tx);
+  border: 1px solid var(--ln);
+  border-radius: 30px;
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+
+#course-controls [data-course-direction] { font-size: 1.45rem; }
+#course-controls #course-toggle { width: 84px; font-size: .9rem; }
+#course-controls button:is(:hover, :focus-visible) {
+  background: #a54830;
+  color: white;
+}
+
+#course-carousel .grid {
+  --per-page: 3;
+  grid-template-columns: repeat(var(--per-page), minmax(0, 1fr));
+  overflow: hidden;
+  padding-block: 12px;
+}
+
+#course-carousel .cc { grid-row: 1; }
+#course-carousel .grid > p { grid-column: 1 / -1; }
+
+@media (max-width: 960px) {
+  #course-carousel .grid { --per-page: 2; }
+}
+
+@media (max-width: 640px) {
+  #course-carousel .grid { --per-page: 1; }
+}
+
+.course-category-grid,
+.svc-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
   margin: 30px 0 20px;
 }
 
-.course-category-card {
+.course-category-card,
+.svc-tab {
   min-height: 170px;
   padding: 24px;
   border: 1px solid var(--ln);
@@ -886,39 +933,235 @@ body.gate-on {
   transition: transform 0.35s, border-color 0.35s, box-shadow 0.35s, background 0.35s;
 }
 
-.course-category-card small {
+.course-category-card small,
+.svc-tab small {
   color: var(--or);
   font-size: 0.72rem;
   letter-spacing: 0.14em;
   font-weight: 700;
 }
 
-.course-category-card h3 {
+.course-category-card h3,
+.svc-tab h3 {
   margin: 16px 0 8px;
   font-size: 1.35rem;
 }
 
-.course-category-card p {
+.course-category-card p,
+.svc-tab > span {
   margin: 0;
   color: var(--mu);
   line-height: 1.55;
 }
 
+.svc-tab:hover,
+.svc-tab:focus-visible,
 .course-category-card:hover,
-.course-category-card.a {
+.course-category-card.a,
+.svc-tab.is-active {
   transform: translateY(-6px);
   border-color: var(--or);
   box-shadow: 0 22px 40px -28px var(--or);
 }
 
-.course-category-card.a {
+.course-category-card.a,
+.svc-tab.is-active {
   background: linear-gradient(135deg, color-mix(in srgb, var(--or) 16%, var(--card)), var(--card));
 }
 
 @media (max-width: 760px) {
-  .course-category-grid {
+  .course-category-grid,
+  .svc-tabs {
     grid-template-columns: 1fr;
   }
+}
+
+.svc-tab {
+  font: inherit;
+}
+
+.svc-tab:focus-visible {
+  outline: 2px solid var(--dk);
+  outline-offset: 4px;
+}
+
+.svc-panel[hidden] {
+  display: none;
+}
+
+.software-layout {
+  display: grid;
+  grid-template-columns: 45% 1fr;
+  gap: 7%;
+  padding: clamp(40px, 6vw, 84px) 0 44px;
+}
+
+.software-label {
+  font-size: .76rem;
+  letter-spacing: .16em;
+  font-weight: 700;
+  color: #99432c;
+}
+
+.software-intro h3 {
+  margin: 22px 0;
+  font-size: clamp(2rem, 4.1vw, 3.55rem);
+  font-weight: 700;
+  letter-spacing: -.05em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.software-intro p {
+  max-width: 46ch;
+  margin: 0 0 24px;
+  line-height: 1.65;
+  color: #554f46;
+}
+
+.software-intro .btn.p {
+  background: #aa4d34;
+}
+
+.software-intro .btn.p:hover {
+  background: #913e29;
+}
+
+.software-intro img {
+  display: block;
+  width: 100%;
+  height: clamp(145px, 15vw, 205px);
+  margin-top: 18px;
+  object-fit: cover;
+  object-position: center 58%;
+  mix-blend-mode: multiply;
+  opacity: .68;
+  mask-image: radial-gradient(ellipse 64% 63%, black 44%, transparent);
+}
+
+.software-portfolio {
+  counter-reset: technology;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-rows: repeat(6, 1fr);
+  border-top: 1px solid var(--ln);
+}
+
+.software-portfolio li {
+  counter-increment: technology;
+  display: grid;
+  grid-template-columns: clamp(40px, 5vw, 68px) 1fr;
+  align-content: center;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--ln);
+}
+
+.software-portfolio li::before {
+  content: counter(technology, decimal-leading-zero);
+  grid-row: span 2;
+  color: #aa4d34;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.software-portfolio h4 {
+  margin: 0;
+  font-size: clamp(1.15rem, 1.8vw, 1.55rem);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+
+.software-portfolio p {
+  color: #625c53;
+  font-size: .96rem;
+  line-height: 1.45;
+  margin: 6px 0 0;
+}
+
+.software-highlights {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  padding: 34px 12px;
+  background: var(--tx);
+  color: var(--bg);
+  list-style: none;
+}
+
+.software-highlights li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: .95rem;
+  font-weight: 500;
+}
+
+.software-highlights svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--hi);
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 1040px) {
+  .software-highlights {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 28px;
+  }
+}
+
+@media (max-width: 760px) {
+  .software-layout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .software-intro h3 {
+    font-size: clamp(1.9rem, 8.6vw, 3rem);
+  }
+
+  .software-portfolio {
+    grid-template-rows: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .software-highlights li {
+    flex-direction: column;
+    text-align: center;
+    padding: 0 6px;
+    font-size: .88rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .software-portfolio h4 {
+    transition: color .25s, transform .25s;
+  }
+
+  .software-portfolio li:hover h4 {
+    color: #99432c;
+    transform: translateX(4px);
+  }
+
+  @supports (animation-timeline: view()) {
+    .software-intro, .software-portfolio li, .software-highlights {
+      animation: software-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 22%;
+    }
+  }
+}
+
+@keyframes software-rise {
+  from { opacity: .25; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .x-av {

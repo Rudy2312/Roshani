@@ -18,7 +18,7 @@
   const esc = RT.escapeHtml || ((s) => String(s));
 
   const { PDM, AEC, SPECIAL } = CATEGORIES;
-  let activeCategory = "All";
+  let activeCategory = PDM;
   let activeProjectCategory = "All";
 
   const ORGANIZED_SERVICES = [
@@ -153,9 +153,9 @@
     if (!queryEl || !sortEl || !countEl || !gridEl) return;
 
     const query = queryEl.value.toLowerCase();
-    let list = COURSES.filter(
+    const categoryCourses = COURSES.filter((course) => course[2] === activeCategory);
+    let list = categoryCourses.filter(
       (c) =>
-        (activeCategory === "All" || c[2] === activeCategory) &&
         (c[1] + c[3] + (c[5] || []).join() + (c[4] || []).join()).toLowerCase().includes(query)
     );
 
@@ -163,10 +163,7 @@
     if (sortMode === "a") list.sort((a, b) => a[1].localeCompare(b[1]));
     if (sortMode === "z") list.sort((a, b) => b[1].localeCompare(a[1]));
 
-    countEl.textContent = `${list.length} of ${COURSES.length} courses`;
-    const carousel = gridEl.closest("#course-carousel");
-    const courseArrows = carousel ? carousel.querySelectorAll(".course-row-arrow") : [];
-
+    countEl.textContent = `${list.length} of ${categoryCourses.length} courses`;
     const cardHtml = (c) => {
       const imgBase = (RT.COURSE_IMAGES && RT.COURSE_IMAGES[c[0]]
         ? RT.COURSE_IMAGES[c[0]]
@@ -199,29 +196,50 @@
       </article>`;
     };
 
-    const COURSE_ROW_SPEED = 45;
-    if (!list.length) {
-      courseArrows.forEach((button) => { button.hidden = true; });
-      gridEl.className = "grid";
-      gridEl.innerHTML = '<p style="color:var(--mu)">No matching courses.</p>';
-      return;
+    gridEl.innerHTML = list.length ? list.map(cardHtml).join("") : "<p>No matching courses.</p>";
+    updateCoursePage(0);
+  }
+
+  let coursePage = 0;
+  let pageSize = 1;
+  let pageCount = 0;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  let movingCards = [];
+  let courseGap = 0;
+  let progress = 0;
+  let syncCourseMotion = () => {};
+
+  function positionCourses() {
+    for (const { card, incoming } of movingCards) {
+      const shift = progress - (incoming ? 1 : 0);
+      card.style.translate = "calc(" + shift * 100 + "% + " + shift * courseGap + "px) 0";
     }
-    const cards = list.map(cardHtml).join("");
-    if (list.length < 4) {
-      courseArrows.forEach((button) => { button.hidden = true; });
-      gridEl.className = "grid course-row course-row--static";
-      gridEl.innerHTML = `<div class="cm-group">${cards}</div>`;
-      return;
-    }
-    courseArrows.forEach((button) => { button.hidden = false; });
-    const dupCards = cards.replace(/<a /g, '<a tabindex="-1" ');
-    gridEl.className = "grid course-row";
-    gridEl.innerHTML = `<div class="cm-track"><div class="cm-group">${cards}</div><div class="cm-group" aria-hidden="true">${dupCards}</div></div>`;
-    const track = gridEl.firstElementChild;
-    requestAnimationFrame(() => {
-      const w = track.firstElementChild.offsetWidth;
-      if (w) track.style.setProperty("--cm-dur", `${Math.round(w / COURSE_ROW_SPEED)}s`);
+  }
+
+  function updateCoursePage(page, offset = 0) {
+    const grid = $("#grid");
+    const cards = grid.querySelectorAll(".cc");
+    pageSize = Number(getComputedStyle(grid).getPropertyValue("--per-page")) || 1;
+    courseGap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+    pageCount = cards.length > pageSize ? cards.length : 1;
+    coursePage = pageCount ? (page + pageCount) % pageCount : 0;
+    $("#course-controls").hidden = pageCount < 2;
+    $("#course-position").textContent = (coursePage + 1) + " / " + pageCount;
+    progress = offset;
+    movingCards = [];
+    cards.forEach((card, index) => {
+      const slot = (index - coursePage + cards.length) % cards.length;
+      const incoming = pageCount > 1 && slot === cards.length - 1;
+      const visible = slot < pageSize;
+      card.style.gridColumn = String(visible ? slot + 1 : 1);
+      card.inert = !visible && !incoming;
+      card.querySelectorAll("a").forEach(link => { link.tabIndex = visible ? 0 : -1; });
+      card.style.visibility = visible || incoming ? "visible" : "hidden";
+      if (visible || incoming) movingCards.push({ card, incoming });
     });
+    positionCourses();
+    syncCourseMotion();
   }
 
   async function syncCoursesFromApi() {
@@ -313,10 +331,9 @@
         [SPECIAL, "Professional Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
       ];
 
-      activeCategory = "All";
       chips.innerHTML = categoryCards
         .map(([category, title, description], index) => `
-          <button class="course-category-card" aria-pressed="false" data-c="${category}" type="button">
+          <button class="course-category-card${category === activeCategory ? " a" : ""}" aria-pressed="${category === activeCategory}" data-c="${category}" type="button">
             <small>${String(index + 1).padStart(2, "0")}</small>
             <h3>${title}</h3>
             <p>${description}</p>
@@ -327,9 +344,10 @@
       chips.onclick = (e) => {
         const btn = e.target.closest(".course-category-card");
         if (!btn) return;
-        activeCategory = activeCategory === btn.dataset.c ? "All" : btn.dataset.c;
+        if (activeCategory === btn.dataset.c) return;
+        activeCategory = btn.dataset.c;
         $$("#chips .course-category-card").forEach((x) => {
-          const on = activeCategory !== "All" && x === btn;
+          const on = x === btn;
           x.classList.toggle("a", on);
           x.setAttribute("aria-pressed", on ? "true" : "false");
         });
@@ -372,29 +390,60 @@
     if ($("#so")) $("#so").onchange = renderCourses;
     const courseCarousel = $("#course-carousel");
     if (courseCarousel) {
-      courseCarousel.addEventListener("click", (e) => {
-        const button = e.target.closest("[data-course-direction]");
-        if (!button || button.hidden) return;
-        const gridEl = $("#grid");
-        const track = gridEl && gridEl.querySelector(".cm-track");
-        const group = track && track.querySelector(".cm-group");
-        const firstCard = group && group.querySelector(".cc");
-        if (!gridEl || !firstCard) return;
-
-        const direction = Number(button.dataset.courseDirection);
-        const gap = parseFloat(getComputedStyle(group).gap) || 0;
-        const distance = firstCard.getBoundingClientRect().width + gap;
-        const animation = track.getAnimations()[0];
-        const duration = animation && animation.effect.getComputedTiming().duration;
-
-        if (animation && Number.isFinite(duration) && group.offsetWidth) {
-          const currentTime = Number(animation.currentTime) || 0;
-          const timeDelta = (duration * distance) / group.offsetWidth;
-          animation.currentTime = ((currentTime + direction * timeDelta) % duration + duration) % duration;
-        } else {
-          gridEl.scrollBy({ left: direction * distance, behavior: "smooth" });
+      const toggle = $("#course-toggle");
+      let paused = reducedMotion.matches;
+      const grid = $("#grid");
+      let frame;
+      let lastTime;
+      let inView = false;
+      let hovering = false;
+      const advance = (now) => {
+        progress += Math.min(now - lastTime, 100) / 8500;
+        lastTime = now;
+        if (progress >= 1) {
+          updateCoursePage(coursePage - 1, progress - 1);
+          return;
         }
+        positionCourses();
+        frame = requestAnimationFrame(advance);
+      };
+      syncCourseMotion = () => {
+        cancelAnimationFrame(frame);
+        toggle.textContent = paused ? "Play" : "Pause";
+        if (paused || hovering || !inView || pageCount < 2 || grid.matches(":focus-within")) return;
+        lastTime = performance.now();
+        frame = requestAnimationFrame(advance);
+      };
+      toggle.addEventListener("click", () => {
+        paused = !paused;
+        if (paused) updateCoursePage(coursePage - Math.round(progress));
+        else syncCourseMotion();
       });
+      grid.addEventListener("pointerenter", (event) => {
+        hovering = event.pointerType === "mouse";
+        syncCourseMotion();
+      });
+      grid.addEventListener("pointerleave", () => {
+        hovering = false;
+        syncCourseMotion();
+      });
+      grid.addEventListener("focusin", (event) => {
+        if (event.target.matches(":focus-visible")) updateCoursePage(coursePage);
+        else syncCourseMotion();
+      });
+      grid.addEventListener("focusout", () => requestAnimationFrame(syncCourseMotion));
+      courseCarousel.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-course-direction]");
+        if (button) updateCoursePage(coursePage + Number(button.dataset.courseDirection));
+      });
+      new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
+        syncCourseMotion();
+      }).observe(courseCarousel);
+      new ResizeObserver(() => {
+        const size = Number(getComputedStyle($("#grid")).getPropertyValue("--per-page")) || 1;
+        if (size !== pageSize) updateCoursePage(coursePage);
+      }).observe(courseCarousel);
     }
     renderCourses();
 
