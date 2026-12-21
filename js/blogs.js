@@ -58,7 +58,7 @@
         ${top3
           .map(
             (b) => `<article class="blog-card">
-              <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(b.title)}" loading="lazy">
+              <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.title)}" loading="lazy">
               <div class="blog-card-body">
                 <div class="blog-meta">
                   <span>${escapeHtml(b.category)}</span>
@@ -101,7 +101,7 @@
 
     const featuredHtml = featured
       ? `<article class="blog-featured">
-          <img src="${escapeHtml(featured.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(featured.title)}" loading="lazy">
+          <img src="${escapeHtml(featured.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(featured.title)}" loading="lazy">
           <div class="blog-featured-body">
             <div class="blog-meta">
               <span class="role-pill">Featured</span>
@@ -129,7 +129,7 @@
           ${rest
             .map(
               (b) => `<article class="blog-card">
-                <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(b.title)}" loading="lazy">
+                <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.title)}" loading="lazy">
                 <div class="blog-card-body">
                   <div class="blog-meta">
                     <span>${escapeHtml(b.category)}</span>
@@ -228,25 +228,6 @@
       return;
     }
 
-    let articleContent = article.content || "";
-    let watchLinkHtml = "";
-    if (article.slug === "baroda-heritage-innovation-dreams") {
-      articleContent = articleContent
-        .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F\u200D]/gu, "")
-        .replace(/\n\nWatch Now: https:\/\/www\.instagram\.com\/reel\/\S+/, "")
-        .replace(/[ \t]+\n/g, "\n")
-        .replace(/[ \t]+([,.;!?])/g, "$1")
-        .replace(/\n{3,}/g, "\n\n")
-        .trim();
-
-      const reelUrl = (article.sourceLinks || []).find((link) =>
-        /^https:\/\/www\.instagram\.com\/reel\/[A-Za-z0-9_-]+\/?(?:\?[^\s]*)?$/.test(link)
-      );
-      if (reelUrl) {
-        watchLinkHtml = `<p style="margin:24px 0"><a class="btn p" href="${escapeHtml(reelUrl)}" target="_blank" rel="noopener noreferrer">Watch Now →</a></p>`;
-      }
-    }
-
     const related = cachedBlogs
       .filter((b) => b.slug !== article.slug && (b.category === article.category || (b.tags || []).some((t) => (article.tags || []).includes(t))))
       .slice(0, 3);
@@ -258,7 +239,7 @@
             ${related
               .map(
                 (r) => `<article class="blog-card">
-                  <img src="${escapeHtml(r.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(r.title)}" loading="lazy">
+                  <img src="${escapeHtml(r.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(r.title)}" loading="lazy">
                   <div class="blog-card-body">
                     <small style="color:var(--or)">${escapeHtml(r.category)}</small>
                     <h4 style="margin:0;font-size:1.15rem">${escapeHtml(r.title)}</h4>
@@ -284,10 +265,9 @@
           <span>·</span>
           <span>${escapeHtml(article.readingTime || "4 min read")}</span>
         </div>
-        <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.webp")}" alt="${escapeHtml(article.title)}">
+        <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(article.title)}">
         <p style="font-size:1.18rem;color:var(--mu);margin-bottom:24px">${escapeHtml(article.excerpt)}</p>
-        <div class="blog-prose">${escapeHtml(articleContent)}</div>
-        ${watchLinkHtml}
+        <div class="blog-prose">${escapeHtml(article.content)}</div>
         <div class="tp" style="margin-top:24px">${(article.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</div>
         ${relatedHtml}
       </article>
