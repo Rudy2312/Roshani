@@ -619,11 +619,6 @@ nav {
     align-items: stretch;
     justify-content: flex-start;
     padding: 104px 0 36px;
-    gap: 24px;
-  }
-
-  .hb {
-    order: 1;
   }
 
   .hb-copy {
@@ -634,26 +629,29 @@ nav {
     font-size: clamp(2.1rem, 8vw, 3.1rem);
   }
 
-  .hero-bg {
-    position: relative;
-    order: 2;
-    top: auto;
-    right: auto;
-    bottom: auto;
-    left: auto;
-    width: calc(100% - 2 * clamp(18px, 4vw, 40px));
-    max-width: 1240px;
-    height: clamp(220px, 48vw, 340px);
-    margin: 0 auto;
-    border-radius: 20px;
-    overflow: hidden;
-    opacity: 1;
-    -webkit-mask-image: none;
-    mask-image: none;
+}
+
+@media (max-width: 1024px) {
+  #hero .eyebrow {
+    color: #10291f;
+    font-weight: 700;
   }
 
-  .hero-bg:after {
-    background: linear-gradient(180deg, rgba(233, 220, 203, 0.08) 0%, rgba(24, 56, 43, 0.1) 100%);
+  #hero h1, #hero p, #hero .btn:not(.p) {
+    color: #151410;
+  }
+
+  #hero p {
+    opacity: 1;
+    font-weight: 600;
+  }
+
+  .hero-bg {
+    inset: 0;
+    background-position: 65% center;
+    opacity: .30;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }
 
