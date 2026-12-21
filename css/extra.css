@@ -3228,3 +3228,37 @@ h2.mh-gradient {
     padding: 0 18px 20px;
   }
 }
+
+/* FAQ -> Roshani Community entry banner */
+.faq-community-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px 28px;
+  margin-bottom: 32px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+  color: #F8FAFC;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.faq-community-banner h3 {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+  color: #FFFFFF;
+}
+
+.faq-community-banner p {
+  margin: 0;
+  color: rgba(248, 250, 252, 0.8);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 720px) {
+  .faq-community-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px;
+  }
+}
