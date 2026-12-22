@@ -25,7 +25,7 @@
     const reducedMotion =
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (reducedMotion || path !== "/") {
+    if (reducedMotion || (path !== "/" && path !== "/index.html")) {
       document.body.classList.remove("ld");
       ld.remove();
       return;
