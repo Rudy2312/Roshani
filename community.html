@@ -126,14 +126,15 @@ async answer(qid){
   if(API.authState!=='member')return ferr('Please sign in to post an answer.');
   if(API.ansPending)return;
   const b=$('#ab').value.trim();if(b.length<2)return ferr('Write at least 2 characters.','ab');
-  if(!API.ansReqId)API.ansReqId=(crypto.randomUUID?crypto.randomUUID():('req-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)));
+  const sig=JSON.stringify({qid:Number(qid),b});
+  if(!API.ansReqId||API.ansSig!==sig){API.ansReqId=(crypto.randomUUID?crypto.randomUUID():('req-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)));API.ansSig=sig;}
   API.ansPending=true;const btn=document.querySelector('#app form button.p');if(btn){btn.disabled=true;btn.textContent='Posting…';}
   try{
     const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'answer',questionId:Number(qid),content:b,clientRequestId:API.ansReqId})});
     const data=await res.json().catch(()=>({}));
     if(res.status===401){API.authState='guest';renderAcct();return ferr('Your session expired. Please sign in again.');}
     if(!res.ok)return ferr(data.error||`Could not post answer (HTTP ${res.status})`);
-    API.ansReqId=null;toast('Answer posted');
+    API.ansReqId=null;API.ansSig=null;toast('Answer posted');
     apiLoadQuestionDetail(qid);apiLoadSession();
   }catch(e){ferr('Network error while posting answer. Please retry.');}
   finally{API.ansPending=false;if(btn){btn.disabled=false;btn.textContent='Post answer';}}
@@ -144,14 +145,15 @@ async ask(){
   const t=$('#qt').value.trim(),b=$('#qb').value.trim(),cat=$('#qc').value,tags=$('#qg').value.split(',').map(s=>s.trim()).filter(Boolean).slice(0,5);
   if(t.length<5)return ferr('Title needs at least 5 characters.','qt');
   if(b.length<10)return ferr('Details need at least 10 characters.','qb');
-  if(!API.askReqId)API.askReqId=(crypto.randomUUID?crypto.randomUUID():('req-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)));
+  const sig=JSON.stringify({t,b,cat,tags});
+  if(!API.askReqId||API.askSig!==sig){API.askReqId=(crypto.randomUUID?crypto.randomUUID():('req-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)));API.askSig=sig;}
   API.askPending=true;const btn=document.querySelector('#app form button.p');if(btn){btn.disabled=true;btn.textContent='Posting…';}
   try{
     const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ask',title:t,description:b,category:cat,tags,clientRequestId:API.askReqId})});
     const data=await res.json().catch(()=>({}));
     if(res.status===401){API.authState='guest';renderAcct();return ferr('Your session expired. Please sign in again.');}
     if(!res.ok)return ferr(data.error||`Could not post question (HTTP ${res.status})`);
-    API.askReqId=null;toast('Question posted');
+    API.askReqId=null;API.askSig=null;toast('Question posted');
     apiLoadQuestions(0);apiLoadSession();
     if(data.question&&data.question.id)location.hash='question-'+data.question.id;else location.hash='questions';
   }catch(e){ferr('Network error while posting question. Please retry.');}
@@ -294,7 +296,7 @@ if(k=='question'&&id&&!API.detail[id]&&!API.dLoading&&!API.dError&&!API.dNotFoun
 if(k!='quizzes'&&Z){if(Z.done)Z=null;else zPause()}S.view=k;
 const V={home:Home,questions:Qs,question:()=>QD(id),ask:Ask,faq:Faq,quizzes:Quiz,leaderboard:Lb,rewards:Rewards,profile:()=>Prof(id),dashboard:Pts,admin:Admin}[k]||Home;
 $('#nav').innerHTML=NAV.map(n=>`<a href="#${n[0]}" class="${n[0]==k?'on':''}" ${n[0]==k?'aria-current="page"':''}>${n[1]}</a>`).join('');
-$('#acct').innerHTML=S.user?`<a class="btn sm" href="#profile-${DB.cur}">${esc(S.user)} · ${S.pts} pts</a> <button class="btn sm" onclick="out()">Sign out</button>`:`<button class="btn sm" onclick="authForm('in')">Sign in</button> <button class="btn p sm" onclick="authForm('reg')">Join</button>`;
+renderAcct();
 const ae=document.activeElement&&document.activeElement.id,sy=scrollY,same=go.k==h;let html;try{html=V()}catch(e){console.error(e);html='<div class="card"><h3>Something went wrong</h3><p class="mut">Try another page, or reset demo data in Admin.</p></div>'}
 $('#app').innerHTML=html;if(k=='quizzes'&&Z&&!Z.done)zRun();
 if(same){scrollTo(0,sy);const f=ae&&$('#'+ae);if(f&&!$('#modal').innerHTML)f.focus()}else{scrollTo(0,0);if(go.k!==undefined)$('#app').focus()}go.k=h;save()}
