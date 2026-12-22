@@ -162,8 +162,12 @@ function Home(){return`<div class="card"><h1>Learn · Share · Earn</h1><p class
 <div><h2>Trending categories</h2><div class="card">${CATS.map(c=>`<a class="tag" href="#questions" onclick="S.qc='${c}'">${c}</a>`).join('')}</div><h2>Top contributors</h2><div class="card">${lbList('all').slice(0,3).map(l=>`<div class="row"><a class="sp" href="#profile-${l[0]}">${nm(l[0])}</a><b>${l[1]}</b></div>`).join('')}</div><h2>Featured quiz</h2><div class="card"><b>Weekly challenge: Safety</b><p class="mut">Three questions, earn points.</p><a class="btn" href="#quizzes">Open Quiz Arena</a></div><h2>Rewards</h2><div class="card">${RW.slice(0,3).map(r=>`<div class="row"><span class="sp">${r[1]} ${r[2]}</span><b>${r[3]}</b></div>`).join('')}<a href="#rewards" class="btn sm">Browse rewards</a></div></div></div>`}
 function Qs(){const s=S.qs.toLowerCase(),f=S.qf;let l=S.qs_.filter(q=>!q.hidden&&(!S.qc||q.cat==S.qc)&&(q.t+' '+q.body+' '+q.tags.join(' ')).toLowerCase().includes(s));
 if(f=='popular')l=[...l].sort((a,b)=>b.v-a.v);if(f=='unanswered')l=l.filter(q=>!q.ans.length);if(f=='solved')l=l.filter(q=>q.solved);if(f=='saved')l=l.filter(q=>S.bm[q.id]);
-return`<div class="row"><h1 class="sp">Questions</h1><a class="btn p" href="#ask">Ask a question</a></div><input id="sq" type="search" placeholder="Search questions" aria-label="Search questions" value="${esc(S.qs)}" oninput="typed('qs','sq',this.value)">${chips(['latest','popular','unanswered','solved','saved'],f,'(x=>{S.qf=x;go()})')}<div style="height:8px"></div>${chips(['',...CATS],S.qc,'(x=>{S.qc=x;go()})')}<div class="grid" style="grid-template-columns:1fr;margin-top:14px" aria-live="polite">${l.map(qRow).join('')||'<div class="card"><b>No matching questions</b><p class="mut">'+(f=='saved'&&!S.user?'Sign in to save questions.':'Try another filter, or be the first to ask.')+'</p></div>'}</div>`}
-function QD(id){const q=S.qs_.find(x=>x.id==id);if(!q)return`<div class="card"><h3>Question not found</h3><a href="#questions">Back to questions</a></div>`;
+const bodyHtml=API.qLoading?'<div class="card mut">Loading questions…</div>':API.qError?`<div class="card bad"><b>Could not load questions</b><p class="mut">${esc(API.qError)}</p><button class="btn sm" onclick="apiLoadQuestions(API.qOffset)">Retry</button></div>`:l.map(qRow).join('')||'<div class="card"><b>No matching questions</b><p class="mut">'+(f=='saved'&&!S.user?'Sign in to save questions.':'Try another filter, or be the first to ask.')+'</p></div>';
+return`<div class="row"><h1 class="sp">Questions</h1><a class="btn p" href="#ask">Ask a question</a></div><input id="sq" type="search" placeholder="Search questions" aria-label="Search questions" value="${esc(S.qs)}" oninput="typed('qs','sq',this.value)">${chips(['latest','popular','unanswered','solved','saved'],f,'(x=>{S.qf=x;go()})')}<div style="height:8px"></div>${chips(['',...CATS],S.qc,'(x=>{S.qc=x;go()})')}<div class="grid" style="grid-template-columns:1fr;margin-top:14px" aria-live="polite">${bodyHtml}</div>`}
+function QD(id){
+if(API.dLoading)return`<a href="#questions" class="mut">← All questions</a><div class="card mut" style="margin-top:8px">Loading question…</div>`;
+if(API.dError)return`<a href="#questions" class="mut">← All questions</a><div class="card bad" style="margin-top:8px"><b>Could not load question</b><p class="mut">${esc(API.dError)}</p><button class="btn sm" onclick="apiLoadQuestionDetail('${esc(id)}')">Retry</button></div>`;
+const q=API.detail[id]||S.qs_.find(x=>x.id==id);if(!q||API.dNotFound)return`<div class="card"><h3>Question not found</h3><a href="#questions">Back to questions</a></div>`;
 const vt=(t,o)=>{const v=S.vote[t+o.id]||0;return`<div class="vt"><button id="v${t}${o.id}u" aria-label="Upvote" aria-pressed="${v==1}" onclick="A.vote('${t}',${o.id},1)">▲</button><b aria-label="${o.v} votes">${o.v}</b><button id="v${t}${o.id}d" aria-label="Downvote" aria-pressed="${v==-1}" onclick="A.vote('${t}',${o.id},-1)">▼</button></div>`};
 return`<a href="#questions" class="mut">← All questions</a>${q.hidden?'<div class="card bad" style="margin-top:8px">Hidden by moderators (demo).</div>':''}<div class="card q" style="margin-top:8px">${vt('q',q)}<div class="sp"><h1>${esc(q.t)}</h1><p>${esc(q.body)}</p><div>${q.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><div class="row"><span class="mut">${q.cat} · asked by <a href="#profile-${q.au}">${nm(q.au)}</a></span><span class="sp"></span><button class="btn sm" onclick="A.bm(${q.id})" aria-pressed="${!!S.bm[q.id]}">${S.bm[q.id]?'★ Saved':'☆ Bookmark'}</button><button class="btn sm" onclick="A.report('q',${q.id})">Report</button></div></div></div>
 <h2>${q.ans.length} answers</h2>${q.ans.map(a=>`<div class="card q" style="margin-bottom:10px">${vt('a',a)}<div class="sp">${a.acc?'<div class="ok">✓ Accepted answer</div>':''}<p>${esc(a.body)}</p><div class="row"><a class="mut" href="#profile-${a.au}">${nm(a.au)}</a><span class="sp"></span>${isMe(q.au)&&!isMe(a.au)&&!a.acc?`<button class="btn sm" onclick="A.accept(${q.id},${a.id})">Accept answer</button>`:''}<button class="btn sm" onclick="A.report('a',${a.id})">Report</button></div></div></div>`).join('')||'<div class="card mut">No answers yet. Share what you know.</div>'}
@@ -200,7 +204,41 @@ if(t=='Points')c=`<div class="card" style="margin-bottom:12px"><h3>Point values 
 return`<h1>Admin dashboard (mock)</h1><p class="mut">Mock data only. Not connected to roles or permissions.</p>${chips(ATABS,t,'(x=>{S.adm=x;go()})')}<div class="card" style="margin-top:12px">${c}</div>`}
 // ---- router ----
 const NAV=[['home','Home'],['questions','Questions'],['faq','FAQ'],['quizzes','Quizzes'],['leaderboard','Leaderboard'],['rewards','Rewards'],['dashboard','My points'],['admin','Admin (mock)']];
+const API={qLoading:false,qError:null,qReqId:0,qOffset:0,dLoading:false,dError:null,dNotFound:false,dReqId:0,detail:{}};
+function mapApiQuestion(r){return{id:r.id,au:r.author_id,t:r.title||'',body:r.description||'',cat:r.category||'General',tags:Array.isArray(r.tags)?r.tags:[],v:0,ans:[],solved:Boolean(r.accepted_answer_id),accepted_answer_id:r.accepted_answer_id,ts:r.created_at?new Date(r.created_at).getTime():Date.now(),hidden:r.status==='hidden'}}
+function mapApiAnswer(a){return{id:a.id,au:a.author_id,body:a.content||'',v:0,acc:Boolean(a.is_accepted),ts:a.created_at?new Date(a.created_at).getTime():Date.now()}}
+async function apiLoadQuestions(offset=0){
+  const reqId=++API.qReqId;API.qLoading=true;API.qError=null;API.qOffset=offset;go();
+  try{
+    const res=await fetch(`/api/community?resource=questions&limit=20&offset=${offset}`);
+    const data=await res.json().catch(()=>({}));
+    if(reqId!==API.qReqId)return;
+    if(!res.ok)throw new Error(data.error||`HTTP ${res.status}`);
+    S.qs_=(Array.isArray(data.questions)?data.questions:[]).map(mapApiQuestion);
+    API.qLoading=false;go();
+  }catch(e){
+    if(reqId!==API.qReqId)return;
+    API.qLoading=false;API.qError=e.message||'Failed to load questions';S.qs_=[];go();
+  }
+}
+async function apiLoadQuestionDetail(id){
+  const reqId=++API.dReqId;API.dLoading=true;API.dError=null;API.dNotFound=false;go();
+  try{
+    const res=await fetch(`/api/community?resource=question&id=${encodeURIComponent(id)}`);
+    const data=await res.json().catch(()=>({}));
+    if(reqId!==API.dReqId)return;
+    if(res.status===404){API.dLoading=false;API.dNotFound=true;delete API.detail[id];go();return;}
+    if(!res.ok)throw new Error(data.error||`HTTP ${res.status}`);
+    const q=mapApiQuestion(data.question||{});
+    q.ans=(Array.isArray(data.answers)?data.answers:[]).map(mapApiAnswer);
+    API.detail[id]=q;API.dLoading=false;go();
+  }catch(e){
+    if(reqId!==API.dReqId)return;
+    API.dLoading=false;API.dError=e.message||'Failed to load question';go();
+  }
+}
 function go(){const h=(location.hash||'#home').slice(1),i=h.indexOf('-'),k=i<0?h:h.slice(0,i),id=i<0?'':h.slice(i+1);
+if(k=='question'&&id&&!API.detail[id]&&!API.dLoading&&!API.dError&&!API.dNotFound){apiLoadQuestionDetail(id);return;}
 if(k!='quizzes'&&Z){if(Z.done)Z=null;else zPause()}S.view=k;
 const V={home:Home,questions:Qs,question:()=>QD(id),ask:Ask,faq:Faq,quizzes:Quiz,leaderboard:Lb,rewards:Rewards,profile:()=>Prof(id),dashboard:Pts,admin:Admin}[k]||Home;
 $('#nav').innerHTML=NAV.map(n=>`<a href="#${n[0]}" class="${n[0]==k?'on':''}" ${n[0]==k?'aria-current="page"':''}>${n[1]}</a>`).join('');
@@ -208,5 +246,5 @@ $('#acct').innerHTML=S.user?`<a class="btn sm" href="#profile-${DB.cur}">${esc(S
 const ae=document.activeElement&&document.activeElement.id,sy=scrollY,same=go.k==h;let html;try{html=V()}catch(e){console.error(e);html='<div class="card"><h3>Something went wrong</h3><p class="mut">Try another page, or reset demo data in Admin.</p></div>'}
 $('#app').innerHTML=html;if(k=='quizzes'&&Z&&!Z.done)zRun();
 if(same){scrollTo(0,sy);const f=ae&&$('#'+ae);if(f&&!$('#modal').innerHTML)f.focus()}else{scrollTo(0,0);if(go.k!==undefined)$('#app').focus()}go.k=h;save()}
-addEventListener('hashchange',go);apply();go();
+addEventListener('hashchange',()=>{API.dNotFound=false;API.dError=null;go()});apply();apiLoadQuestions(0);
 </script></body></html>
