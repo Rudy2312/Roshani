@@ -3,7 +3,7 @@
 <meta name="claude:search" content="Interactive frontend prototype of Roshani Community, a Learn, Share, Earn forum with FAQ, quizzes, points, rewards, leaderboard, profiles and a mock admin dashboard. Uses demo data only. Resembles Stack Overflow or Autodesk Community.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+<link rel="stylesheet" href="/css/bootstrap.min.css">
 <style>
 :root{--bg:#F6F0E4;--bg2:#EBE1CE;--card:#FFFDF7;--ink:#292722;--mut:#716C62;--line:rgba(41,39,34,0.14);--acc:#C96B50;--acc2:#DF9278;--accx:#18382B;--accx2:#244C3A;--ok:#244C3A;--bad:#C96B50;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -27,7 +27,7 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:22px 0 10px}h3{font-si
 .btn:disabled{opacity:.5;cursor:not-allowed}.btn.sm{padding:3px 9px;font-size:13px}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);margin:3px 0 10px}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{flex:1}.mut{color:var(--mut);font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;--bs-gutter-x:0;margin-left:0;margin-right:0}.row>*{width:auto;max-width:none;padding-left:0;padding-right:0}.sp{flex:1}.mut{color:var(--mut);font-size:13px}
 .q{display:flex;gap:12px}.vt{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:40px}
 .vt button{background:none;border:1px solid var(--line);border-radius:6px;cursor:pointer;width:30px;height:26px}
 .ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
@@ -122,8 +122,43 @@ vote(t,id,d){if(need())return;const k=t+id,o=find(t,id);if(!o)return;if(isMe(o.a
 bm(id){if(need())return;S.bm[id]=!S.bm[id];toast(S.bm[id]?'Bookmarked':'Bookmark removed');go()},
 accept(qid,aid){if(need())return;const q=S.qs_.find(x=>x.id==qid),a=q&&q.ans.find(x=>x.id==aid);if(!a)return;if(!isMe(q.au))return toast('Only the question author can accept an answer.');if(isMe(a.au))return toast('You can’t accept your own answer.');q.ans.forEach(x=>x.acc=false);a.acc=true;q.solved=true;let m='Answer accepted';if(credit(a.au,CFG.accepted,'Answer accepted','acc:'+aid))m+=' · '+nmr(a.au)+' earns +'+CFG.accepted+' (demo)';toast(m);go()},
 sim(qid){const q=S.qs_.find(x=>x.id==qid);if(!q||!isMe(q.au))return;q.ans.push({id:DB.nid++,au:'u2',body:'Demo reply: check the settings panel first, then try again. (Simulated)',v:0,acc:false});toast('Simulated reply added from Ravi Menon');go()},
-answer(qid){if(need())return;const q=S.qs_.find(x=>x.id==qid),b=$('#ab').value.trim();if(!q)return;if(b.length<10)return ferr('Write at least 10 characters.','ab');const id=DB.nid++;q.ans.push({id,au:DB.cur,body:b,v:0,acc:false});credit(DB.cur,CFG.answer,'Answered a question','ans:'+id);toast('Answer posted · +'+CFG.answer);go()},
-ask(){if(need())return;const t=$('#qt').value.trim(),b=$('#qb').value.trim();if(t.length<10)return ferr('Title needs at least 10 characters.','qt');if(b.length<10)return ferr('Details need at least 10 characters.','qb');const id=DB.nid++;S.qs_.unshift({id,t,body:b,cat:$('#qc').value,tags:$('#qg').value.split(',').map(s=>s.trim()).filter(Boolean).slice(0,5),au:DB.cur,v:0,solved:false,ans:[],hidden:false});credit(DB.cur,CFG.ask,'Asked a question','ask:'+id);toast('Question posted · +'+CFG.ask);location.hash='question-'+id},
+async answer(qid){
+  if(API.authState!=='member')return ferr('Please sign in to post an answer.');
+  if(API.ansPending)return;
+  const b=$('#ab').value.trim();if(b.length<2)return ferr('Write at least 2 characters.','ab');
+  const sig=JSON.stringify({qid:Number(qid),b});
+  if(!API.ansReqId||API.ansSig!==sig){API.ansReqId=(crypto.randomUUID?crypto.randomUUID():('req-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)));API.ansSig=sig;}
+  API.ansPending=true;const btn=document.querySelector('#app form button.p');if(btn){btn.disabled=true;btn.textContent='Posting…';}
+  try{
+    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'answer',questionId:Number(qid),content:b,clientRequestId:API.ansReqId})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){API.authState='guest';renderAcct();return ferr('Your session expired. Please sign in again.');}
+    if(!res.ok)return ferr(data.error||`Could not post answer (HTTP ${res.status})`);
+    API.ansReqId=null;API.ansSig=null;toast('Answer posted');
+    apiLoadQuestionDetail(qid);apiLoadSession();
+  }catch(e){ferr('Network error while posting answer. Please retry.');}
+  finally{API.ansPending=false;if(btn){btn.disabled=false;btn.textContent='Post answer';}}
+},
+async ask(){
+  if(API.authState!=='member')return ferr('Please sign in to post a question.');
+  if(API.askPending)return;
+  const t=$('#qt').value.trim(),b=$('#qb').value.trim(),cat=$('#qc').value,tags=$('#qg').value.split(',').map(s=>s.trim()).filter(Boolean).slice(0,5);
+  if(t.length<5)return ferr('Title needs at least 5 characters.','qt');
+  if(b.length<10)return ferr('Details need at least 10 characters.','qb');
+  const sig=JSON.stringify({t,b,cat,tags});
+  if(!API.askReqId||API.askSig!==sig){API.askReqId=(crypto.randomUUID?crypto.randomUUID():('req-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)));API.askSig=sig;}
+  API.askPending=true;const btn=document.querySelector('#app form button.p');if(btn){btn.disabled=true;btn.textContent='Posting…';}
+  try{
+    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ask',title:t,description:b,category:cat,tags,clientRequestId:API.askReqId})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){API.authState='guest';renderAcct();return ferr('Your session expired. Please sign in again.');}
+    if(!res.ok)return ferr(data.error||`Could not post question (HTTP ${res.status})`);
+    API.askReqId=null;API.askSig=null;toast('Question posted');
+    apiLoadQuestions(0);apiLoadSession();
+    if(data.question&&data.question.id)location.hash='question-'+data.question.id;else location.hash='questions';
+  }catch(e){ferr('Network error while posting question. Please retry.');}
+  finally{API.askPending=false;if(btn){btn.disabled=false;btn.textContent='Post question';}}
+},
 report(t,id){if(need())return;if(DB.reports.some(r=>r.t==t&&r.ref==id&&r.by==DB.cur&&r.st=='Open'))return toast('You already reported this.');modal(`<h3 id="mt">Report content</h3><label>Reason<select id="rr"><option>Spam</option><option>Off-topic</option><option>Abusive</option></select></label><div class="row"><button class="btn p" onclick="A.sendRep('${t}',${id})">Send report</button><button class="btn" onclick="modal()">Cancel</button></div>`)},
 sendRep(t,id){DB.reports.unshift({id:DB.nid++,t,ref:id,by:DB.cur,why:$('#rr').value,st:'Open'});modal();toast('Report sent to demo moderators')},
 redeem(i){if(need())return;const r=RW[i];if(r[4]<=0)return toast('This reward is out of stock.');if(S.pts<r[3])return toast('You need '+(r[3]-S.pts)+' more points.');A.tok=DB.cur+':'+i+':'+r[3]+':'+Date.now();modal(`<h3 id="mt">Confirm redemption (demo)</h3><p>${r[2]} for <b>${r[3]} points</b>. Balance after: ${S.pts-r[3]}.</p><p class="mut">Demonstration only. No coupon or item is issued.</p><div class="row"><button class="btn p" onclick="A.doRed(${i},A.tok)">Confirm</button><button class="btn" onclick="modal()">Cancel</button></div>`)},
@@ -162,8 +197,12 @@ function Home(){return`<div class="card"><h1>Learn · Share · Earn</h1><p class
 <div><h2>Trending categories</h2><div class="card">${CATS.map(c=>`<a class="tag" href="#questions" onclick="S.qc='${c}'">${c}</a>`).join('')}</div><h2>Top contributors</h2><div class="card">${lbList('all').slice(0,3).map(l=>`<div class="row"><a class="sp" href="#profile-${l[0]}">${nm(l[0])}</a><b>${l[1]}</b></div>`).join('')}</div><h2>Featured quiz</h2><div class="card"><b>Weekly challenge: Safety</b><p class="mut">Three questions, earn points.</p><a class="btn" href="#quizzes">Open Quiz Arena</a></div><h2>Rewards</h2><div class="card">${RW.slice(0,3).map(r=>`<div class="row"><span class="sp">${r[1]} ${r[2]}</span><b>${r[3]}</b></div>`).join('')}<a href="#rewards" class="btn sm">Browse rewards</a></div></div></div>`}
 function Qs(){const s=S.qs.toLowerCase(),f=S.qf;let l=S.qs_.filter(q=>!q.hidden&&(!S.qc||q.cat==S.qc)&&(q.t+' '+q.body+' '+q.tags.join(' ')).toLowerCase().includes(s));
 if(f=='popular')l=[...l].sort((a,b)=>b.v-a.v);if(f=='unanswered')l=l.filter(q=>!q.ans.length);if(f=='solved')l=l.filter(q=>q.solved);if(f=='saved')l=l.filter(q=>S.bm[q.id]);
-return`<div class="row"><h1 class="sp">Questions</h1><a class="btn p" href="#ask">Ask a question</a></div><input id="sq" type="search" placeholder="Search questions" aria-label="Search questions" value="${esc(S.qs)}" oninput="typed('qs','sq',this.value)">${chips(['latest','popular','unanswered','solved','saved'],f,'(x=>{S.qf=x;go()})')}<div style="height:8px"></div>${chips(['',...CATS],S.qc,'(x=>{S.qc=x;go()})')}<div class="grid" style="grid-template-columns:1fr;margin-top:14px" aria-live="polite">${l.map(qRow).join('')||'<div class="card"><b>No matching questions</b><p class="mut">'+(f=='saved'&&!S.user?'Sign in to save questions.':'Try another filter, or be the first to ask.')+'</p></div>'}</div>`}
-function QD(id){const q=S.qs_.find(x=>x.id==id);if(!q)return`<div class="card"><h3>Question not found</h3><a href="#questions">Back to questions</a></div>`;
+const bodyHtml=API.qLoading?'<div class="card mut">Loading questions…</div>':API.qError?`<div class="card bad"><b>Could not load questions</b><p class="mut">${esc(API.qError)}</p><button class="btn sm" onclick="apiLoadQuestions(API.qOffset)">Retry</button></div>`:l.map(qRow).join('')||'<div class="card"><b>No matching questions</b><p class="mut">'+(f=='saved'&&!S.user?'Sign in to save questions.':'Try another filter, or be the first to ask.')+'</p></div>';
+return`<div class="row"><h1 class="sp">Questions</h1><a class="btn p" href="#ask">Ask a question</a></div><input id="sq" type="search" placeholder="Search questions" aria-label="Search questions" value="${esc(S.qs)}" oninput="typed('qs','sq',this.value)">${chips(['latest','popular','unanswered','solved','saved'],f,'(x=>{S.qf=x;go()})')}<div style="height:8px"></div>${chips(['',...CATS],S.qc,'(x=>{S.qc=x;go()})')}<div class="grid" style="grid-template-columns:1fr;margin-top:14px" aria-live="polite">${bodyHtml}</div>`}
+function QD(id){
+if(API.dLoading)return`<a href="#questions" class="mut">← All questions</a><div class="card mut" style="margin-top:8px">Loading question…</div>`;
+if(API.dError)return`<a href="#questions" class="mut">← All questions</a><div class="card bad" style="margin-top:8px"><b>Could not load question</b><p class="mut">${esc(API.dError)}</p><button class="btn sm" onclick="apiLoadQuestionDetail('${esc(id)}')">Retry</button></div>`;
+const q=API.detail[id]||S.qs_.find(x=>x.id==id);if(!q||API.dNotFound)return`<div class="card"><h3>Question not found</h3><a href="#questions">Back to questions</a></div>`;
 const vt=(t,o)=>{const v=S.vote[t+o.id]||0;return`<div class="vt"><button id="v${t}${o.id}u" aria-label="Upvote" aria-pressed="${v==1}" onclick="A.vote('${t}',${o.id},1)">▲</button><b aria-label="${o.v} votes">${o.v}</b><button id="v${t}${o.id}d" aria-label="Downvote" aria-pressed="${v==-1}" onclick="A.vote('${t}',${o.id},-1)">▼</button></div>`};
 return`<a href="#questions" class="mut">← All questions</a>${q.hidden?'<div class="card bad" style="margin-top:8px">Hidden by moderators (demo).</div>':''}<div class="card q" style="margin-top:8px">${vt('q',q)}<div class="sp"><h1>${esc(q.t)}</h1><p>${esc(q.body)}</p><div>${q.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><div class="row"><span class="mut">${q.cat} · asked by <a href="#profile-${q.au}">${nm(q.au)}</a></span><span class="sp"></span><button class="btn sm" onclick="A.bm(${q.id})" aria-pressed="${!!S.bm[q.id]}">${S.bm[q.id]?'★ Saved':'☆ Bookmark'}</button><button class="btn sm" onclick="A.report('q',${q.id})">Report</button></div></div></div>
 <h2>${q.ans.length} answers</h2>${q.ans.map(a=>`<div class="card q" style="margin-bottom:10px">${vt('a',a)}<div class="sp">${a.acc?'<div class="ok">✓ Accepted answer</div>':''}<p>${esc(a.body)}</p><div class="row"><a class="mut" href="#profile-${a.au}">${nm(a.au)}</a><span class="sp"></span>${isMe(q.au)&&!isMe(a.au)&&!a.acc?`<button class="btn sm" onclick="A.accept(${q.id},${a.id})">Accept answer</button>`:''}<button class="btn sm" onclick="A.report('a',${a.id})">Report</button></div></div></div>`).join('')||'<div class="card mut">No answers yet. Share what you know.</div>'}
@@ -200,13 +239,66 @@ if(t=='Points')c=`<div class="card" style="margin-bottom:12px"><h3>Point values 
 return`<h1>Admin dashboard (mock)</h1><p class="mut">Mock data only. Not connected to roles or permissions.</p>${chips(ATABS,t,'(x=>{S.adm=x;go()})')}<div class="card" style="margin-top:12px">${c}</div>`}
 // ---- router ----
 const NAV=[['home','Home'],['questions','Questions'],['faq','FAQ'],['quizzes','Quizzes'],['leaderboard','Leaderboard'],['rewards','Rewards'],['dashboard','My points'],['admin','Admin (mock)']];
+const API={qLoading:false,qError:null,qReqId:0,qOffset:0,dLoading:false,dError:null,dNotFound:false,dReqId:0,detail:{},authState:'loading',me:null};
+async function apiLoadSession(){
+  API.authState='loading';renderAcct();
+  try{
+    const res=await fetch('/api/community?resource=me',{credentials:'same-origin'});
+    if(res.status===401){API.authState='guest';API.me=null;renderAcct();return;}
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.error||`HTTP ${res.status}`);
+    API.authState='member';API.me=data;renderAcct();
+  }catch(e){
+    API.authState='error';API.me=null;renderAcct();
+  }
+}
+function renderAcct(){
+  const el=document.getElementById('acct');if(!el)return;
+  if(API.authState==='loading'){el.innerHTML='<span class="mut">Checking session…</span>';return;}
+  if(API.authState==='error'){el.innerHTML='<span class="bad" style="font-size:13px">Session unavailable</span> <button class="btn sm" onclick="apiLoadSession()">Retry</button>';return;}
+  if(API.authState==='member'&&API.me){el.innerHTML=`<span class="tag">${esc(API.me.name||'Member')}</span> <span class="tag">${Number(API.me.balance)||0} pts</span>`;return;}
+  el.innerHTML='<a class="btn sm p" href="/login">Sign in</a>';
+}
+function mapApiQuestion(r){return{id:r.id,au:r.author_id,t:r.title||'',body:r.description||'',cat:r.category||'General',tags:Array.isArray(r.tags)?r.tags:[],v:0,ans:[],solved:Boolean(r.accepted_answer_id),accepted_answer_id:r.accepted_answer_id,ts:r.created_at?new Date(r.created_at).getTime():Date.now(),hidden:r.status==='hidden'}}
+function mapApiAnswer(a){return{id:a.id,au:a.author_id,body:a.content||'',v:0,acc:Boolean(a.is_accepted),ts:a.created_at?new Date(a.created_at).getTime():Date.now()}}
+async function apiLoadQuestions(offset=0){
+  const reqId=++API.qReqId;API.qLoading=true;API.qError=null;API.qOffset=offset;go();
+  try{
+    const res=await fetch(`/api/community?resource=questions&limit=20&offset=${offset}`);
+    const data=await res.json().catch(()=>({}));
+    if(reqId!==API.qReqId)return;
+    if(!res.ok)throw new Error(data.error||`HTTP ${res.status}`);
+    S.qs_=(Array.isArray(data.questions)?data.questions:[]).map(mapApiQuestion);
+    API.qLoading=false;go();
+  }catch(e){
+    if(reqId!==API.qReqId)return;
+    API.qLoading=false;API.qError=e.message||'Failed to load questions';S.qs_=[];go();
+  }
+}
+async function apiLoadQuestionDetail(id){
+  const reqId=++API.dReqId;API.dLoading=true;API.dError=null;API.dNotFound=false;go();
+  try{
+    const res=await fetch(`/api/community?resource=question&id=${encodeURIComponent(id)}`);
+    const data=await res.json().catch(()=>({}));
+    if(reqId!==API.dReqId)return;
+    if(res.status===404){API.dLoading=false;API.dNotFound=true;delete API.detail[id];go();return;}
+    if(!res.ok)throw new Error(data.error||`HTTP ${res.status}`);
+    const q=mapApiQuestion(data.question||{});
+    q.ans=(Array.isArray(data.answers)?data.answers:[]).map(mapApiAnswer);
+    API.detail[id]=q;API.dLoading=false;go();
+  }catch(e){
+    if(reqId!==API.dReqId)return;
+    API.dLoading=false;API.dError=e.message||'Failed to load question';go();
+  }
+}
 function go(){const h=(location.hash||'#home').slice(1),i=h.indexOf('-'),k=i<0?h:h.slice(0,i),id=i<0?'':h.slice(i+1);
+if(k=='question'&&id&&!API.detail[id]&&!API.dLoading&&!API.dError&&!API.dNotFound){apiLoadQuestionDetail(id);return;}
 if(k!='quizzes'&&Z){if(Z.done)Z=null;else zPause()}S.view=k;
 const V={home:Home,questions:Qs,question:()=>QD(id),ask:Ask,faq:Faq,quizzes:Quiz,leaderboard:Lb,rewards:Rewards,profile:()=>Prof(id),dashboard:Pts,admin:Admin}[k]||Home;
 $('#nav').innerHTML=NAV.map(n=>`<a href="#${n[0]}" class="${n[0]==k?'on':''}" ${n[0]==k?'aria-current="page"':''}>${n[1]}</a>`).join('');
-$('#acct').innerHTML=S.user?`<a class="btn sm" href="#profile-${DB.cur}">${esc(S.user)} · ${S.pts} pts</a> <button class="btn sm" onclick="out()">Sign out</button>`:`<button class="btn sm" onclick="authForm('in')">Sign in</button> <button class="btn p sm" onclick="authForm('reg')">Join</button>`;
+renderAcct();
 const ae=document.activeElement&&document.activeElement.id,sy=scrollY,same=go.k==h;let html;try{html=V()}catch(e){console.error(e);html='<div class="card"><h3>Something went wrong</h3><p class="mut">Try another page, or reset demo data in Admin.</p></div>'}
 $('#app').innerHTML=html;if(k=='quizzes'&&Z&&!Z.done)zRun();
 if(same){scrollTo(0,sy);const f=ae&&$('#'+ae);if(f&&!$('#modal').innerHTML)f.focus()}else{scrollTo(0,0);if(go.k!==undefined)$('#app').focus()}go.k=h;save()}
-addEventListener('hashchange',go);apply();go();
+addEventListener('hashchange',()=>{API.dNotFound=false;API.dError=null;go()});apply();apiLoadSession();apiLoadQuestions(0);
 </script></body></html>
