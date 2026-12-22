@@ -355,7 +355,7 @@ if(t=='Points')c=`<div class="card" style="margin-bottom:12px"><h3>Point values 
 return`<h1>Admin dashboard (mock)</h1><p class="mut">Mock data only. Not connected to roles or permissions.</p>${chips(ATABS,t,'(x=>{S.adm=x;go()})')}<div class="card" style="margin-top:12px">${c}</div>`}
 // ---- router ----
 const NAV=[['home','Home'],['questions','Questions'],['faq','FAQ'],['quizzes','Quizzes'],['leaderboard','Leaderboard'],['rewards','Rewards'],['dashboard','My points'],['admin','Admin (mock)']];
-const API={qLoading:false,qError:null,qReqId:0,qOffset:0,dLoading:false,dError:null,dNotFound:false,dReqId:0,detail:{},authState:'loading',me:null,qzLoading:false,qzError:null,qzReqId:0,quizzes:[],attLoading:false,attError:null,attReqId:0,attempts:[],qzSubmitting:false,lbLoading:false,lbError:null,lbReqId:0,leaderboard:{period:'all',entries:[]},rwLoading:false,rwError:null,rwReqId:0,rewards:[],redLoading:false,redError:null,redReqId:0,redemptions:[],rwRedeemingId:null,rwLastResult:null};
+const API={qLoading:false,qError:null,qReqId:0,qOffset:0,dLoading:false,dError:null,dNotFound:false,dReqId:0,detail:{},authState:'loading',me:null,qzLoading:false,qzError:null,qzReqId:0,quizzes:[],attLoading:false,attError:null,attReqId:0,attempts:[],qzSubmitting:false,lbLoading:false,lbError:null,lbReqId:0,leaderboard:{period:'all',entries:[]},rwLoading:false,rwError:null,rwReqId:0,rewards:[],redLoading:false,redError:null,redReqId:0,redemptions:[],rwRedeemingId:null,rwPendingReq:null,rwLastResult:null};
 async function apiLoadRewards(){
   const reqId=++API.rwReqId;
   API.rwLoading=true;API.rwError=null;go();
@@ -391,16 +391,20 @@ async function apiLoadRedemptions(){
 async function apiRedeemReward(rewardId){
   if(API.authState!=='member')return toast('Please sign in to redeem rewards.');
   if(API.rwRedeemingId!==null)return;
-  API.rwRedeemingId=Number(rewardId);go();
+  const rid=Number(rewardId);
+  const clientRequestId=(API.rwPendingReq&&API.rwPendingReq.rewardId===rid)?API.rwPendingReq.clientRequestId:('rwd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10));
+  API.rwPendingReq={rewardId:rid,clientRequestId};
+  API.rwRedeemingId=rid;go();
   try{
-    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'redeem',rewardId:Number(rewardId)})});
+    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'redeem',rewardId:rid,clientRequestId})});
     const data=await res.json().catch(()=>({}));
-    if(res.status===401){API.authState='guest';API.me=null;API.rwRedeemingId=null;renderAcct();toast('Please sign in to redeem rewards.');go();return;}
-    if(!res.ok){toast(data.error||'Could not redeem reward.');API.rwRedeemingId=null;go();return;}
-    API.rwLastResult={rewardId:Number(rewardId),reference_code:data.reference_code,balance:data.balance};
-    API.rwRedeemingId=null;
+    if(res.status===401){API.rwPendingReq=null;API.authState='guest';API.me=null;API.rwRedeemingId=null;renderAcct();toast('Please sign in to redeem rewards.');go();return;}
+    if(!res.ok){if(res.status<500)API.rwPendingReq=null;toast(data.error||'Could not redeem reward.');API.rwRedeemingId=null;go();return;}
+    API.rwPendingReq=null;
+    API.rwLastResult={rewardId:rid,reference_code:data.reference_code,balance:data.balance};
     toast('Reward redeemed! Ref: '+esc(data.reference_code||''));
     await Promise.all([apiLoadSession(),apiLoadRewards()]);
+    API.rwRedeemingId=null;go();
   }catch(e){
     API.rwRedeemingId=null;toast('Network error while redeeming reward.');go();
   }

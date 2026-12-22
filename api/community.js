@@ -388,9 +388,14 @@ module.exports = async function handler(req, res) {
       if (!Number.isInteger(rewardId) || rewardId <= 0) {
         return sendJson(res, 400, { error: "Invalid rewardId." });
       }
+      const clientRequestId = typeof body.clientRequestId === "string" ? body.clientRequestId.trim() : "";
+      if (!/^[a-zA-Z0-9_-]{8,128}$/.test(clientRequestId)) {
+        return sendJson(res, 400, { error: "Invalid clientRequestId." });
+      }
       const result = await rpc("community_redeem_reward", {
         p_user_id: user.id,
         p_reward_id: rewardId,
+        p_client_request_id: clientRequestId,
       });
       return sendJson(res, 200, result);
     }

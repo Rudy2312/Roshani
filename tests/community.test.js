@@ -1227,31 +1227,44 @@ test("Community API: rewards catalog, redemptions history & redeem RPC (mocked)"
     assert.equal(redemptionUrls[0].includes("user_id=eq.u-test"), true);
     assert.equal(redemptionUrls[0].includes("u-other"), false);
 
-    // Redeem: guest -> 401, invalid rewardId -> 400 (no RPC), valid -> 200 with verified userId
+    // Redeem: guest -> 401, invalid rewardId/clientRequestId -> 400 (no RPC), valid -> 200 with verified userId
     const gRed = createMockRes();
-    await handler(makePost({ action: "redeem", rewardId: 1 }, null), gRed);
+    await handler(makePost({ action: "redeem", rewardId: 1, clientRequestId: "rwd-test-req-0001" }, null), gRed);
     assert.equal(gRed.statusCode, 401);
 
     const badId = createMockRes();
-    await handler(makePost({ action: "redeem", rewardId: 0 }), badId);
+    await handler(makePost({ action: "redeem", rewardId: 0, clientRequestId: "rwd-test-req-0001" }), badId);
     assert.equal(badId.statusCode, 400);
     assert.equal(rpcCalls.length, 0);
 
+    const badReqId = createMockRes();
+    await handler(makePost({ action: "redeem", rewardId: 1, clientRequestId: "bad" }), badReqId);
+    assert.equal(badReqId.statusCode, 400);
+    assert.equal(rpcCalls.length, 0);
+
     const okRed = createMockRes();
-    await handler(makePost({ action: "redeem", rewardId: 1, userId: "u-spoof" }), okRed);
+    await handler(makePost({ action: "redeem", rewardId: 1, userId: "u-spoof", clientRequestId: "rwd-test-req-0001" }), okRed);
     assert.equal(okRed.statusCode, 200);
     assert.equal(rpcCalls[0].p_user_id, "u-test");
+    assert.equal(rpcCalls[0].p_client_request_id, "rwd-test-req-0001");
     assert.equal(okRed.json().reference_code, "RWD-XYZ");
+
+    // Idempotent retry & conflict
+    const retryRed = createMockRes();
+    await handler(makePost({ action: "redeem", rewardId: 1, clientRequestId: "rwd-test-req-0001" }), retryRed);
+    assert.equal(retryRed.statusCode, 200);
+    assert.equal(retryRed.json().reference_code, "RWD-XYZ");
 
     redeemMode = "insufficient";
     const insRed = createMockRes();
-    await handler(makePost({ action: "redeem", rewardId: 1 }), insRed);
+    await handler(makePost({ action: "redeem", rewardId: 1, clientRequestId: "rwd-test-req-0002" }), insRed);
     assert.equal(insRed.statusCode, 400);
 
     redeemMode = "fail";
     const failRed = createMockRes();
-    await handler(makePost({ action: "redeem", rewardId: 1 }), failRed);
+    await handler(makePost({ action: "redeem", rewardId: 1, clientRequestId: "rwd-test-req-0003" }), failRed);
     assert.equal(failRed.statusCode, 502);
+    assert.equal(JSON.stringify(failRed.json()).includes("pg internal"), false);
   } finally {
     global.fetch = prevFetch;
     if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
@@ -1301,4 +1314,51 @@ test("Community UI: Rewards() states, no demo fallback & apiRedeemReward() sync"
   assert.equal(renderRw({ redError: "HTTP 502" }).includes("Could not load redemption history"), true);
   assert.equal(renderRw({ authState: "guest", me: null }).includes("Sign in to redeem"), true);
   assert.equal(html.includes("await Promise.all([apiLoadSession(),apiLoadRewards()])"), true);
+});
+
+test("Community UI: apiRedeemReward() reuses clientRequestId on retry and holds lock until refresh completes", async () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+  const fnStart = html.indexOf("async function apiRedeemReward(");
+  const fnEnd = html.indexOf("async function apiLoadLeaderboard(", fnStart);
+  assert.ok(fnStart !== -1 && fnEnd !== -1);
+  const fnSrc = html.slice(fnStart, fnEnd);
+
+  let sentBodies = [];
+  let failNext = true;
+  let releaseRefresh;
+  const ctx = {
+    API: { authState: "member", me: { userId: "u-1", balance: 200 }, rwRedeemingId: null, rwPendingReq: null, rwLastResult: null },
+    esc: (s) => String(s ?? ""),
+    toast: () => {},
+    renderAcct: () => {},
+    go: () => {},
+    apiLoadSession: () => new Promise((r) => { releaseRefresh = r; }),
+    apiLoadRewards: async () => {},
+    fetch: async (_url, opts) => {
+      sentBodies.push(JSON.parse(opts.body));
+      if (failNext) { failNext = false; throw new Error("network"); }
+      return { ok: true, status: 200, json: async () => ({ ok: true, reference_code: "RWD-123", balance: 100 }) };
+    },
+  };
+  vm.runInNewContext(fnSrc, ctx);
+
+  // 1. Network failure releases lock but preserves rwPendingReq
+  await ctx.apiRedeemReward(1);
+  assert.equal(ctx.API.rwRedeemingId, null);
+  assert.ok(ctx.API.rwPendingReq && ctx.API.rwPendingReq.rewardId === 1);
+  const firstReqId = ctx.API.rwPendingReq.clientRequestId;
+
+  // 2. Retry same reward reuses clientRequestId and holds lock until refresh completes
+  const p2 = ctx.apiRedeemReward(1);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(sentBodies[1].clientRequestId, firstReqId);
+  assert.equal(ctx.API.rwRedeemingId, 1);
+  releaseRefresh();
+  await p2;
+  assert.equal(ctx.API.rwRedeemingId, null);
+  assert.equal(ctx.API.rwPendingReq, null);
+  assert.equal(ctx.API.rwLastResult.reference_code, "RWD-123");
 });
