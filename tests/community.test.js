@@ -448,3 +448,69 @@ test("Community API: maps upstream 5xx to 502 and enforces 429 rate limit (mocke
     if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   }
 });
+
+test("Community API: resource=question returns voteScore, myVote, and bookmarked safely (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/community_questions")) {
+      return { status: 200, ok: true, json: async () => [{ id: 10, author_id: "u-other", title: "Q10", description: "Desc", category: "CAD", tags: [], status: "published", accepted_answer_id: null }] };
+    }
+    if (u.includes("/rest/v1/community_answers")) {
+      return { status: 200, ok: true, json: async () => [{ id: 20, question_id: 10, author_id: "u-ans", content: "Ans", is_accepted: false }] };
+    }
+    if (u.includes("/rest/v1/community_votes?target_type=eq.question")) {
+      return { status: 200, ok: true, json: async () => [{ user_id: "u-test", value: 1 }, { user_id: "u-2", value: 1 }] };
+    }
+    if (u.includes("/rest/v1/community_votes?target_type=eq.answer")) {
+      return { status: 200, ok: true, json: async () => [{ target_id: 20, user_id: "u-test", value: -1 }] };
+    }
+    if (u.includes("/rest/v1/community_bookmarks")) {
+      return { status: 200, ok: true, json: async () => [{ id: 1 }] };
+    }
+    if (u.includes("/rest/v1/roshani_users")) {
+      const payload = JSON.stringify([{ id: "u-test", role: "student", status: "Active", verified: true, token_version: 0 }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student", status: "Active", verified: true, tokenVersion: 0 }] } }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
+
+  try {
+    const guestRes = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=question&id=10", headers: {} }, guestRes);
+    assert.equal(guestRes.statusCode, 200);
+    assert.equal(guestRes.json().question.voteScore, 2);
+    assert.equal(guestRes.json().question.myVote, 0);
+    assert.equal(guestRes.json().question.bookmarked, false);
+
+    const memberRes = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=question&id=10", headers: { cookie: `rt_session=${token}` } }, memberRes);
+    assert.equal(memberRes.statusCode, 200);
+    const body = memberRes.json();
+    assert.equal(body.question.voteScore, 2);
+    assert.equal(body.question.myVote, 1);
+    assert.equal(body.question.bookmarked, true);
+    assert.equal(body.answers[0].voteScore, -1);
+    assert.equal(body.answers[0].myVote, -1);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});

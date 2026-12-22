@@ -252,13 +252,16 @@ begin
   end if;
 
   if p_target_type = 'question' then
-    select author_id into v_author_id from public.community_questions where id = p_target_id;
+    select author_id into v_author_id from public.community_questions where id = p_target_id and status = 'published';
   else
-    select author_id into v_author_id from public.community_answers where id = p_target_id;
+    select a.author_id into v_author_id
+    from public.community_answers a
+    join public.community_questions q on q.id = a.question_id
+    where a.id = p_target_id and q.status = 'published';
   end if;
 
   if v_author_id is null then
-    raise exception 'Target not found';
+    raise exception 'Published target not found';
   end if;
   if v_author_id = p_user_id then
     raise exception 'Self-voting is not allowed';
@@ -358,6 +361,9 @@ begin
 
   if v_new_author is null then
     raise exception 'Answer not found for this question';
+  end if;
+  if v_new_author = v_q_author then
+    raise exception 'Cannot accept your own answer';
   end if;
 
   if v_prev_answer_id is not null and v_prev_answer_id <> p_answer_id then

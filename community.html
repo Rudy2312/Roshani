@@ -118,9 +118,42 @@ const chips=(a,cur,fn)=>`<div class="row" role="group">${a.map(x=>`<button class
 function typed(key,id,v){S[key]=v;clearTimeout(typed.t);typed.t=setTimeout(()=>{go();const i=$('#'+id);if(i){i.focus();i.setSelectionRange(1e3,1e3)}},250)}
 const ferr=(m,id)=>{const e=$('#fe');if(e)e.textContent=m;const f=id&&$('#'+id);if(f){f.setAttribute('aria-invalid','true');f.focus()}};
 const A={tok:null,
-vote(t,id,d){if(need())return;const k=t+id,o=find(t,id);if(!o)return;if(isMe(o.au))return toast('You can’t vote on your own post.');const old=S.vote[k]||0,nw=old===d?0:d;o.v+=nw-old;S.vote[k]=nw;let m=nw==0?'Vote removed':nw>0?'Upvoted':'Downvoted';if(nw>0&&credit(o.au,CFG.upvote,'Upvote received','up:'+DB.cur+':'+k))m+=' · '+nmr(o.au)+' earns +'+CFG.upvote+' (demo)';toast(m);go()},
-bm(id){if(need())return;S.bm[id]=!S.bm[id];toast(S.bm[id]?'Bookmarked':'Bookmark removed');go()},
-accept(qid,aid){if(need())return;const q=S.qs_.find(x=>x.id==qid),a=q&&q.ans.find(x=>x.id==aid);if(!a)return;if(!isMe(q.au))return toast('Only the question author can accept an answer.');if(isMe(a.au))return toast('You can’t accept your own answer.');q.ans.forEach(x=>x.acc=false);a.acc=true;q.solved=true;let m='Answer accepted';if(credit(a.au,CFG.accepted,'Answer accepted','acc:'+aid))m+=' · '+nmr(a.au)+' earns +'+CFG.accepted+' (demo)';toast(m);go()},
+async vote(t,id,d){
+  if(API.authState!=='member')return toast('Please sign in to vote.');
+  const targetType=t==='q'?'question':'answer';
+  try{
+    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'vote',targetType,targetId:Number(id),value:Number(d)})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){API.authState='guest';renderAcct();return toast('Please sign in to vote.');}
+    if(!res.ok)return toast(data.error||'Could not record vote.');
+    const curQid=location.hash.startsWith('#question-')?location.hash.slice(10):id;
+    apiLoadQuestionDetail(curQid);apiLoadSession();
+  }catch(e){toast('Network error while voting.');}
+},
+async bm(id){
+  if(API.authState!=='member')return toast('Please sign in to bookmark questions.');
+  const q=API.detail[id]||S.qs_.find(x=>x.id==id);
+  const nextAction=(q&&q.bookmarked)?'unbookmark':'bookmark';
+  try{
+    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:nextAction,questionId:Number(id)})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){API.authState='guest';renderAcct();return toast('Please sign in to bookmark.');}
+    if(!res.ok)return toast(data.error||'Could not update bookmark.');
+    toast(nextAction==='bookmark'?'Bookmarked':'Bookmark removed');
+    apiLoadQuestionDetail(id);
+  }catch(e){toast('Network error while updating bookmark.');}
+},
+async accept(qid,aid){
+  if(API.authState!=='member')return toast('Please sign in to accept an answer.');
+  try{
+    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'accept',questionId:Number(qid),answerId:aid===null?null:Number(aid)})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){API.authState='guest';renderAcct();return toast('Please sign in again.');}
+    if(!res.ok)return toast(data.error||'Could not update accepted answer.');
+    toast(aid===null?'Accepted answer removed':'Answer accepted');
+    apiLoadQuestionDetail(qid);apiLoadSession();
+  }catch(e){toast('Network error while updating accepted answer.');}
+},
 sim(qid){const q=S.qs_.find(x=>x.id==qid);if(!q||!isMe(q.au))return;q.ans.push({id:DB.nid++,au:'u2',body:'Demo reply: check the settings panel first, then try again. (Simulated)',v:0,acc:false});toast('Simulated reply added from Ravi Menon');go()},
 async answer(qid){
   if(API.authState!=='member')return ferr('Please sign in to post an answer.');
@@ -203,9 +236,12 @@ function QD(id){
 if(API.dLoading)return`<a href="#questions" class="mut">← All questions</a><div class="card mut" style="margin-top:8px">Loading question…</div>`;
 if(API.dError)return`<a href="#questions" class="mut">← All questions</a><div class="card bad" style="margin-top:8px"><b>Could not load question</b><p class="mut">${esc(API.dError)}</p><button class="btn sm" onclick="apiLoadQuestionDetail('${esc(id)}')">Retry</button></div>`;
 const q=API.detail[id]||S.qs_.find(x=>x.id==id);if(!q||API.dNotFound)return`<div class="card"><h3>Question not found</h3><a href="#questions">Back to questions</a></div>`;
-const vt=(t,o)=>{const v=S.vote[t+o.id]||0;return`<div class="vt"><button id="v${t}${o.id}u" aria-label="Upvote" aria-pressed="${v==1}" onclick="A.vote('${t}',${o.id},1)">▲</button><b aria-label="${o.v} votes">${o.v}</b><button id="v${t}${o.id}d" aria-label="Downvote" aria-pressed="${v==-1}" onclick="A.vote('${t}',${o.id},-1)">▼</button></div>`};
-return`<a href="#questions" class="mut">← All questions</a>${q.hidden?'<div class="card bad" style="margin-top:8px">Hidden by moderators (demo).</div>':''}<div class="card q" style="margin-top:8px">${vt('q',q)}<div class="sp"><h1>${esc(q.t)}</h1><p>${esc(q.body)}</p><div>${q.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><div class="row"><span class="mut">${q.cat} · asked by <a href="#profile-${q.au}">${nm(q.au)}</a></span><span class="sp"></span><button class="btn sm" onclick="A.bm(${q.id})" aria-pressed="${!!S.bm[q.id]}">${S.bm[q.id]?'★ Saved':'☆ Bookmark'}</button><button class="btn sm" onclick="A.report('q',${q.id})">Report</button></div></div></div>
-<h2>${q.ans.length} answers</h2>${q.ans.map(a=>`<div class="card q" style="margin-bottom:10px">${vt('a',a)}<div class="sp">${a.acc?'<div class="ok">✓ Accepted answer</div>':''}<p>${esc(a.body)}</p><div class="row"><a class="mut" href="#profile-${a.au}">${nm(a.au)}</a><span class="sp"></span>${isMe(q.au)&&!isMe(a.au)&&!a.acc?`<button class="btn sm" onclick="A.accept(${q.id},${a.id})">Accept answer</button>`:''}<button class="btn sm" onclick="A.report('a',${a.id})">Report</button></div></div></div>`).join('')||'<div class="card mut">No answers yet. Share what you know.</div>'}
+const vt=(t,o)=>{const v=Number(o.myVote)||0;return`<div class="vt"><button id="v${t}${o.id}u" aria-label="Upvote" aria-pressed="${v==1}" onclick="A.vote('${t}',${o.id},1)">▲</button><b aria-label="${o.v} votes">${o.v}</b><button id="v${t}${o.id}d" aria-label="Downvote" aria-pressed="${v==-1}" onclick="A.vote('${t}',${o.id},-1)">▼</button></div>`};
+const isAuthMember=API.authState==='member'&&API.me;
+const isAuthor=isAuthMember&&API.me.userId===q.au;
+const isAdm=isAuthMember&&API.me.role==='admin';
+return`<a href="#questions" class="mut">← All questions</a>${q.hidden?'<div class="card bad" style="margin-top:8px">Hidden by moderators (demo).</div>':''}<div class="card q" style="margin-top:8px">${vt('q',q)}<div class="sp"><h1>${esc(q.t)}</h1><p>${esc(q.body)}</p><div>${q.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><div class="row"><span class="mut">${q.cat} · asked by <a href="#profile-${q.au}">${nm(q.au)}</a></span><span class="sp"></span><button class="btn sm" onclick="A.bm(${q.id})" aria-pressed="${!!q.bookmarked}">${q.bookmarked?'★ Saved':'☆ Bookmark'}</button><button class="btn sm" onclick="A.report('q',${q.id})">Report</button></div></div></div>
+<h2>${q.ans.length} answers</h2>${q.ans.map(a=>`<div class="card q" style="margin-bottom:10px">${vt('a',a)}<div class="sp">${a.acc?'<div class="ok">✓ Accepted answer</div>':''}<p>${esc(a.body)}</p><div class="row"><a class="mut" href="#profile-${a.au}">${nm(a.au)}</a><span class="sp"></span>${(isAuthor||isAdm)&&a.au!==q.au?(!a.acc?`<button class="btn sm" onclick="A.accept(${q.id},${a.id})">Accept answer</button>`:`<button class="btn sm" onclick="A.accept(${q.id},null)">Unaccept</button>`):''}<button class="btn sm" onclick="A.report('a',${a.id})">Report</button></div></div></div>`).join('')||'<div class="card mut">No answers yet. Share what you know.</div>'}
 ${isMe(q.au)?`<p><button class="btn sm" onclick="A.sim(${q.id})">Simulate a reply from another member (demo)</button></p>`:''}<h2>Your answer</h2><form class="card" novalidate onsubmit="event.preventDefault();A.answer(${q.id})"><textarea id="ab" rows="4" aria-label="Your answer" placeholder="Write a clear answer"></textarea><p id="fe" class="bad" role="alert"></p><button class="btn p">Post answer (+${CFG.answer})</button></form>`}
 function Ask(){return`<h1>Ask a question</h1><form class="card" novalidate onsubmit="event.preventDefault();A.ask()"><label>Title<input id="qt" maxlength="120" required placeholder="Be specific"></label><label>Details<textarea id="qb" rows="5" required></textarea></label><label>Category<select id="qc">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label><label>Tags (comma separated, up to 5)<input id="qg"></label><p id="fe" class="bad" role="alert"></p><button class="btn p">Post question (+${CFG.ask})</button></form>`}
 function Faq(){const l=FAQ.map((f,i)=>({...f,i})).filter(f=>(!S.faqc||f.c==S.faqc)&&(f.q+' '+f.a).toLowerCase().includes(S.faqs.toLowerCase()));
@@ -259,8 +295,8 @@ function renderAcct(){
   if(API.authState==='member'&&API.me){el.innerHTML=`<span class="tag">${esc(API.me.name||'Member')}</span> <span class="tag">${Number(API.me.balance)||0} pts</span>`;return;}
   el.innerHTML='<a class="btn sm p" href="/login">Sign in</a>';
 }
-function mapApiQuestion(r){return{id:r.id,au:r.author_id,t:r.title||'',body:r.description||'',cat:r.category||'General',tags:Array.isArray(r.tags)?r.tags:[],v:0,ans:[],solved:Boolean(r.accepted_answer_id),accepted_answer_id:r.accepted_answer_id,ts:r.created_at?new Date(r.created_at).getTime():Date.now(),hidden:r.status==='hidden'}}
-function mapApiAnswer(a){return{id:a.id,au:a.author_id,body:a.content||'',v:0,acc:Boolean(a.is_accepted),ts:a.created_at?new Date(a.created_at).getTime():Date.now()}}
+function mapApiQuestion(r){return{id:r.id,au:r.author_id,t:r.title||'',body:r.description||'',cat:r.category||'General',tags:Array.isArray(r.tags)?r.tags:[],v:Number(r.voteScore)||0,myVote:Number(r.myVote)||0,bookmarked:Boolean(r.bookmarked),ans:[],solved:Boolean(r.accepted_answer_id),accepted_answer_id:r.accepted_answer_id,ts:r.created_at?new Date(r.created_at).getTime():Date.now(),hidden:r.status==='hidden'}}
+function mapApiAnswer(a){return{id:a.id,au:a.author_id,body:a.content||'',v:Number(a.voteScore)||0,myVote:Number(a.myVote)||0,acc:Boolean(a.is_accepted),ts:a.created_at?new Date(a.created_at).getTime():Date.now()}}
 async function apiLoadQuestions(offset=0){
   const reqId=++API.qReqId;API.qLoading=true;API.qError=null;API.qOffset=offset;go();
   try{
