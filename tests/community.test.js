@@ -219,3 +219,55 @@ test("Community API: quiz_submit validates answers object and option IDs (mocked
     if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   }
 });
+
+test("Community API: resource=me returns 401 for guest and 200 with member info for rt_session (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/rpc/community_get_balance")) {
+      return { status: 200, ok: true, json: async () => 250 };
+    }
+    if (u.includes("/rest/v1/community_point_transactions")) {
+      return { status: 200, ok: true, json: async () => [] };
+    }
+    if (u.includes("/rest/v1/roshani_users")) {
+      const payload = JSON.stringify([{ id: "u-test", name: "Roshani Member", role: "student", status: "Active", verified: true, token_version: 0 }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", name: "Roshani Member", role: "student", status: "Active", verified: true, tokenVersion: 0 }] } }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
+
+  try {
+    const guestRes = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=me", headers: {} }, guestRes);
+    assert.equal(guestRes.statusCode, 401);
+
+    const memberRes = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=me", headers: { cookie: `rt_session=${token}` } }, memberRes);
+    assert.equal(memberRes.statusCode, 200);
+    const body = memberRes.json();
+    assert.equal(body.userId, "u-test");
+    assert.equal(body.name, "Roshani Member");
+    assert.equal(body.balance, 250);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});

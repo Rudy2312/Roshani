@@ -110,7 +110,13 @@ module.exports = async function handler(req, res) {
       const { data: tx } = await supabaseRequest(
         `/rest/v1/community_point_transactions?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&limit=50&select=id,event_type,points,reference_id,created_at`
       );
-      return sendJson(res, 200, { userId: user.id, balance, transactions: Array.isArray(tx) ? tx : [] });
+      return sendJson(res, 200, {
+        userId: user.id,
+        name: user.name || "Member",
+        role: user.role || "student",
+        balance,
+        transactions: Array.isArray(tx) ? tx : [],
+      });
     }
 
     return sendJson(res, 400, { error: "Unknown resource." });

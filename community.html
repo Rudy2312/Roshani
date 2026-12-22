@@ -204,7 +204,26 @@ if(t=='Points')c=`<div class="card" style="margin-bottom:12px"><h3>Point values 
 return`<h1>Admin dashboard (mock)</h1><p class="mut">Mock data only. Not connected to roles or permissions.</p>${chips(ATABS,t,'(x=>{S.adm=x;go()})')}<div class="card" style="margin-top:12px">${c}</div>`}
 // ---- router ----
 const NAV=[['home','Home'],['questions','Questions'],['faq','FAQ'],['quizzes','Quizzes'],['leaderboard','Leaderboard'],['rewards','Rewards'],['dashboard','My points'],['admin','Admin (mock)']];
-const API={qLoading:false,qError:null,qReqId:0,qOffset:0,dLoading:false,dError:null,dNotFound:false,dReqId:0,detail:{}};
+const API={qLoading:false,qError:null,qReqId:0,qOffset:0,dLoading:false,dError:null,dNotFound:false,dReqId:0,detail:{},authState:'loading',me:null};
+async function apiLoadSession(){
+  API.authState='loading';renderAcct();
+  try{
+    const res=await fetch('/api/community?resource=me',{credentials:'same-origin'});
+    if(res.status===401){API.authState='guest';API.me=null;renderAcct();return;}
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.error||`HTTP ${res.status}`);
+    API.authState='member';API.me=data;renderAcct();
+  }catch(e){
+    API.authState='error';API.me=null;renderAcct();
+  }
+}
+function renderAcct(){
+  const el=document.getElementById('acct');if(!el)return;
+  if(API.authState==='loading'){el.innerHTML='<span class="mut">Checking session…</span>';return;}
+  if(API.authState==='error'){el.innerHTML='<span class="bad" style="font-size:13px">Session unavailable</span> <button class="btn sm" onclick="apiLoadSession()">Retry</button>';return;}
+  if(API.authState==='member'&&API.me){el.innerHTML=`<span class="tag">${esc(API.me.name||'Member')}</span> <span class="tag">${Number(API.me.balance)||0} pts</span>`;return;}
+  el.innerHTML='<a class="btn sm p" href="/login">Sign in</a>';
+}
 function mapApiQuestion(r){return{id:r.id,au:r.author_id,t:r.title||'',body:r.description||'',cat:r.category||'General',tags:Array.isArray(r.tags)?r.tags:[],v:0,ans:[],solved:Boolean(r.accepted_answer_id),accepted_answer_id:r.accepted_answer_id,ts:r.created_at?new Date(r.created_at).getTime():Date.now(),hidden:r.status==='hidden'}}
 function mapApiAnswer(a){return{id:a.id,au:a.author_id,body:a.content||'',v:0,acc:Boolean(a.is_accepted),ts:a.created_at?new Date(a.created_at).getTime():Date.now()}}
 async function apiLoadQuestions(offset=0){
@@ -246,5 +265,5 @@ $('#acct').innerHTML=S.user?`<a class="btn sm" href="#profile-${DB.cur}">${esc(S
 const ae=document.activeElement&&document.activeElement.id,sy=scrollY,same=go.k==h;let html;try{html=V()}catch(e){console.error(e);html='<div class="card"><h3>Something went wrong</h3><p class="mut">Try another page, or reset demo data in Admin.</p></div>'}
 $('#app').innerHTML=html;if(k=='quizzes'&&Z&&!Z.done)zRun();
 if(same){scrollTo(0,sy);const f=ae&&$('#'+ae);if(f&&!$('#modal').innerHTML)f.focus()}else{scrollTo(0,0);if(go.k!==undefined)$('#app').focus()}go.k=h;save()}
-addEventListener('hashchange',()=>{API.dNotFound=false;API.dError=null;go()});apply();apiLoadQuestions(0);
+addEventListener('hashchange',()=>{API.dNotFound=false;API.dError=null;go()});apply();apiLoadSession();apiLoadQuestions(0);
 </script></body></html>
