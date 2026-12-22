@@ -394,12 +394,30 @@
 
 @media (max-width: 860px) {
   .auth-screen.open {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
   }
 
   .auth-left {
-    padding: 26px 20px;
+    padding: 28px 20px;
+    flex-shrink: 0;
+    min-height: auto;
+    height: auto;
+  }
+
+  .auth-right {
+    padding: 24px 16px 36px;
+    flex: 1 0 auto;
+    min-height: auto;
+    height: auto;
+    align-items: flex-start;
   }
 
   .auth-left h1 {
