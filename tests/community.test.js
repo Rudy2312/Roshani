@@ -1000,3 +1000,141 @@ test("Community UI: Quiz() renders loading, error, guest, and completed/unattemp
   assert.equal(sessErrOut.includes("disabled onclick=\"zStartQuiz(1,true)\""), true);
   assert.equal(sessErrOut.includes("disabled onclick=\"zStartQuiz(2,false)\""), true);
 });
+
+test("Community API: leaderboard endpoint (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  let rpcFail = false;
+  let rpcCalls = [];
+
+  global.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/rpc/community_get_leaderboard")) {
+      const body = opts.body ? JSON.parse(opts.body) : {};
+      rpcCalls.push(body);
+      if (rpcFail) {
+        return { status: 500, ok: false, json: async () => ({ message: "db error" }), text: async () => "db error" };
+      }
+      const payload = JSON.stringify([
+        { rank: 1, user_id: "u-1", name: "Asha", points: 75, email: "asha@example.com", phone: "9999999999" },
+      ]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  try {
+    // 1. Guest access + weekly/monthly/all periods
+    for (const p of ["weekly", "monthly", "all"]) {
+      const res = createMockRes();
+      await handler({ method: "GET", url: `/api/community?resource=leaderboard&period=${p}`, headers: {} }, res);
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.json().period, p);
+      assert.equal(res.json().entries[0].name, "Asha");
+      assert.equal(res.json().entries[0].email, undefined);
+      assert.equal(res.json().entries[0].phone, undefined);
+    }
+    assert.deepEqual(rpcCalls.map((c) => c.p_period), ["weekly", "monthly", "all"]);
+
+    // 2. Invalid period returns 400 without calling RPC
+    const countBefore = rpcCalls.length;
+    const badP = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=leaderboard&period=yearly", headers: {} }, badP);
+    assert.equal(badP.statusCode, 400);
+    assert.equal(rpcCalls.length, countBefore);
+
+    // 3. Invalid limit is safely clamped/defaulted
+    const limRes = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=leaderboard&limit=999", headers: {} }, limRes);
+    assert.equal(limRes.statusCode, 200);
+    assert.equal(rpcCalls[rpcCalls.length - 1].p_limit, 100);
+
+    const negLimRes = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=leaderboard&limit=-5", headers: {} }, negLimRes);
+    assert.equal(negLimRes.statusCode, 200);
+    assert.equal(rpcCalls[rpcCalls.length - 1].p_limit, 50);
+
+    // 4. RPC failure returns 502
+    rpcFail = true;
+    const failRes = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=leaderboard&period=all", headers: {} }, failRes);
+    assert.equal(failRes.statusCode, 502);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
+
+test("Community UI: Lb() states, member highlight, stale-response guard & no demo fallback", async () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+
+  const lbStart = html.indexOf("function Lb(){");
+  const lbEnd = html.indexOf("function Prof(", lbStart);
+  assert.ok(lbStart !== -1 && lbEnd !== -1, "Lb() should exist");
+  const lbSrc = html.slice(lbStart, lbEnd);
+  assert.equal(lbSrc.includes("BASE"), false);
+  assert.equal(lbSrc.includes("DB.mock"), false);
+  assert.equal(lbSrc.includes("lbList"), false);
+
+  const apiStart = html.indexOf("async function apiLoadLeaderboard(");
+  const apiEnd = html.indexOf("async function apiLoadSession(", apiStart);
+  assert.ok(apiStart !== -1 && apiEnd !== -1, "apiLoadLeaderboard() should exist");
+  const apiLbSrc = html.slice(apiStart, apiEnd);
+
+  const renderLb = (apiState, lbPeriod = "all") => {
+    const ctx = {
+      S: { lb: lbPeriod },
+      API: {
+        lbLoading: false,
+        lbError: null,
+        lbReqId: 0,
+        authState: "guest",
+        me: null,
+        leaderboard: { period: lbPeriod, entries: [] },
+        ...apiState,
+      },
+      chips: (arr, cur) => arr.join("|") + ":" + cur,
+      esc: (s) => String(s ?? ""),
+    };
+    vm.runInNewContext(`${lbSrc}\nthis.__out = Lb();`, ctx);
+    return ctx.__out;
+  };
+
+  assert.equal(renderLb({ lbLoading: true }).includes("Loading leaderboard"), true);
+  assert.equal(renderLb({ lbError: "HTTP 502" }).includes("Could not load leaderboard"), true);
+  assert.equal(renderLb({ lbError: "HTTP 502" }).includes("Retry"), true);
+  assert.equal(renderLb({ leaderboard: { period: "all", entries: [] } }).includes("No qualifying contributions"), true);
+
+  const memberOut = renderLb({
+    authState: "member",
+    me: { userId: "u-2" },
+    leaderboard: { period: "weekly", entries: [{ rank: 1, userId: "u-2", name: "Rohan", points: 40 }] },
+  }, "weekly");
+  assert.equal(memberOut.includes("Rohan (you)"), true);
+
+  // Stale-response protection test
+  let resolvers = [];
+  const ctx = {
+    S: { lb: "all" },
+    API: { lbLoading: false, lbError: null, lbReqId: 0, leaderboard: { period: "all", entries: [] } },
+    go: () => {},
+    fetch: () => new Promise((resolve) => resolvers.push(resolve)),
+  };
+  vm.runInNewContext(apiLbSrc, ctx);
+  const p1 = ctx.apiLoadLeaderboard("weekly");
+  const p2 = ctx.apiLoadLeaderboard("monthly");
+  resolvers[1]({ ok: true, status: 200, json: async () => ({ period: "monthly", entries: [{ rank: 1, userId: "u-m", name: "MonthlyWinner", points: 90 }] }) });
+  await p2;
+  resolvers[0]({ ok: true, status: 200, json: async () => ({ period: "weekly", entries: [{ rank: 1, userId: "u-w", name: "StaleWeekly", points: 10 }] }) });
+  await p1;
+  assert.equal(ctx.API.leaderboard.period, "monthly");
+  assert.equal(ctx.API.leaderboard.entries[0].name, "MonthlyWinner");
+});

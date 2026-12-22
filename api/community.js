@@ -167,6 +167,23 @@ module.exports = async function handler(req, res) {
       return sendJson(res, status === 200 ? 200 : 500, { rewards: Array.isArray(data) ? data : [] });
     }
 
+    if (resource === "leaderboard") {
+      const periodRaw = String(url.searchParams.get("period") || "all").trim().toLowerCase();
+      if (!["weekly", "monthly", "all"].includes(periodRaw)) {
+        return sendJson(res, 400, { error: "Invalid period. Use weekly, monthly, or all." });
+      }
+      const rawLimit = Number.parseInt(url.searchParams.get("limit") || "50", 10);
+      const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+      const rows = await rpc("community_get_leaderboard", { p_period: periodRaw, p_limit: limit });
+      const entries = (Array.isArray(rows) ? rows : []).map((r, i) => ({
+        rank: Number(r.rank) || i + 1,
+        userId: r.user_id,
+        name: r.name || "Member",
+        points: Number(r.points) || 0,
+      }));
+      return sendJson(res, 200, { period: periodRaw, entries });
+    }
+
     if (resource === "me") {
       if (!String(req.headers && req.headers.cookie ? req.headers.cookie : "").includes("rt_session=")) {
     return sendJson(res, 401, { error: "Authentication required." });
