@@ -39,9 +39,10 @@ async function rpc(name, params) {
     body: JSON.stringify(params || {}),
   });
   if (status < 200 || status >= 300) {
-    const msg = (data && (data.message || data.error)) || `RPC ${name} failed`;
+    const isUpstream = status >= 500;
+    const msg = isUpstream ? "Database service error." : ((data && (data.message || data.error)) || `RPC ${name} failed`);
     const err = new Error(msg);
-    err.status = status >= 400 && status < 500 ? status : 400;
+    err.status = isUpstream ? 502 : (status >= 400 && status < 500 ? status : 400);
     throw err;
   }
   return data;
@@ -110,7 +111,13 @@ module.exports = async function handler(req, res) {
       const { data: tx } = await supabaseRequest(
         `/rest/v1/community_point_transactions?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&limit=50&select=id,event_type,points,reference_id,created_at`
       );
-      return sendJson(res, 200, { userId: user.id, balance, transactions: Array.isArray(tx) ? tx : [] });
+      return sendJson(res, 200, {
+        userId: user.id,
+        name: user.name || "Member",
+        role: user.role || "student",
+        balance,
+        transactions: Array.isArray(tx) ? tx : [],
+      });
     }
 
     return sendJson(res, 400, { error: "Unknown resource." });
@@ -252,11 +259,22 @@ module.exports = async function handler(req, res) {
 
     if (action === "quiz_submit") {
       const quizId = Number(body.quizId);
-      const answers = body.answers && typeof body.answers === "object" && !Array.isArray(body.answers) ? body.answers : {};
+      if (!Number.isInteger(quizId) || quizId <= 0 || !body.answers || typeof body.answers !== "object" || Array.isArray(body.answers)) {
+        return sendJson(res, 400, { error: "Valid quizId and answers object are required." });
+      }
+      const cleanAnswers = {};
+      for (const [qKey, optVal] of Object.entries(body.answers)) {
+        const isNum = typeof optVal === "number" && Number.isInteger(optVal) && optVal > 0;
+        const isNumStr = typeof optVal === "string" && /^[1-9]\d*$/.test(optVal);
+        if (!/^[1-9]\d*$/.test(qKey) || (!isNum && !isNumStr)) {
+          return sendJson(res, 400, { error: "All quiz answers must map positive integer question IDs to positive integer option IDs." });
+        }
+        cleanAnswers[qKey] = Number(optVal);
+      }
       const result = await rpc("community_submit_quiz_attempt", {
         p_user_id: user.id,
         p_quiz_id: quizId,
-        p_answers: answers,
+        p_answers: cleanAnswers,
       });
       return sendJson(res, 200, result);
     }
