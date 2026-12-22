@@ -990,4 +990,13 @@ test("Community UI: Quiz() renders loading, error, guest, and completed/unattemp
   const guestOut = runQuiz({ authState: "guest", attLoading: true });
   assert.equal(guestOut.includes("Checking your quiz history"), false);
   assert.equal(guestOut.includes("disabled onclick=\"zStartQuiz(1,true)\""), false);
+
+  // 5. Session loading & session error: buttons disabled
+  const sessLoadOut = runQuiz({ authState: "loading" });
+  assert.equal(sessLoadOut.includes("disabled onclick=\"zStartQuiz(1,true)\""), true);
+  assert.equal(sessLoadOut.includes("disabled onclick=\"zStartQuiz(2,false)\""), true);
+
+  const sessErrOut = runQuiz({ authState: "error" });
+  assert.equal(sessErrOut.includes("disabled onclick=\"zStartQuiz(1,true)\""), true);
+  assert.equal(sessErrOut.includes("disabled onclick=\"zStartQuiz(2,false)\""), true);
 });
