@@ -77,6 +77,7 @@ export interface AuditEvent {
 
 export interface DirectoryUser {
   id: string;
+  studentCode?: string;
   name: string;
   role: "Student" | "Faculty" | "Admin";
   batch: string;
