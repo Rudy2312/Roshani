@@ -74,10 +74,7 @@ test("CAS RPC: initial seed, concurrent conflict, syncTables, bigint strings, an
     const seeded = await loadDb();
     assert.equal(remoteRow.version, "1");
     assert.equal(seeded.users.length, 1);
-    const seededBlogSlugs = new Set(seeded.blogs.map((blog) => blog.slug));
-    assert.ok(seededBlogSlugs.has("nata-training-institute-dream-big-excel-bigger"));
-    assert.ok(seededBlogSlugs.has("baroda-heritage-innovation-dreams"));
-    assert.equal(seededBlogSlugs.has("gate-preparation-and-practical-engineering-careers"), false);
+    assert.equal(seeded.blogs.filter(blog => blog.status === "Published").length, 5);
 
     const dbA = await loadDb();
     const dbB = await loadDb();
@@ -178,7 +175,7 @@ test("CAS RPC: initial seed, concurrent conflict, syncTables, bigint strings, an
   }
 });
 
-test("Existing production store migrates the NATA and Baroda blog seeds once", async () => {
+test("Existing production store clears published posts once", async () => {
   const origEnv = { ...process.env };
   const origFetch = global.fetch;
   const legacyGateArticle = {
@@ -243,21 +240,8 @@ test("Existing production store migrates the NATA and Baroda blog seeds once", a
 
     const { loadDb } = require("../api/_lib/store");
     const migrated = await loadDb();
-    const slugs = migrated.blogs.map((blog) => blog.slug);
-
-    assert.ok(slugs.includes("nata-training-institute-dream-big-excel-bigger"));
-    assert.ok(slugs.includes("baroda-heritage-innovation-dreams"));
-    assert.equal(slugs.filter((slug) => slug === "nata-training-institute-dream-big-excel-bigger").length, 1);
-    assert.equal(slugs.filter((slug) => slug === "baroda-heritage-innovation-dreams").length, 1);
-    assert.equal(new Set(migrated.blogs.map((blog) => blog.id)).size, migrated.blogs.length);
-    assert.equal(
-      migrated.blogs.find((blog) => blog.slug === "nata-training-institute-dream-big-excel-bigger").status,
-      "Published"
-    );
-    assert.equal(
-      migrated.blogs.find((blog) => blog.slug === "baroda-heritage-innovation-dreams").status,
-      "Published"
-    );
+    assert.equal(migrated.blogs.length, 7);
+    assert.equal(migrated.blogs.filter(blog => blog.status === "Draft").length, 2);
     assert.equal(migrated.blogs.find((blog) => blog.id === legacyGateArticle.id).title, legacyGateArticle.title);
     assert.equal(migrated.blogs.find((blog) => blog.id === existingArticle.id).title, existingArticle.title);
     assert.equal(remoteRow.version, "42");

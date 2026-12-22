@@ -288,6 +288,7 @@
         <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(article.title)}">
         <p style="font-size:1.18rem;color:var(--mu);margin-bottom:24px">${escapeHtml(article.excerpt)}</p>
         <div class="blog-prose">${renderArticleContent(article)}</div>
+        ${article.sourceUrl && article.sourceUrl.startsWith("https://roshani.net/") ? `<p><a href="${escapeHtml(article.sourceUrl)}">Read the original article on roshani.net</a></p>` : ""}
         <div class="tp" style="margin-top:24px">${(article.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</div>
         ${relatedHtml}
       </article>

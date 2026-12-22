@@ -763,7 +763,7 @@ window.RT = window.RT || {};
     ],
     [
       "nav-nirman",
-      "Nav Nirman",
+      "Master Builder",
       SPECIAL,
       "Specialised engineering and construction course for practical project development.",
       ["Project planning", "Engineering concepts", "Construction", "Professional practice"],
@@ -777,7 +777,7 @@ window.RT = window.RT || {};
     ],
     [
       "rachnakar",
-      "Rachnakar",
+      "Creative Designer",
       SPECIAL,
       "Specialised professional training for creative design and engineering project development.",
       ["Creative design", "Planning", "Modelling", "Project work"],
@@ -791,7 +791,7 @@ window.RT = window.RT || {};
     ],
     [
       "lakshya-nirman",
-      "Lakshya Nirman",
+      "Solid Foundations",
       SPECIAL,
       "Specialised construction and engineering course focused on practical project execution.",
       ["Construction", "Planning", "Execution", "Project work"],
@@ -818,11 +818,11 @@ window.RT = window.RT || {};
       ],
     ],
     [
-      "prayojanarthak-nirman",
-      "Prayojanarthak Nirman",
+      "purposeful-construction",
+      "Purposeful Construction",
       SPECIAL,
       "Specialised course for purposeful planning and construction project delivery.",
-      ["Prayojanarthak Nirman", "Construction", "Coordination", "Project work"],
+      ["Purposeful planning", "Construction", "Coordination", "Project work"],
       [
         "Course orientation",
         "Purpose and planning",
@@ -874,7 +874,6 @@ window.RT = window.RT || {};
     "rachnakar": "rachnakar.jpg",
     "lakshya-nirman": "lakshya-nirman.jpg",
     "code-warrior": "code-warrior.jpg",
-    "prayojanarthak-nirman": "prayojanarthak-nirman.svg",
   };
 
   /* Client ribbons. `label` is the short on-ribbon text used until a logo file is
