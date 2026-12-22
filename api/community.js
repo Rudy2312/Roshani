@@ -82,21 +82,125 @@ module.exports = async function handler(req, res) {
       if (ansStatus !== 200 || !Array.isArray(answers)) {
         return sendJson(res, 502, { error: "Failed to load answers." });
       }
-      return sendJson(res, 200, { question: data[0], answers });
+      let sessionUser = null;
+      if (String(req.headers && req.headers.cookie ? req.headers.cookie : "").includes("rt_session=")) {
+        const db = await loadDb();
+        sessionUser = getSessionUser(req, db);
+      }
+      const { status: qvStatus, data: qVotes } = await supabaseRequest(
+        `/rest/v1/community_votes?target_type=eq.question&target_id=eq.${id}&select=user_id,value`
+      );
+      if (qvStatus !== 200 || !Array.isArray(qVotes)) {
+        return sendJson(res, 502, { error: "Failed to load question votes." });
+      }
+      const qScore = qVotes.reduce((sum, v) => sum + (Number(v.value) || 0), 0);
+      const qMyVote = sessionUser ? (qVotes.find((v) => v.user_id === sessionUser.id)?.value || 0) : 0;
+
+      const ansIds = answers.map((a) => a.id).filter(Boolean);
+      let aVoteList = [];
+      if (ansIds.length) {
+        const { status: avStatus, data: avData } = await supabaseRequest(
+          `/rest/v1/community_votes?target_type=eq.answer&target_id=in.(${ansIds.join(",")})&select=target_id,user_id,value`
+        );
+        if (avStatus !== 200 || !Array.isArray(avData)) {
+          return sendJson(res, 502, { error: "Failed to load answer votes." });
+        }
+        aVoteList = avData;
+      }
+      const enrichedAnswers = answers.map((a) => {
+        const rows = aVoteList.filter((v) => v.target_id === a.id);
+        return {
+          ...a,
+          voteScore: rows.reduce((sum, v) => sum + (Number(v.value) || 0), 0),
+          myVote: sessionUser ? (rows.find((v) => v.user_id === sessionUser.id)?.value || 0) : 0,
+        };
+      });
+
+      let bookmarked = false;
+      if (sessionUser) {
+        const { status: bmStatus, data: bmData } = await supabaseRequest(
+          `/rest/v1/community_bookmarks?user_id=eq.${encodeURIComponent(sessionUser.id)}&question_id=eq.${id}&select=id`
+        );
+        if (bmStatus !== 200 || !Array.isArray(bmData)) {
+          return sendJson(res, 502, { error: "Failed to load bookmark state." });
+        }
+        bookmarked = bmData.length > 0;
+      }
+
+      return sendJson(res, 200, {
+        question: { ...data[0], voteScore: qScore, myVote: qMyVote, bookmarked },
+        answers: enrichedAnswers,
+      });
     }
 
     if (resource === "quizzes") {
       const { status, data } = await supabaseRequest(
         "/rest/v1/community_quizzes?is_active=eq.true&order=id.asc&select=id,title,category,difficulty,community_quiz_questions(id,prompt,sort_order,community_quiz_options(id,label))"
       );
-      return sendJson(res, status === 200 ? 200 : 500, { quizzes: Array.isArray(data) ? data : [] });
+      if (status !== 200 || !Array.isArray(data)) {
+        return sendJson(res, 502, { error: "Failed to load quizzes." });
+      }
+      const quizzes = data.map((q) => ({
+        ...q,
+        questionCount: Array.isArray(q.community_quiz_questions) ? q.community_quiz_questions.length : 0,
+      }));
+      return sendJson(res, 200, { quizzes });
+    }
+
+    if (resource === "quiz_attempts") {
+      const db = await loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: "Authentication required." });
+      const { status, data } = await supabaseRequest(
+        `/rest/v1/community_quiz_attempts?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&limit=50&select=id,quiz_id,score,total_questions,points_awarded,created_at`
+      );
+      if (status !== 200 || !Array.isArray(data)) {
+        return sendJson(res, 502, { error: "Failed to load quiz attempts." });
+      }
+      return sendJson(res, 200, { attempts: data });
     }
 
     if (resource === "rewards") {
       const { status, data } = await supabaseRequest(
         "/rest/v1/community_rewards?is_active=eq.true&order=point_cost.asc&select=id,title,description,point_cost,stock"
       );
-      return sendJson(res, status === 200 ? 200 : 500, { rewards: Array.isArray(data) ? data : [] });
+      if (status < 200 || status >= 300) {
+        return sendJson(res, 502, { error: "Could not load rewards." });
+      }
+      return sendJson(res, 200, { rewards: Array.isArray(data) ? data : [] });
+    }
+
+    if (resource === "redemptions") {
+      if (!String(req.headers && req.headers.cookie ? req.headers.cookie : "").includes("rt_session=")) {
+        return sendJson(res, 401, { error: "Authentication required." });
+      }
+      const db = await loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: "Authentication required." });
+      const { status, data } = await supabaseRequest(
+        `/rest/v1/community_reward_redemptions?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&select=id,reward_id,points_spent,reference_code,status,created_at,community_rewards(title)`
+      );
+      if (status < 200 || status >= 300) {
+        return sendJson(res, 502, { error: "Could not load redemption history." });
+      }
+      return sendJson(res, 200, { redemptions: Array.isArray(data) ? data : [] });
+    }
+
+    if (resource === "leaderboard") {
+      const periodRaw = String(url.searchParams.get("period") || "all").trim().toLowerCase();
+      if (!["weekly", "monthly", "all"].includes(periodRaw)) {
+        return sendJson(res, 400, { error: "Invalid period. Use weekly, monthly, or all." });
+      }
+      const rawLimit = Number.parseInt(url.searchParams.get("limit") || "50", 10);
+      const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+      const rows = await rpc("community_get_leaderboard", { p_period: periodRaw, p_limit: limit });
+      const entries = (Array.isArray(rows) ? rows : []).map((r, i) => ({
+        rank: Number(r.rank) || i + 1,
+        userId: r.user_id,
+        name: r.name || "Member",
+        points: Number(r.points) || 0,
+      }));
+      return sendJson(res, 200, { period: periodRaw, entries });
     }
 
     if (resource === "me") {
@@ -368,9 +472,17 @@ module.exports = async function handler(req, res) {
 
     if (action === "redeem") {
       const rewardId = Number(body.rewardId);
+      if (!Number.isInteger(rewardId) || rewardId <= 0) {
+        return sendJson(res, 400, { error: "Invalid rewardId." });
+      }
+      const clientRequestId = typeof body.clientRequestId === "string" ? body.clientRequestId.trim() : "";
+      if (!/^[a-zA-Z0-9_-]{8,128}$/.test(clientRequestId)) {
+        return sendJson(res, 400, { error: "Invalid clientRequestId." });
+      }
       const result = await rpc("community_redeem_reward", {
         p_user_id: user.id,
         p_reward_id: rewardId,
+        p_client_request_id: clientRequestId,
       });
       return sendJson(res, 200, result);
     }
