@@ -217,10 +217,47 @@ function badges(id){const a=DB.accts[id];if(!a)return US[id]?US[id].b:[];const m
 function usr(id){const a=DB.accts[id];if(a)return{n:a.name,bio:'Simulated demo member.',p:a.pts};const u=US[id];return u&&{n:u.n,bio:u.bio,p:u.p+(DB.mock[id]||0)}}
 // ---- quiz ----
 let Z=null,ZT=null;
-function zStart(c,d,timed){if(need())return;if(DB.qzOff[c+'|'+d])return toast('This quiz set is currently unavailable.');clearInterval(ZT);ZT=null;const qs=QZ[c][d];Z={id:DB.nid++,c,d,timed,qs,i:0,sel:[],left:qs.length*DIFF[d],done:false};go()}
+async function apiLoadQuizzes(){
+  API.qzLoading=true;API.qzError=null;go();
+  try{
+    const res=await fetch('/api/community?resource=quizzes');
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.error||`HTTP ${res.status}`);
+    API.quizzes=Array.isArray(data.quizzes)?data.quizzes:[];
+    if(API.authState==='member'){
+      const aRes=await fetch('/api/community?resource=quiz_attempts',{credentials:'same-origin'});
+      if(aRes.ok){const aData=await aRes.json().catch(()=>({}));API.attempts=Array.isArray(aData.attempts)?aData.attempts:[];}
+    }
+    API.qzLoading=false;go();
+  }catch(e){API.qzLoading=false;API.qzError=e.message||'Failed to load quizzes';go();}
+}
+function zStartQuiz(quizId,timed){
+  if(API.authState!=='member')return toast('Please sign in to take a quiz.');
+  const qz=API.quizzes.find(x=>x.id==quizId);if(!qz)return toast('Quiz not found.');
+  if(API.attempts.some(a=>a.quiz_id==quizId))return toast('You have already completed this quiz.');
+  clearInterval(ZT);ZT=null;
+  const qs=(qz.community_quiz_questions||[]).slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
+  if(!qs.length)return toast('This quiz has no questions.');
+  Z={id:qz.id,c:qz.title||qz.category,d:qz.difficulty,timed,qs,i:0,sel:[],left:qs.length*(DIFF[qz.difficulty]||30),done:false};go();
+}
+function zStart(c,d,timed){return zStartQuiz(c,timed)}
 function zPause(){if(ZT){clearInterval(ZT);ZT=null;Z.left=Math.max(0,Math.ceil((Z.dl-Date.now())/1000))}}
 function zRun(){if(!Z||Z.done||!Z.timed||ZT)return;Z.dl=Date.now()+Z.left*1000;ZT=setInterval(()=>{const l=Math.max(0,Math.ceil((Z.dl-Date.now())/1000)),e=$('#tm');Z.left=l;if(e)e.textContent=fmt(l);if(l<=0){clearInterval(ZT);ZT=null;toast('Time’s up. Quiz submitted.');zFin();go()}},250)}
-function zFin(){if(!Z||Z.done)return;clearInterval(ZT);ZT=null;Z.done=true;let ok=0;Z.qs.forEach((q,i)=>{if(Z.sel[i]===q[2])ok++});const p=CFG.quizDone+ok*CFG.quizCorrect;Z.ok=ok;Z.p=credit(DB.cur,p,'Quiz: '+Z.c+' ('+Z.d+')','quiz:'+Z.id)?p:0;S.hist.unshift({c:Z.c,d:Z.d,ok,n:Z.qs.length,p:Z.p,t:new Date().toLocaleString()})}
+async function zFin(){
+  if(!Z||Z.done||API.qzSubmitting)return;
+  clearInterval(ZT);ZT=null;API.qzSubmitting=true;
+  const answers={};
+  Z.qs.forEach((q,i)=>{if(Z.sel[i]!==undefined)answers[String(q.id)]=Number(Z.sel[i]);});
+  try{
+    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quiz_submit',quizId:Number(Z.id),answers})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){API.authState='guest';renderAcct();Z=null;toast('Please sign in to submit.');go();return;}
+    if(!res.ok){toast(data.error||'Could not submit quiz.');API.qzSubmitting=false;return;}
+    Z.done=true;Z.ok=Number(data.score)||0;Z.total=Number(data.total_questions)||Z.qs.length;Z.p=Number(data.points_awarded)||0;Z.balance=data.balance;
+    apiLoadSession();apiLoadQuizzes();go();
+  }catch(e){toast('Network error while submitting quiz.');}
+  finally{API.qzSubmitting=false;}
+}
 function zSubmit(){const u=Z.qs.length-Z.sel.filter(x=>x!==undefined).length;if(!u){zFin();return go()}modal(`<h3 id="mt">Submit with unanswered questions?</h3><p>${u} question${u>1?'s are':' is'} unanswered and will count as incorrect.</p><div class="row"><button class="btn p" onclick="modal();zFin();go()">Submit anyway</button><button class="btn" onclick="modal()">Keep answering</button></div>`)}
 const hRow=h=>`${esc(h.c)} (${esc(h.d)}) ${h.ok}/${h.n} · +${h.p} pts · ${esc(h.t||'')}`;
 const qRow=q=>`<div class="card q"><div class="vt"><b>${q.v}</b><span class="mut">votes</span></div><div class="sp"><h3><a href="#question-${q.id}">${esc(q.t)}</a></h3><div class="mut">${q.cat} · ${nm(q.au)} · ${q.ans.length} answers ${q.solved?'<span class="ok">✓ Solved</span>':''}</div><div>${q.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div></div>`;
@@ -247,10 +284,13 @@ function Ask(){return`<h1>Ask a question</h1><form class="card" novalidate onsub
 function Faq(){const l=FAQ.map((f,i)=>({...f,i})).filter(f=>(!S.faqc||f.c==S.faqc)&&(f.q+' '+f.a).toLowerCase().includes(S.faqs.toLowerCase()));
 return`<h1>Knowledge base</h1><input id="sf" type="search" placeholder="Search FAQs" aria-label="Search FAQs" value="${esc(S.faqs)}" oninput="typed('faqs','sf',this.value)">${chips(['',...CATS],S.faqc,'(x=>{S.faqc=x;go()})')}<div class="card" style="margin-top:12px">${l.map(f=>`<details><summary>${esc(f.q)} ${f.off?'<span class="ok">✓ Official</span>':''}</summary><p>${esc(f.a)}</p>${f.rel?`<div class="mut">Related: ${esc(f.rel)}</div>`:''}<div class="row">Helpful? <button class="btn sm" onclick="A.faqF(${f.i},1)">Yes</button><button class="btn sm" onclick="A.faqF(${f.i},0)">No</button><span class="mut">${S.fb[f.i]===1?'You found this helpful':S.fb[f.i]===0?'You marked this not helpful':''}</span></div></details>`).join('')||'<p class="mut">No FAQs match. Try another search or category.</p>'}</div>`}
 function Quiz(){
-if(Z&&!Z.done){const n=Z.qs.length,q=Z.qs[Z.i],ans=Z.sel.filter(x=>x!==undefined).length;
-return`<div class="card"><div class="row"><b>${esc(Z.c)} · ${Z.d}</b><span class="sp"></span>${Z.timed?`<span>Time left <b id="tm">${fmt(Z.left)}</b></span>`:'<span class="mut">Untimed</span>'}</div><div class="bg" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${ans}" aria-label="Questions answered" style="margin:10px 0"><b style="width:${ans/n*100}%"></b></div><p class="mut">Question ${Z.i+1} of ${n} · ${ans} answered</p><div class="dots">${Z.qs.map((_,j)=>`<button id="d${j}" aria-label="Question ${j+1}${Z.sel[j]!==undefined?', answered':', unanswered'}" ${j==Z.i?'aria-current="true"':''} class="${Z.sel[j]!==undefined?'a':''} ${j==Z.i?'c':''}" onclick="Z.i=${j};go()">${j+1}</button>`).join('')}</div><h3 id="zq">${q[0]}</h3><div role="group" aria-labelledby="zq">${q[1].map((o,j)=>`<button id="o${j}" class="pill opt ${Z.sel[Z.i]===j?'on':''}" aria-pressed="${Z.sel[Z.i]===j}" onclick="Z.sel[Z.i]=${j};go()">${o}</button>`).join('')}</div><div class="row"><button id="zb" class="btn" ${Z.i?'':'disabled'} onclick="Z.i--;go()">Back</button><span class="sp"></span>${Z.i<n-1?'<button id="zn" class="btn" onclick="Z.i++;go()">Next</button>':''}<button class="btn p" onclick="zSubmit()">Submit quiz</button></div></div>`}
-if(Z&&Z.done)return`<div class="card"><h1>Results: ${Z.ok}/${Z.qs.length}</h1><p class="${Z.p?'ok':'mut'}">${Z.p?'+'+Z.p+' demo points earned':'Points were already awarded for this attempt.'}</p>${Z.qs.map((q,i)=>{const s=Z.sel[i];return`<p><b>${i+1}. ${q[0]}</b><br>${s===undefined?'<span class="bad">Unanswered</span>':s===q[2]?'<span class="ok">Correct</span>':'<span class="bad">Incorrect</span> (you chose '+q[1][s]+')'} · Answer: ${q[1][q[2]]}<br><span class="mut">${q[3]}</span></p>`}).join('')}<button class="btn p" id="zb" onclick="Z=null;go()">Back to Quiz Arena</button></div>`;
-return`<h1>Quiz Arena</h1><p class="mut">Members only. Points are simulated.</p><div class="card"><label>Difficulty<select id="zd">${Object.keys(DIFF).map(d=>`<option>${d}</option>`).join('')}</select></label><label><input type="checkbox" id="zt" style="width:auto"> Timed (40 / 30 / 20 seconds per question for Easy / Medium / Hard)</label></div><div class="grid" style="margin-top:14px">${Object.keys(QZ).map(c=>`<div class="card"><h3>${c}</h3><p class="mut">3 questions per difficulty</p><button class="btn p" onclick="zStart('${c}',$('#zd').value,$('#zt').checked)">Play quiz</button></div>`).join('')}<div class="card"><h3>Daily challenge</h3><p class="mut">Safety · Medium · timed</p><button class="btn" onclick="zStart('Safety','Medium',true)">Play daily</button></div><div class="card"><h3>Weekly challenge</h3><p class="mut">CAD · Hard · untimed</p><button class="btn" onclick="zStart('CAD','Hard',false)">Play weekly</button></div></div><h2>History</h2><div class="card">${S.hist.map(h=>`<div>${hRow(h)}</div>`).join('')||'<span class="mut">No quizzes yet. Play one to start your history.</span>'}</div>`}
+if(Z&&!Z.done){const n=Z.qs.length,q=Z.qs[Z.i],ans=Z.sel.filter(x=>x!==undefined).length;const opts=q.community_quiz_options||[];
+return`<div class="card"><div class="row"><b>${esc(Z.c)} · ${esc(Z.d)}</b><span class="sp"></span>${Z.timed?`<span>Time left <b id="tm">${fmt(Z.left)}</b></span>`:'<span class="mut">Untimed</span>'}</div><div class="bg" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${ans}" aria-label="Questions answered" style="margin:10px 0"><b style="width:${ans/n*100}%"></b></div><p class="mut">Question ${Z.i+1} of ${n} · ${ans} answered</p><div class="dots">${Z.qs.map((_,j)=>`<button id="d${j}" aria-label="Question ${j+1}${Z.sel[j]!==undefined?', answered':', unanswered'}" ${j==Z.i?'aria-current="true"':''} class="${Z.sel[j]!==undefined?'a':''} ${j==Z.i?'c':''}" onclick="Z.i=${j};go()">${j+1}</button>`).join('')}</div><h3 id="zq">${esc(q.prompt)}</h3><div role="group" aria-labelledby="zq">${opts.map(o=>`<button class="pill opt ${Z.sel[Z.i]===o.id?'on':''}" aria-pressed="${Z.sel[Z.i]===o.id}" onclick="Z.sel[Z.i]=${o.id};go()">${esc(o.label)}</button>`).join('')}</div><div class="row"><button id="zb" class="btn" ${Z.i?'':'disabled'} onclick="Z.i--;go()">Back</button><span class="sp"></span>${Z.i<n-1?'<button id="zn" class="btn" onclick="Z.i++;go()">Next</button>':''}<button class="btn p" ${API.qzSubmitting?'disabled':''} onclick="zSubmit()">${API.qzSubmitting?'Submitting…':'Submit quiz'}</button></div></div>`}
+if(Z&&Z.done)return`<div class="card"><h1>Quiz complete</h1><p>Score: <b>${Z.ok}/${Z.total||Z.qs.length}</b> · Earned: <b class="ok">+${Z.p} pts</b>${Z.balance!==undefined?` · Balance: <b>${Z.balance} pts</b>`:''}</p><button class="btn p" onclick="Z=null;go()">Back to Quiz Arena</button></div>`;
+if(API.qzLoading)return`<h1>Quiz Arena</h1><div class="card mut">Loading quizzes…</div>`;
+if(API.qzError)return`<h1>Quiz Arena</h1><div class="card bad"><b>Could not load quizzes</b><p class="mut">${esc(API.qzError)}</p><button class="btn sm" onclick="apiLoadQuizzes()">Retry</button></div>`;
+const cards=API.quizzes.map(qz=>{const att=API.attempts.find(a=>a.quiz_id==qz.id);return`<div class="card"><h3>${esc(qz.title)}</h3><p class="mut">${esc(qz.category)} · ${esc(qz.difficulty)} · ${qz.questionCount||0} questions</p>${att?`<p class="ok">Completed: ${att.score}/${att.total_questions} (+${att.points_awarded} pts)</p>`:`<div class="row"><button class="btn p sm" onclick="zStartQuiz(${qz.id},true)">Timed</button><button class="btn sm" onclick="zStartQuiz(${qz.id},false)">Untimed</button></div>`}</div>`;}).join('')||'<div class="card mut">No quizzes available right now.</div>';
+return`<h1>Quiz Arena</h1><p class="mut">Test your skills and earn points.</p><div class="grid">${cards}</div>`}
 const lvl=p=>p>=2000?['Expert',2000]:p>=800?['Contributor',2000]:p>=200?['Learner',800]:['Newcomer',200];
 function Pts(){const l=lvl(S.pts);return`<h1>Points and achievements</h1>${S.user?`<div class="card"><div class="stat">${S.pts} points</div><p>Level: <b>${l[0]}</b></p><div class="bg" role="progressbar" aria-valuemin="0" aria-valuemax="${l[1]}" aria-valuenow="${Math.min(S.pts,l[1])}" aria-label="Progress to next level"><b style="width:${Math.min(100,S.pts/l[1]*100)}%"></b></div><p class="mut">${Math.max(0,l[1]-S.pts)} points to the next level</p><div>${badges(DB.cur).map(b=>`<span class="tag">${b}</span>`).join('')}</div></div><h2>History (simulated)</h2><div class="card wrap"><table><tr><th scope="col">Activity</th><th scope="col">Date</th><th scope="col">Points</th></tr>${S.tx.map(t=>`<tr><td>${esc(t.w)}</td><td>${esc(t.d||'')}</td><td class="${t.n>0?'ok':'bad'}">${t.n>0?'+':''}${t.n}</td></tr>`).join('')}</table></div>`:'<div class="card"><p>Create a demo account to get 200 welcome points.</p><button class="btn p" onclick="authForm(\'reg\')">Create account</button></div>'}`}
 function Rewards(){return`<div class="row"><h1 class="sp">Rewards store</h1><span class="stat">${S.user?S.pts+' pts':''}</span></div><p class="mut">All redemptions are demonstrations.</p>${['Coupons','Courses','Merchandise','Events'].map(c=>`<h2>${{Coupons:'Coupons and discounts',Courses:'Course discounts and learning access',Merchandise:'Roshani merchandise',Events:'Exclusive events and member benefits'}[c]}</h2><div class="grid">${RW.map((r,i)=>r[0]==c?`<div class="card"><div class="img">${r[1]}</div><h3>${r[2]}</h3><p class="mut">Demo reward description.</p><div class="row"><b>${r[3]} pts</b><span class="sp"></span><span class="${r[4]?'ok':'bad'}">${r[4]?r[4]+' left':'Out of stock'}</span></div><button class="btn p" style="margin-top:8px" ${r[4]?'':'disabled'} onclick="A.redeem(${i})">Redeem</button></div>`:'').join('')}</div>`).join('')}<h2>Redemption history (demo)</h2><div class="card">${S.red.map(r=>`<div>${esc(r.n)} · ${r.c} pts · ${esc(r.t)} (demo)</div>`).join('')||'<span class="mut">Nothing redeemed yet.</span>'}</div>`}
@@ -275,7 +315,7 @@ if(t=='Points')c=`<div class="card" style="margin-bottom:12px"><h3>Point values 
 return`<h1>Admin dashboard (mock)</h1><p class="mut">Mock data only. Not connected to roles or permissions.</p>${chips(ATABS,t,'(x=>{S.adm=x;go()})')}<div class="card" style="margin-top:12px">${c}</div>`}
 // ---- router ----
 const NAV=[['home','Home'],['questions','Questions'],['faq','FAQ'],['quizzes','Quizzes'],['leaderboard','Leaderboard'],['rewards','Rewards'],['dashboard','My points'],['admin','Admin (mock)']];
-const API={qLoading:false,qError:null,qReqId:0,qOffset:0,dLoading:false,dError:null,dNotFound:false,dReqId:0,detail:{},authState:'loading',me:null};
+const API={qLoading:false,qError:null,qReqId:0,qOffset:0,dLoading:false,dError:null,dNotFound:false,dReqId:0,detail:{},authState:'loading',me:null,qzLoading:false,qzError:null,quizzes:[],attempts:[],qzSubmitting:false};
 async function apiLoadSession(){
   API.authState='loading';renderAcct();
   try{
@@ -336,5 +376,5 @@ renderAcct();
 const ae=document.activeElement&&document.activeElement.id,sy=scrollY,same=go.k==h;let html;try{html=V()}catch(e){console.error(e);html='<div class="card"><h3>Something went wrong</h3><p class="mut">Try another page, or reset demo data in Admin.</p></div>'}
 $('#app').innerHTML=html;if(k=='quizzes'&&Z&&!Z.done)zRun();
 if(same){scrollTo(0,sy);const f=ae&&$('#'+ae);if(f&&!$('#modal').innerHTML)f.focus()}else{scrollTo(0,0);if(go.k!==undefined)$('#app').focus()}go.k=h;save()}
-addEventListener('hashchange',()=>{API.dNotFound=false;API.dError=null;go()});apply();apiLoadSession();apiLoadQuestions(0);
+addEventListener('hashchange',()=>{API.dNotFound=false;API.dError=null;go()});apply();apiLoadSession();apiLoadQuestions(0);apiLoadQuizzes();
 </script></body></html>

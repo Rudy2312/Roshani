@@ -137,7 +137,27 @@ module.exports = async function handler(req, res) {
       const { status, data } = await supabaseRequest(
         "/rest/v1/community_quizzes?is_active=eq.true&order=id.asc&select=id,title,category,difficulty,community_quiz_questions(id,prompt,sort_order,community_quiz_options(id,label))"
       );
-      return sendJson(res, status === 200 ? 200 : 500, { quizzes: Array.isArray(data) ? data : [] });
+      if (status !== 200 || !Array.isArray(data)) {
+        return sendJson(res, 502, { error: "Failed to load quizzes." });
+      }
+      const quizzes = data.map((q) => ({
+        ...q,
+        questionCount: Array.isArray(q.community_quiz_questions) ? q.community_quiz_questions.length : 0,
+      }));
+      return sendJson(res, 200, { quizzes });
+    }
+
+    if (resource === "quiz_attempts") {
+      const db = await loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: "Authentication required." });
+      const { status, data } = await supabaseRequest(
+        `/rest/v1/community_quiz_attempts?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&limit=50&select=id,quiz_id,score,total_questions,points_awarded,created_at`
+      );
+      if (status !== 200 || !Array.isArray(data)) {
+        return sendJson(res, 502, { error: "Failed to load quiz attempts." });
+      }
+      return sendJson(res, 200, { attempts: data });
     }
 
     if (resource === "rewards") {
