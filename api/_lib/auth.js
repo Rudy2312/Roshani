@@ -196,6 +196,7 @@ function sanitizeUser(u) {
     name: u.name,
     email: u.email,
     role: u.role,
+    studentCode: u.studentCode || "",
     verified: Boolean(u.verified),
     bio: u.bio || "",
     phone: u.phone || "",

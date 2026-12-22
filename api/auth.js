@@ -1,5 +1,12 @@
 const crypto = require("crypto");
-const { loadDb, saveDb, addNotification, addActivity } = require("./_lib/store");
+const {
+  loadDb,
+  saveDb,
+  addNotification,
+  addActivity,
+  assignNextStudentCode,
+  ensureStudentCodes,
+} = require("./_lib/store");
 const {
   hashPassword,
   verifyPassword,
@@ -366,11 +373,14 @@ module.exports = async function handler(req, res) {
         verifyLinkExpires = Date.now() + 24 * 60 * 60 * 1000;
       }
 
+      ensureStudentCodes(db);
+      const studentCode = role === "student" || role === "guest" ? assignNextStudentCode(db) : "";
       const newUser = {
         id: "usr-" + crypto.randomBytes(6).toString("hex"),
         name,
         email,
         role,
+        ...(studentCode ? { studentCode } : {}),
         verified: false,
         verifyDeliveryMethod,
         ...(verifyLinkTokenHash ? { verifyLinkTokenHash, verifyLinkExpires } : {}),

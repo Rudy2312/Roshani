@@ -268,6 +268,8 @@ export interface StudentProfileData {
   phone: string;
   city: string;
   batch: string;
+  studentCode?: string;
+  avatarDataUrl?: string;
 }
 
 export interface FacultyProfileData {

@@ -154,6 +154,7 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
           email?: string;
           phone?: string;
           role?: string;
+          studentCode?: string;
         };
         const uRole = String(authUser.role || "student").toLowerCase();
         skipNextSyncRef.current = true;
@@ -185,6 +186,7 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
               name: authUser.name || prev.studentProfile.name || "",
               email: authUser.email || prev.studentProfile.email || "",
               phone: authUser.phone || prev.studentProfile.phone || "",
+              studentCode: authUser.studentCode || prev.studentProfile.studentCode || "",
             },
           };
         });

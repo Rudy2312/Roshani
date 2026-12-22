@@ -106,6 +106,12 @@ fs.copyFileSync(
   path.join(ROOT, "community.html"),
   path.join(DIST, "community.html")
 );
+if (fs.existsSync(path.join(ROOT, "verify.html"))) {
+  fs.copyFileSync(
+    path.join(ROOT, "verify.html"),
+    path.join(DIST, "verify.html")
+  );
+}
 
 copyRecursive(path.join(ROOT, "css"), path.join(DIST, "css"));
 copyRecursive(path.join(ROOT, "js"), path.join(DIST, "js"));

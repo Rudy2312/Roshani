@@ -1648,6 +1648,58 @@ function ensureCoursesCatalog(db) {
   return db.courses;
 }
 
+function assignNextStudentCode(db) {
+  if (!db || typeof db !== "object") return "ROS-STU-000001";
+  db.counters = db.counters && typeof db.counters === "object" ? db.counters : {};
+  const used = new Set(
+    (Array.isArray(db.users) ? db.users : [])
+      .map((u) => String((u && u.studentCode) || "").trim().toUpperCase())
+      .filter(Boolean)
+  );
+  let seq = Number(db.counters.studentSeq || 0);
+  if (!Number.isFinite(seq) || seq < 0) seq = 0;
+  let code = "";
+  do {
+    seq += 1;
+    code = `ROS-STU-${String(seq).padStart(6, "0")}`;
+  } while (used.has(code));
+  db.counters.studentSeq = seq;
+  return code;
+}
+
+function ensureStudentCodes(db) {
+  if (!db || !Array.isArray(db.users)) return false;
+  let changed = false;
+  for (const user of db.users) {
+    if (!user || typeof user !== "object") continue;
+    const role = String(user.role || "").toLowerCase();
+    if ((role === "student" || role === "guest") && !String(user.studentCode || "").trim()) {
+      user.studentCode = assignNextStudentCode(db);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function assignNextCertCode(db) {
+  if (!db || typeof db !== "object") return "ROS-CERT-000001";
+  db.counters = db.counters && typeof db.counters === "object" ? db.counters : {};
+  const used = new Set(
+    (Array.isArray(db.certificates) ? db.certificates : [])
+      .map((c) => String((c && (c.certificateNumber || c.certCode)) || "").trim().toUpperCase())
+      .filter(Boolean)
+  );
+  let seq = Number(db.counters.certSeq || 0);
+  if (!Number.isFinite(seq) || seq < 0) seq = 0;
+  let code = "";
+  do {
+    seq += 1;
+    code = `ROS-CERT-${String(seq).padStart(6, "0")}`;
+  } while (used.has(code));
+  db.counters.certSeq = seq;
+  return code;
+}
+
 module.exports = {
   loadDb,
   saveDb,
@@ -1656,4 +1708,7 @@ module.exports = {
   DEFAULT_CATEGORIES,
   DEFAULT_COURSES,
   ensureCoursesCatalog,
+  assignNextStudentCode,
+  ensureStudentCodes,
+  assignNextCertCode,
 };
