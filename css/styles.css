@@ -1843,8 +1843,24 @@ footer .logo {
   color: var(--footer-hover-orange);
 }
 
-.ft-contact-list li:first-child {
-  max-width: 32ch;
+.ft-contact-list li {
+  display: grid;
+  grid-template-columns: .6em 4.2em minmax(0, 1fr);
+  column-gap: .35em;
+  align-items: baseline;
+}
+
+.ft-contact-list li::before {
+  content: "-";
+  margin: 0;
+}
+
+.ft-contact-list li > span {
+  font-weight: 700;
+}
+
+.ft-contact-list a {
+  overflow-wrap: anywhere;
 }
 
 .ft-bottom {
