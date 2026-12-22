@@ -2440,3 +2440,26 @@ body.website-loaded .whatsapp-chat-button {
   border-radius: 999px;
   display: block;
 }
+
+/* Mobile responsive fixes for stats bar & services carousel */
+@media (max-width: 768px) {
+  .hero-stats,
+  .stats-banner,
+  .stats-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 18px 12px !important;
+    padding: 20px 16px !important;
+  }
+
+  .hero-stats > .stat-divider,
+  .stats-banner > .stat-divider {
+    display: none !important;
+  }
+
+  .sv .service-card {
+    flex: 0 0 84vw !important;
+    max-width: 84vw !important;
+    scroll-snap-align: center;
+  }
+}
