@@ -164,7 +164,26 @@ module.exports = async function handler(req, res) {
       const { status, data } = await supabaseRequest(
         "/rest/v1/community_rewards?is_active=eq.true&order=point_cost.asc&select=id,title,description,point_cost,stock"
       );
-      return sendJson(res, status === 200 ? 200 : 500, { rewards: Array.isArray(data) ? data : [] });
+      if (status < 200 || status >= 300) {
+        return sendJson(res, 502, { error: "Could not load rewards." });
+      }
+      return sendJson(res, 200, { rewards: Array.isArray(data) ? data : [] });
+    }
+
+    if (resource === "redemptions") {
+      if (!String(req.headers && req.headers.cookie ? req.headers.cookie : "").includes("rt_session=")) {
+        return sendJson(res, 401, { error: "Authentication required." });
+      }
+      const db = await loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: "Authentication required." });
+      const { status, data } = await supabaseRequest(
+        `/rest/v1/community_reward_redemptions?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&select=id,reward_id,points_spent,reference_code,status,created_at,community_rewards(title)`
+      );
+      if (status < 200 || status >= 300) {
+        return sendJson(res, 502, { error: "Could not load redemption history." });
+      }
+      return sendJson(res, 200, { redemptions: Array.isArray(data) ? data : [] });
     }
 
     if (resource === "leaderboard") {
@@ -366,6 +385,9 @@ module.exports = async function handler(req, res) {
 
     if (action === "redeem") {
       const rewardId = Number(body.rewardId);
+      if (!Number.isInteger(rewardId) || rewardId <= 0) {
+        return sendJson(res, 400, { error: "Invalid rewardId." });
+      }
       const result = await rpc("community_redeem_reward", {
         p_user_id: user.id,
         p_reward_id: rewardId,

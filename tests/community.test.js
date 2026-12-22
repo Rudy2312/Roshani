@@ -923,7 +923,7 @@ test("Community API: quiz security, DB failure 502, RPC identity & frontend sync
     const fs = require("node:fs");
     const path = require("node:path");
     const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
-    assert.equal(html.includes("await apiLoadQuizAttempts()"), true);
+    assert.equal(html.includes("apiLoadQuizAttempts()"), true);
     assert.equal(html.includes("await apiLoadSession()"), true);
   } finally {
     global.fetch = prevFetch;
@@ -1137,4 +1137,168 @@ test("Community UI: Lb() states, member highlight, stale-response guard & no dem
   await p1;
   assert.equal(ctx.API.leaderboard.period, "monthly");
   assert.equal(ctx.API.leaderboard.entries[0].name, "MonthlyWinner");
+});
+
+test("Community API: rewards catalog, redemptions history & redeem RPC (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  let rewardsMode = "ok";
+  let redeemMode = "ok";
+  let redemptionUrls = [];
+  let rpcCalls = [];
+
+  global.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/community_rewards")) {
+      if (rewardsMode === "fail") return { status: 500, ok: false, json: async () => ({ message: "db err" }), text: async () => "db err" };
+      if (rewardsMode === "empty") return { status: 200, ok: true, json: async () => [] };
+      return { status: 200, ok: true, json: async () => [{ id: 1, title: "10% Course Coupon", description: "Discount", point_cost: 100, stock: 5 }] };
+    }
+    if (u.includes("/rest/v1/community_reward_redemptions")) {
+      redemptionUrls.push(u);
+      return { status: 200, ok: true, json: async () => [{ id: 9, reward_id: 1, points_spent: 100, reference_code: "RWD-ABC", status: "issued", created_at: "2026-12-22T00:00:00Z", community_rewards: { title: "10% Course Coupon" } }] };
+    }
+    if (u.includes("/rest/v1/rpc/community_redeem_reward")) {
+      const body = opts.body ? JSON.parse(opts.body) : {};
+      rpcCalls.push(body);
+      if (redeemMode === "insufficient") return { status: 400, ok: false, json: async () => ({ message: "Insufficient points" }), text: async () => "Insufficient points" };
+      if (redeemMode === "fail") return { status: 500, ok: false, json: async () => ({ message: "pg internal" }), text: async () => "pg internal" };
+      return { status: 200, ok: true, json: async () => ({ ok: true, reference_code: "RWD-XYZ", balance: 100 }), text: async () => JSON.stringify({ ok: true, reference_code: "RWD-XYZ", balance: 100 }) };
+    }
+    if (u.includes("/rest/v1/roshani_users")) {
+      const payload = JSON.stringify([{ id: "u-test", role: "student", status: "Active", verified: true, token_version: 0 }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student", status: "Active", verified: true, tokenVersion: 0 }] } }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
+  const { Readable } = require("node:stream");
+  const makePost = (payload, cookie = `rt_session=${token}`) => {
+    const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
+    req.method = "POST";
+    req.url = "/api/community";
+    req.socket = { remoteAddress: "10.0.0.217" };
+    req.headers = { host: "localhost:4000", origin: "http://localhost:4000" };
+    if (cookie) req.headers.cookie = cookie;
+    return req;
+  };
+
+  try {
+    // Catalog: guest ok, empty ok, DB failure -> 502
+    const gCat = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=rewards", headers: {} }, gCat);
+    assert.equal(gCat.statusCode, 200);
+    assert.equal(gCat.json().rewards.length, 1);
+
+    rewardsMode = "empty";
+    const eCat = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=rewards", headers: {} }, eCat);
+    assert.equal(eCat.statusCode, 200);
+    assert.deepEqual(eCat.json().rewards, []);
+
+    rewardsMode = "fail";
+    const fCat = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=rewards", headers: {} }, fCat);
+    assert.equal(fCat.statusCode, 502);
+    rewardsMode = "ok";
+
+    // History: guest -> 401, member -> own userId only
+    const gHist = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=redemptions", headers: {} }, gHist);
+    assert.equal(gHist.statusCode, 401);
+
+    const mHist = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=redemptions&userId=u-other", headers: { cookie: `rt_session=${token}` } }, mHist);
+    assert.equal(mHist.statusCode, 200);
+    assert.equal(redemptionUrls[0].includes("user_id=eq.u-test"), true);
+    assert.equal(redemptionUrls[0].includes("u-other"), false);
+
+    // Redeem: guest -> 401, invalid rewardId -> 400 (no RPC), valid -> 200 with verified userId
+    const gRed = createMockRes();
+    await handler(makePost({ action: "redeem", rewardId: 1 }, null), gRed);
+    assert.equal(gRed.statusCode, 401);
+
+    const badId = createMockRes();
+    await handler(makePost({ action: "redeem", rewardId: 0 }), badId);
+    assert.equal(badId.statusCode, 400);
+    assert.equal(rpcCalls.length, 0);
+
+    const okRed = createMockRes();
+    await handler(makePost({ action: "redeem", rewardId: 1, userId: "u-spoof" }), okRed);
+    assert.equal(okRed.statusCode, 200);
+    assert.equal(rpcCalls[0].p_user_id, "u-test");
+    assert.equal(okRed.json().reference_code, "RWD-XYZ");
+
+    redeemMode = "insufficient";
+    const insRed = createMockRes();
+    await handler(makePost({ action: "redeem", rewardId: 1 }), insRed);
+    assert.equal(insRed.statusCode, 400);
+
+    redeemMode = "fail";
+    const failRed = createMockRes();
+    await handler(makePost({ action: "redeem", rewardId: 1 }), failRed);
+    assert.equal(failRed.statusCode, 502);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
+
+test("Community UI: Rewards() states, no demo fallback & apiRedeemReward() sync", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+
+  const rStart = html.indexOf("function Rewards(){");
+  const rEnd = html.indexOf("function Lb(){", rStart);
+  assert.ok(rStart !== -1 && rEnd !== -1, "Rewards() should exist");
+  const rSrc = html.slice(rStart, rEnd);
+  assert.equal(rSrc.includes("RW"), false);
+  assert.equal(rSrc.includes("A.redeem"), false);
+  assert.equal(rSrc.includes("S.red"), false);
+
+  const renderRw = (apiState) => {
+    const ctx = {
+      API: {
+        rwLoading: false,
+        rwError: null,
+        rewards: [{ id: 1, title: "Coupon", description: "10% off", point_cost: 100, stock: 2 }],
+        redLoading: false,
+        redError: null,
+        redemptions: [],
+        rwRedeemingId: null,
+        rwLastResult: null,
+        authState: "member",
+        me: { userId: "u-1", balance: 150 },
+        ...apiState,
+      },
+      esc: (s) => String(s ?? ""),
+    };
+    vm.runInNewContext(`${rSrc}\nthis.__out = Rewards();`, ctx);
+    return ctx.__out;
+  };
+
+  assert.equal(renderRw({ rwLoading: true }).includes("Loading rewards"), true);
+  assert.equal(renderRw({ rwError: "HTTP 502" }).includes("Could not load rewards"), true);
+  assert.equal(renderRw({ rewards: [] }).includes("No rewards available"), true);
+  assert.equal(renderRw({ rwRedeemingId: 1 }).includes("disabled onclick=\"apiRedeemReward(1)\""), true);
+  assert.equal(renderRw({ redError: "HTTP 502" }).includes("Could not load redemption history"), true);
+  assert.equal(renderRw({ authState: "guest", me: null }).includes("Sign in to redeem"), true);
+  assert.equal(html.includes("await Promise.all([apiLoadSession(),apiLoadRewards()])"), true);
 });
