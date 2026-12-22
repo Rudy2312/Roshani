@@ -2203,7 +2203,7 @@ footer .ft-social-links a:focus-visible .ft-social-icon rect:first-of-type {
   border-radius: 50%;
   background: var(--or);
   pointer-events: none;
-  z-index: 999;
+  z-index: 10000;
   margin: 0;
   transition: width 0.3s, height 0.3s, margin 0.3s, opacity 0.3s;
   display: none;

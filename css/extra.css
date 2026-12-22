@@ -2781,10 +2781,29 @@ h2.mh-gradient {
 }
 
 .tb-popup-actions {
-  margin-top: 8px;
+  margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
+}
+
+.tb-popup-actions button:not(.p),
+.tb-popup-actions .btn:not(.p) {
+  border-radius: 999px;
+  padding: 12px 22px;
+  border: 1px solid rgba(41, 39, 34, 0.22);
+  background: transparent;
+  color: var(--tx, #292722);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.tb-popup-actions button:not(.p):hover,
+.tb-popup-actions .btn:not(.p):hover {
+  border-color: var(--te, #18382B);
+  background: rgba(24, 56, 43, 0.06);
 }
 
 @media (max-width: 720px) {
