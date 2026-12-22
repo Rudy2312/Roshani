@@ -280,14 +280,20 @@ test("Community API: ask and answer actions validate input and call RPCs (mocked
   process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
 
   let askCalls = 0, ansCalls = 0;
-  global.fetch = async (url) => {
+  let lastAskBody = null, lastAnsBody = null;
+  let forceRpcError = false;
+  global.fetch = async (url, opts) => {
     const u = String(url);
     if (u.includes("/rest/v1/rpc/community_create_question")) {
       askCalls++;
+      lastAskBody = JSON.parse(opts.body);
+      if (forceRpcError) return { status: 400, ok: false, json: async () => ({ message: "DB error" }) };
       return { status: 200, ok: true, json: async () => ({ id: 99, title: "Valid Question" }) };
     }
     if (u.includes("/rest/v1/rpc/community_create_answer")) {
       ansCalls++;
+      lastAnsBody = JSON.parse(opts.body);
+      if (forceRpcError) return { status: 400, ok: false, json: async () => ({ message: "Published question not found" }) };
       return { status: 200, ok: true, json: async () => ({ id: 101, question_id: 99 }) };
     }
     if (u.includes("/rest/v1/roshani_users")) {
@@ -317,23 +323,50 @@ test("Community API: ask and answer actions validate input and call RPCs (mocked
   };
 
   try {
+    const guestAsk = createMockRes();
+    const gReq = Readable.from([Buffer.from(JSON.stringify({ action: "ask", title: "Valid Question", description: "Detailed question body", clientRequestId: "req-12345678" }))]);
+    gReq.method = "POST"; gReq.url = "/api/community"; gReq.headers = { host: "localhost:4000", origin: "http://localhost:4000" };
+    await handler(gReq, guestAsk);
+    assert.equal(guestAsk.statusCode, 401);
+
+    const badSess = createMockRes();
+    const bReq = Readable.from([Buffer.from(JSON.stringify({ action: "ask", title: "Valid Question", description: "Detailed question body", clientRequestId: "req-12345678" }))]);
+    bReq.method = "POST"; bReq.url = "/api/community"; bReq.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: "rt_session=invalid.token.sig" };
+    await handler(bReq, badSess);
+    assert.equal(badSess.statusCode, 401);
+
     const badAsk = createMockRes();
     await handler(makeReq({ action: "ask", title: "hi", description: "short", clientRequestId: "req-12345678" }), badAsk);
     assert.equal(badAsk.statusCode, 400);
 
     const okAsk = createMockRes();
-    await handler(makeReq({ action: "ask", title: "Valid Question", description: "Detailed question body", category: "CAD", tags: ["autocad"], clientRequestId: "req-12345678" }), okAsk);
+    await handler(makeReq({ action: "ask", userId: "spoofed-user", title: "Valid Question", description: "Detailed question body", category: "CAD", tags: ["autocad"], clientRequestId: "req-12345678" }), okAsk);
     assert.equal(okAsk.statusCode, 201);
     assert.equal(askCalls, 1);
+    assert.equal(lastAskBody.p_author_id, "u-test");
+    assert.equal(lastAskBody.p_client_request_id, "req-12345678");
+
+    const badAnsId = createMockRes();
+    await handler(makeReq({ action: "answer", questionId: -1, content: "Helpful answer", clientRequestId: "req-12345678" }), badAnsId);
+    assert.equal(badAnsId.statusCode, 400);
 
     const badAns = createMockRes();
     await handler(makeReq({ action: "answer", questionId: 99, content: "a", clientRequestId: "req-12345678" }), badAns);
     assert.equal(badAns.statusCode, 400);
 
     const okAns = createMockRes();
-    await handler(makeReq({ action: "answer", questionId: 99, content: "Helpful answer", clientRequestId: "req-12345678" }), okAns);
+    await handler(makeReq({ action: "answer", userId: "spoofed-user", questionId: 99, content: "Helpful answer", clientRequestId: "req-ans-12345" }), okAns);
     assert.equal(okAns.statusCode, 201);
     assert.equal(ansCalls, 1);
+    assert.equal(lastAnsBody.p_author_id, "u-test");
+    assert.equal(lastAnsBody.p_question_id, 99);
+    assert.equal(lastAnsBody.p_client_request_id, "req-ans-12345");
+
+    forceRpcError = true;
+    const rpcErr = createMockRes();
+    await handler(makeReq({ action: "answer", questionId: 999, content: "Helpful answer", clientRequestId: "req-err-12345" }), rpcErr);
+    assert.equal(rpcErr.statusCode, 400);
+    forceRpcError = false;
   } finally {
     global.fetch = prevFetch;
     if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
