@@ -189,7 +189,7 @@ test("Community API: quiz_submit validates answers object and option IDs (mocked
     const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
     req.method = "POST";
     req.url = "/api/community";
-    req.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: `rt_session=${token}` };
+    req.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: `rt_session=${token}`, "x-forwarded-for": "10.0.0.210" };
     return req;
   };
 
@@ -318,7 +318,7 @@ test("Community API: ask and answer actions validate input and call RPCs (mocked
     const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
     req.method = "POST";
     req.url = "/api/community";
-    req.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: `rt_session=${token}` };
+    req.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: `rt_session=${token}`, "x-forwarded-for": "10.0.0.210" };
     return req;
   };
 
@@ -570,7 +570,7 @@ test("Community API: vote, bookmark, and read-failure error handling (mocked)", 
     const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
     req.method = "POST";
     req.url = "/api/community";
-    req.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: `rt_session=${token}` };
+    req.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: `rt_session=${token}`, "x-forwarded-for": "10.0.0.210" };
     return req;
   };
 
