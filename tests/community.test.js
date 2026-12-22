@@ -810,3 +810,124 @@ test("Community API: quizzes and quiz_attempts endpoints (mocked)", async () => 
     if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   }
 });
+
+test("Community API: quiz security, DB failure 502, RPC identity & frontend sync (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  let quizDbFail = false;
+  let duplicateAttempt = false;
+  let rpcCalls = [];
+  let attemptUrls = [];
+
+  global.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/community_quizzes")) {
+      if (quizDbFail) {
+        return { status: 500, ok: false, json: async () => ({ message: "pg internal error" }), text: async () => "pg internal error" };
+      }
+      return { status: 200, ok: true, json: async () => [] };
+    }
+    if (u.includes("/rest/v1/community_quiz_attempts")) {
+      attemptUrls.push(u);
+      return { status: 200, ok: true, json: async () => [{ id: 5, quiz_id: 1, score: 1, total_questions: 1, points_awarded: 7 }] };
+    }
+    if (u.includes("/rest/v1/rpc/community_submit_quiz_attempt")) {
+      const body = opts.body ? JSON.parse(opts.body) : {};
+      rpcCalls.push(body);
+      if (duplicateAttempt) {
+        return { status: 400, ok: false, json: async () => ({ message: "Quiz already completed" }), text: async () => "Quiz already completed" };
+      }
+      return {
+        status: 200,
+        ok: true,
+        json: async () => ({ score: 2, total_questions: 2, points_awarded: 15, balance: 215 }),
+        text: async () => JSON.stringify({ score: 2, total_questions: 2, points_awarded: 15, balance: 215 }),
+      };
+    }
+    if (u.includes("/rest/v1/roshani_users")) {
+      const payload = JSON.stringify([{ id: "u-test", role: "student", status: "Active", verified: true, token_version: 0 }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student", status: "Active", verified: true, tokenVersion: 0 }] } }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
+  const { Readable } = require("node:stream");
+  const makePost = (payload, cookie = `rt_session=${token}`) => {
+    const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
+    req.method = "POST";
+    req.url = "/api/community";
+    req.socket = { remoteAddress: "10.0.0.216" };
+    req.headers = { host: "localhost:4000", origin: "http://localhost:4000" };
+    if (cookie) req.headers.cookie = cookie;
+    return req;
+  };
+
+  try {
+    // 1. Quiz-list DB failure returns safe 502
+    quizDbFail = true;
+    const failQz = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=quizzes", headers: {} }, failQz);
+    assert.equal(failQz.statusCode, 502);
+    assert.equal(JSON.stringify(failQz.json()).includes("pg internal error"), false);
+    quizDbFail = false;
+
+    // 2. Invalid session on quiz_attempts returns 401
+    const badAtt = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=quiz_attempts", headers: { cookie: "rt_session=bad.tok.sig" } }, badAtt);
+    assert.equal(badAtt.statusCode, 401);
+
+    // 3. Authenticated attempt history uses verified session userId, ignoring query userId
+    const okAtt = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=quiz_attempts&userId=u-attacker", headers: { cookie: `rt_session=${token}` } }, okAtt);
+    assert.equal(okAtt.statusCode, 200);
+    assert.equal(attemptUrls[0].includes("user_id=eq.u-test"), true);
+    assert.equal(attemptUrls[0].includes("u-attacker"), false);
+
+    // 4. Invalid quizId / malformed answers rejected without calling RPC
+    const badId = createMockRes();
+    await handler(makePost({ action: "quiz_submit", quizId: 0, answers: {} }), badId);
+    assert.equal(badId.statusCode, 400);
+    assert.equal(rpcCalls.length, 0);
+
+    // 5. Valid quiz_submit uses verified p_user_id and returns server score/points/balance
+    const okSub = createMockRes();
+    await handler(makePost({ action: "quiz_submit", quizId: 1, userId: "u-attacker", answers: { "10": 100 } }), okSub);
+    assert.equal(okSub.statusCode, 200);
+    assert.equal(rpcCalls.length, 1);
+    assert.equal(rpcCalls[0].p_user_id, "u-test");
+    assert.equal(okSub.json().score, 2);
+    assert.equal(okSub.json().points_awarded, 15);
+    assert.equal(okSub.json().balance, 215);
+
+    // 6. Duplicate attempt handled safely
+    duplicateAttempt = true;
+    const dupSub = createMockRes();
+    await handler(makePost({ action: "quiz_submit", quizId: 1, answers: { "10": 100 } }), dupSub);
+    assert.equal(dupSub.statusCode, 400);
+
+    // 7. Frontend synchronization check in community.html
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+    assert.equal(html.includes("await apiLoadQuizAttempts()"), true);
+    assert.equal(html.includes("await apiLoadSession()"), true);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
