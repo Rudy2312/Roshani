@@ -60,7 +60,7 @@ const DEFAULT_TEMPLATE: CertTemplate = {
   jagrutiName: "Jagruti Ma'am",
   jagrutiDesignation: "Director",
   jagrutiSignatureUrl: "",
-  logoUrl: "/dashboard/roshani-logo.jpg",
+  logoUrl: "/assets/roshani-cert-logo.png",
 };
 
 function escHtml(v: string): string {
@@ -266,10 +266,7 @@ function buildCertificateHtml(cert: CertRecord, tpl: CertTemplate, studentPhoto?
         <h1>${escHtml(t.title)}</h1>
         <div class="sub">${escHtml(t.subtitle)}</div>
       </div>
-      <div class="qr-box">
-        <img src="${escHtml(qrUrl)}" alt="Verify QR" />
-        <small>Scan to Verify</small>
-      </div>
+      <div style="width:120px;"></div>
     </div>
 
     <div class="body">
