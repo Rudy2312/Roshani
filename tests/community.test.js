@@ -271,3 +271,72 @@ test("Community API: resource=me returns 401 for guest and 200 with member info 
     if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   }
 });
+
+test("Community API: ask and answer actions validate input and call RPCs (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  let askCalls = 0, ansCalls = 0;
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/rpc/community_create_question")) {
+      askCalls++;
+      return { status: 200, ok: true, json: async () => ({ id: 99, title: "Valid Question" }) };
+    }
+    if (u.includes("/rest/v1/rpc/community_create_answer")) {
+      ansCalls++;
+      return { status: 200, ok: true, json: async () => ({ id: 101, question_id: 99 }) };
+    }
+    if (u.includes("/rest/v1/roshani_users")) {
+      const payload = JSON.stringify([{ id: "u-test", role: "student", status: "Active", verified: true, token_version: 0 }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student", status: "Active", verified: true, tokenVersion: 0 }] } }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
+  const { Readable } = require("node:stream");
+  const makeReq = (payload) => {
+    const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
+    req.method = "POST";
+    req.url = "/api/community";
+    req.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: `rt_session=${token}` };
+    return req;
+  };
+
+  try {
+    const badAsk = createMockRes();
+    await handler(makeReq({ action: "ask", title: "hi", description: "short", clientRequestId: "req-12345678" }), badAsk);
+    assert.equal(badAsk.statusCode, 400);
+
+    const okAsk = createMockRes();
+    await handler(makeReq({ action: "ask", title: "Valid Question", description: "Detailed question body", category: "CAD", tags: ["autocad"], clientRequestId: "req-12345678" }), okAsk);
+    assert.equal(okAsk.statusCode, 201);
+    assert.equal(askCalls, 1);
+
+    const badAns = createMockRes();
+    await handler(makeReq({ action: "answer", questionId: 99, content: "a", clientRequestId: "req-12345678" }), badAns);
+    assert.equal(badAns.statusCode, 400);
+
+    const okAns = createMockRes();
+    await handler(makeReq({ action: "answer", questionId: 99, content: "Helpful answer", clientRequestId: "req-12345678" }), okAns);
+    assert.equal(okAns.statusCode, 201);
+    assert.equal(ansCalls, 1);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});

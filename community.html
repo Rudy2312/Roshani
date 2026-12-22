@@ -122,8 +122,41 @@ vote(t,id,d){if(need())return;const k=t+id,o=find(t,id);if(!o)return;if(isMe(o.a
 bm(id){if(need())return;S.bm[id]=!S.bm[id];toast(S.bm[id]?'Bookmarked':'Bookmark removed');go()},
 accept(qid,aid){if(need())return;const q=S.qs_.find(x=>x.id==qid),a=q&&q.ans.find(x=>x.id==aid);if(!a)return;if(!isMe(q.au))return toast('Only the question author can accept an answer.');if(isMe(a.au))return toast('You can’t accept your own answer.');q.ans.forEach(x=>x.acc=false);a.acc=true;q.solved=true;let m='Answer accepted';if(credit(a.au,CFG.accepted,'Answer accepted','acc:'+aid))m+=' · '+nmr(a.au)+' earns +'+CFG.accepted+' (demo)';toast(m);go()},
 sim(qid){const q=S.qs_.find(x=>x.id==qid);if(!q||!isMe(q.au))return;q.ans.push({id:DB.nid++,au:'u2',body:'Demo reply: check the settings panel first, then try again. (Simulated)',v:0,acc:false});toast('Simulated reply added from Ravi Menon');go()},
-answer(qid){if(need())return;const q=S.qs_.find(x=>x.id==qid),b=$('#ab').value.trim();if(!q)return;if(b.length<10)return ferr('Write at least 10 characters.','ab');const id=DB.nid++;q.ans.push({id,au:DB.cur,body:b,v:0,acc:false});credit(DB.cur,CFG.answer,'Answered a question','ans:'+id);toast('Answer posted · +'+CFG.answer);go()},
-ask(){if(need())return;const t=$('#qt').value.trim(),b=$('#qb').value.trim();if(t.length<10)return ferr('Title needs at least 10 characters.','qt');if(b.length<10)return ferr('Details need at least 10 characters.','qb');const id=DB.nid++;S.qs_.unshift({id,t,body:b,cat:$('#qc').value,tags:$('#qg').value.split(',').map(s=>s.trim()).filter(Boolean).slice(0,5),au:DB.cur,v:0,solved:false,ans:[],hidden:false});credit(DB.cur,CFG.ask,'Asked a question','ask:'+id);toast('Question posted · +'+CFG.ask);location.hash='question-'+id},
+async answer(qid){
+  if(API.authState!=='member')return ferr('Please sign in to post an answer.');
+  if(API.ansPending)return;
+  const b=$('#ab').value.trim();if(b.length<2)return ferr('Write at least 2 characters.','ab');
+  if(!API.ansReqId)API.ansReqId=(crypto.randomUUID?crypto.randomUUID():('req-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)));
+  API.ansPending=true;const btn=document.querySelector('#app form button.p');if(btn){btn.disabled=true;btn.textContent='Posting…';}
+  try{
+    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'answer',questionId:Number(qid),content:b,clientRequestId:API.ansReqId})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){API.authState='guest';renderAcct();return ferr('Your session expired. Please sign in again.');}
+    if(!res.ok)return ferr(data.error||`Could not post answer (HTTP ${res.status})`);
+    API.ansReqId=null;toast('Answer posted');
+    apiLoadQuestionDetail(qid);apiLoadSession();
+  }catch(e){ferr('Network error while posting answer. Please retry.');}
+  finally{API.ansPending=false;if(btn){btn.disabled=false;btn.textContent='Post answer';}}
+},
+async ask(){
+  if(API.authState!=='member')return ferr('Please sign in to post a question.');
+  if(API.askPending)return;
+  const t=$('#qt').value.trim(),b=$('#qb').value.trim(),cat=$('#qc').value,tags=$('#qg').value.split(',').map(s=>s.trim()).filter(Boolean).slice(0,5);
+  if(t.length<5)return ferr('Title needs at least 5 characters.','qt');
+  if(b.length<10)return ferr('Details need at least 10 characters.','qb');
+  if(!API.askReqId)API.askReqId=(crypto.randomUUID?crypto.randomUUID():('req-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)));
+  API.askPending=true;const btn=document.querySelector('#app form button.p');if(btn){btn.disabled=true;btn.textContent='Posting…';}
+  try{
+    const res=await fetch('/api/community',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ask',title:t,description:b,category:cat,tags,clientRequestId:API.askReqId})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){API.authState='guest';renderAcct();return ferr('Your session expired. Please sign in again.');}
+    if(!res.ok)return ferr(data.error||`Could not post question (HTTP ${res.status})`);
+    API.askReqId=null;toast('Question posted');
+    apiLoadQuestions(0);apiLoadSession();
+    if(data.question&&data.question.id)location.hash='question-'+data.question.id;else location.hash='questions';
+  }catch(e){ferr('Network error while posting question. Please retry.');}
+  finally{API.askPending=false;if(btn){btn.disabled=false;btn.textContent='Post question';}}
+},
 report(t,id){if(need())return;if(DB.reports.some(r=>r.t==t&&r.ref==id&&r.by==DB.cur&&r.st=='Open'))return toast('You already reported this.');modal(`<h3 id="mt">Report content</h3><label>Reason<select id="rr"><option>Spam</option><option>Off-topic</option><option>Abusive</option></select></label><div class="row"><button class="btn p" onclick="A.sendRep('${t}',${id})">Send report</button><button class="btn" onclick="modal()">Cancel</button></div>`)},
 sendRep(t,id){DB.reports.unshift({id:DB.nid++,t,ref:id,by:DB.cur,why:$('#rr').value,st:'Open'});modal();toast('Report sent to demo moderators')},
 redeem(i){if(need())return;const r=RW[i];if(r[4]<=0)return toast('This reward is out of stock.');if(S.pts<r[3])return toast('You need '+(r[3]-S.pts)+' more points.');A.tok=DB.cur+':'+i+':'+r[3]+':'+Date.now();modal(`<h3 id="mt">Confirm redemption (demo)</h3><p>${r[2]} for <b>${r[3]} points</b>. Balance after: ${S.pts-r[3]}.</p><p class="mut">Demonstration only. No coupon or item is issued.</p><div class="row"><button class="btn p" onclick="A.doRed(${i},A.tok)">Confirm</button><button class="btn" onclick="modal()">Cancel</button></div>`)},
