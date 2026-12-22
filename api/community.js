@@ -39,9 +39,10 @@ async function rpc(name, params) {
     body: JSON.stringify(params || {}),
   });
   if (status < 200 || status >= 300) {
-    const msg = (data && (data.message || data.error)) || `RPC ${name} failed`;
+    const isUpstream = status >= 500;
+    const msg = isUpstream ? "Database service error." : ((data && (data.message || data.error)) || `RPC ${name} failed`);
     const err = new Error(msg);
-    err.status = status >= 400 && status < 500 ? status : 400;
+    err.status = isUpstream ? 502 : (status >= 400 && status < 500 ? status : 400);
     throw err;
   }
   return data;

@@ -373,3 +373,67 @@ test("Community API: ask and answer actions validate input and call RPCs (mocked
     if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   }
 });
+
+test("Community API: maps upstream 5xx to 502 and enforces 429 rate limit (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  let mode = "500";
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/rpc/community_create_question")) {
+      if (mode === "net") throw new Error("network down");
+      return { status: 500, ok: false, json: async () => ({ message: "internal pg detail" }) };
+    }
+    if (u.includes("/rest/v1/roshani_users")) {
+      const payload = JSON.stringify([{ id: "u-test", role: "student", status: "Active", verified: true, token_version: 0 }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student", status: "Active", verified: true, tokenVersion: 0 }] } }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
+  const { Readable } = require("node:stream");
+  const makeReq = (ip = "10.0.0.99") => {
+    const req = Readable.from([Buffer.from(JSON.stringify({ action: "ask", title: "Valid Question", description: "Detailed question body", clientRequestId: "req-5xx-12345" }))]);
+    req.method = "POST";
+    req.url = "/api/community";
+    req.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: `rt_session=${token}`, "x-forwarded-for": ip };
+    return req;
+  };
+
+  try {
+    const res500 = createMockRes();
+    await handler(makeReq(), res500);
+    assert.equal(res500.statusCode, 502);
+
+    mode = "net";
+    const resNet = createMockRes();
+    await handler(makeReq(), resNet);
+    assert.equal(resNet.statusCode, 502);
+
+    let got429 = false;
+    for (let i = 0; i < 65; i++) {
+      const r = createMockRes();
+      await handler(makeReq("10.0.0.200"), r);
+      if (r.statusCode === 429) { got429 = true; break; }
+    }
+    assert.equal(got429, true);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
