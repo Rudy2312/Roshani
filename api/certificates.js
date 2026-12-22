@@ -104,7 +104,11 @@ module.exports = async function handler(req, res) {
 
       const lms = db.lms || {};
       const lmsCourses = Array.isArray(lms.courses) ? lms.courses : [];
-      const enrollments = Array.isArray(lms.enrollments) ? lms.enrollments : [];
+      const enrollments = Array.isArray(lms.enrolments)
+        ? lms.enrolments
+        : Array.isArray(lms.enrollments)
+          ? lms.enrollments
+          : [];
       const submissions = Array.isArray(lms.submissions) ? lms.submissions : [];
       const studentProfile = lms.studentProfile || {};
 
