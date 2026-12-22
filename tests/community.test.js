@@ -1362,3 +1362,14 @@ test("Community UI: apiRedeemReward() reuses clientRequestId on retry and holds 
   assert.equal(ctx.API.rwPendingReq, null);
   assert.equal(ctx.API.rwLastResult.reference_code, "RWD-123");
 });
+
+test("Community migration: drops legacy 2-arg community_redeem_reward and preserves 3-arg signature", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const sql = fs.readFileSync(
+    path.join(__dirname, "..", "supabase", "migrations", "20261222_community_redeem_drop_legacy_sig.sql"),
+    "utf8"
+  );
+  assert.equal(sql.includes("drop function if exists public.community_redeem_reward(text, bigint);"), true);
+  assert.equal(sql.includes("grant execute on function public.community_redeem_reward(text, bigint, text) to service_role;"), true);
+});
