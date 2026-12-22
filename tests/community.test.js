@@ -931,3 +931,63 @@ test("Community API: quiz security, DB failure 502, RPC identity & frontend sync
     if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   }
 });
+
+test("Community UI: Quiz() renders loading, error, guest, and completed/unattempted states", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+  const start = html.indexOf("function Quiz(){");
+  const end = html.indexOf("const lvl=p=>", start);
+  assert.ok(start !== -1 && end !== -1, "Quiz() function should exist in community.html");
+  const quizFnSrc = html.slice(start, end);
+
+  const runQuiz = (apiState) => {
+    const ctx = {
+      Z: null,
+      API: {
+        qzLoading: false,
+        qzError: null,
+        authState: "member",
+        attLoading: false,
+        attError: null,
+        quizzes: [
+          { id: 1, title: "CAD Basics", category: "CAD", difficulty: "easy", questionCount: 2 },
+          { id: 2, title: "BIM Pro", category: "BIM", difficulty: "medium", questionCount: 3 },
+        ],
+        attempts: [],
+        ...apiState,
+      },
+      esc: (s) => String(s ?? ""),
+      fmt: (s) => String(s),
+    };
+    vm.runInNewContext(`${quizFnSrc}\nthis.__out = Quiz();`, ctx);
+    return ctx.__out;
+  };
+
+  // 1. Member history loading: message shown, start buttons disabled
+  const loadingOut = runQuiz({ authState: "member", attLoading: true });
+  assert.equal(loadingOut.includes("Checking your quiz history"), true);
+  assert.equal(loadingOut.includes("disabled onclick=\"zStartQuiz(1,true)\""), true);
+  assert.equal(loadingOut.includes("disabled onclick=\"zStartQuiz(2,false)\""), true);
+
+  // 2. Member history error: error + Retry shown, start buttons remain disabled
+  const errOut = runQuiz({ authState: "member", attError: "HTTP 502" });
+  assert.equal(errOut.includes("Could not load quiz history"), true);
+  assert.equal(errOut.includes("apiLoadQuizAttempts()"), true);
+  assert.equal(errOut.includes("disabled onclick=\"zStartQuiz(1,true)\""), true);
+
+  // 3. Member history loaded: completed quiz shows score, unattempted quiz has enabled buttons
+  const okOut = runQuiz({
+    authState: "member",
+    attempts: [{ quiz_id: 1, score: 2, total_questions: 2, points_awarded: 15 }],
+  });
+  assert.equal(okOut.includes("Completed: 2/2 (+15 pts)"), true);
+  assert.equal(okOut.includes("disabled onclick=\"zStartQuiz(2,true)\""), false);
+  assert.equal(okOut.includes("onclick=\"zStartQuiz(2,true)\""), true);
+
+  // 4. Guest browsing: no history banner, buttons enabled
+  const guestOut = runQuiz({ authState: "guest", attLoading: true });
+  assert.equal(guestOut.includes("Checking your quiz history"), false);
+  assert.equal(guestOut.includes("disabled onclick=\"zStartQuiz(1,true)\""), false);
+});
