@@ -382,9 +382,11 @@ test("Community API: maps upstream 5xx to 502 and enforces 429 rate limit (mocke
   process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
 
   let mode = "500";
+  let rpcCalls = 0;
   global.fetch = async (url) => {
     const u = String(url);
     if (u.includes("/rest/v1/rpc/community_create_question")) {
+      rpcCalls++;
       if (mode === "net") throw new Error("network down");
       return { status: 500, ok: false, json: async () => ({ message: "internal pg detail" }) };
     }
@@ -418,6 +420,8 @@ test("Community API: maps upstream 5xx to 502 and enforces 429 rate limit (mocke
     const res500 = createMockRes();
     await handler(makeReq(), res500);
     assert.equal(res500.statusCode, 502);
+    assert.equal(res500.json().error, "Database service error.");
+    assert.equal(res500.json().error.includes("internal pg detail"), false);
 
     mode = "net";
     const resNet = createMockRes();
@@ -425,12 +429,19 @@ test("Community API: maps upstream 5xx to 502 and enforces 429 rate limit (mocke
     assert.equal(resNet.statusCode, 502);
 
     let got429 = false;
+    let callsBefore429 = 0;
     for (let i = 0; i < 65; i++) {
+      const prevCalls = rpcCalls;
       const r = createMockRes();
       await handler(makeReq("10.0.0.200"), r);
-      if (r.statusCode === 429) { got429 = true; break; }
+      if (r.statusCode === 429) {
+        got429 = true;
+        callsBefore429 = rpcCalls - prevCalls;
+        break;
+      }
     }
     assert.equal(got429, true);
+    assert.equal(callsBefore429, 0);
   } finally {
     global.fetch = prevFetch;
     if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
