@@ -233,7 +233,6 @@
         <div class="auth-divider">Or With</div>
         <div class="auth-social-row">
           <button type="button" class="auth-social-btn" data-oauth="google">${ICON_GOOGLE} Google</button>
-          <button type="button" class="auth-social-btn" data-oauth="apple">${ICON_APPLE} Apple</button>
         </div>
       `;
     } else if (currentView === "signup") {

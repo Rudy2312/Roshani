@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Certificate Verification — Roshani Technologies</title>
+<style>
+  :root {
+    --bg: #F6F0E4;
+    --te: #18382B;
+    --or: #C96B50;
+    --card: #FFFFFF;
+    --ln: rgba(41, 39, 34, 0.14);
+    --mu: #5B584F;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--te);
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    width: 100%;
+    max-width: 560px;
+    background: var(--card);
+    border: 1px solid var(--ln);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 24px 50px -24px rgba(24, 56, 43, 0.22);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--ln);
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+  }
+  .brand-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .brand img {
+    height: 38px;
+    width: auto;
+    border-radius: 8px;
+  }
+  .status {
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .status.valid { background: rgba(36, 76, 58, 0.14); color: #18382B; }
+  .status.revoked { background: rgba(180, 35, 24, 0.14); color: #B42318; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  .sub { margin: 0 0 20px; color: var(--mu); font-size: 13px; }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    background: rgba(246, 240, 228, 0.6);
+    border: 1px solid var(--ln);
+    border-radius: 16px;
+    padding: 18px;
+  }
+  .item small { display: block; font-size: 11px; color: var(--mu); text-transform: uppercase; letter-spacing: 0.06em; }
+  .item strong { display: block; margin-top: 4px; font-size: 14px; color: var(--te); }
+  .error {
+    padding: 18px;
+    border-radius: 14px;
+    background: rgba(180, 35, 24, 0.08);
+    border: 1px solid rgba(180, 35, 24, 0.2);
+    color: #B42318;
+    font-weight: 600;
+    font-size: 14px;
+    text-align: center;
+  }
+  .back {
+    display: inline-block;
+    margin-top: 20px;
+    color: var(--te);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <div class="brand-left">
+        <img src="/dashboard/roshani-logo.jpg" alt="Roshani Technologies" />
+        <span>Roshani Technologies</span>
+      </div>
+      <span id="vStatus" class="status" hidden></span>
+    </div>
+    <h1>Certificate Verification</h1>
+    <p class="sub">Official credential verification portal</p>
+    <div id="vBody">Loading verification record...</div>
+    <a class="back" href="/">&larr; Back to Roshani Technologies</a>
+  </div>
+
+<script>
+(function () {
+  const parts = window.location.pathname.replace(/\/+$/, "").split("/");
+  const code = decodeURIComponent(parts[parts.length - 1] || "").trim();
+  const body = document.getElementById("vBody");
+  const badge = document.getElementById("vStatus");
+
+  if (!code || code.toLowerCase() === "verify") {
+    body.innerHTML = '<div class="error">Certificate not found or invalid.</div>';
+    return;
+  }
+
+  fetch("/api/certificates?verify=" + encodeURIComponent(code))
+    .then((res) => res.json().then((d) => ({ ok: res.ok, d })))
+    .then(({ ok, d }) => {
+      if (!ok || !d || !d.certificate) {
+        body.innerHTML = '<div class="error">Certificate not found or invalid.</div>';
+        return;
+      }
+      const c = d.certificate;
+      badge.hidden = false;
+      badge.textContent = c.status;
+      badge.className = "status " + (c.status === "REVOKED" ? "revoked" : "valid");
+      body.innerHTML = `
+        <div class="grid">
+          <div class="item"><small>Certificate Number</small><strong>${c.certificateNumber}</strong></div>
+          <div class="item"><small>Student ID</small><strong>${c.studentCode}</strong></div>
+          <div class="item"><small>Student Name</small><strong>${c.studentName}</strong></div>
+          <div class="item"><small>Course Name</small><strong>${c.courseName}</strong></div>
+          <div class="item"><small>Final Grade</small><strong>${c.finalGrade}</strong></div>
+          <div class="item"><small>Issue Date</small><strong>${c.issueDate}</strong></div>
+        </div>
+      `;
+    })
+    .catch(() => {
+      body.innerHTML = '<div class="error">Certificate not found or invalid.</div>';
+    });
+})();
+</script>
+</body>
+</html>

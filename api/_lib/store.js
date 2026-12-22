@@ -822,7 +822,7 @@ const DEFAULT_COURSES = [
 
   {
     slug: "nav-nirman",
-    name: "Nav Nirman",
+    name: "Master Builder",
     category: "Special Courses",
     description: "Specialised engineering and construction course for practical project development.",
     topics: ["Project planning", "Engineering concepts", "Construction", "Professional practice"],
@@ -836,7 +836,7 @@ const DEFAULT_COURSES = [
   },
   {
     slug: "rachnakar",
-    name: "Rachnakar",
+    name: "Creative Designer",
     category: "Special Courses",
     description: "Specialised professional training for creative design and engineering project development.",
     topics: ["Creative design", "Planning", "Modelling", "Project work"],
@@ -850,7 +850,7 @@ const DEFAULT_COURSES = [
   },
   {
     slug: "lakshya-nirman",
-    name: "Lakshya Nirman",
+    name: "Solid Foundations",
     category: "Special Courses",
     description: "Specialised construction and engineering course focused on practical project execution.",
     topics: ["Construction", "Planning", "Execution", "Project work"],
@@ -892,105 +892,9 @@ const DEFAULT_COURSES = [
   },
 ];
 
-const BLOG_SEED_MIGRATION = "published-blogs-nata-baroda-2026-12";
-
-function createNataBlogSeed(now) {
-  return {
-    id: "blog-seed-nata-training-institute",
-    slug: "nata-training-institute-dream-big-excel-bigger",
-    title: "NATA Training Institute: Dream Big, Excel Bigger in Exams with India’s Top Ranked #1",
-    excerpt: "An overview of architecture entrance pathways, eligibility and the NATA drawing, composition and MCQ pattern included in this guide.",
-    content: `Architecture is a highly preferred specialization that deals with study and creating designs of buildings and structures.
-
-There are a variety of entrance examinations in India to offer admission to the most popular B.Arch and M.Arch programs.
-
-The admission to Architecture courses are offered through marks obtained by students in various entrance tests like NATA, JEE Main Paper 2 for B.Arch and B.Plan, JEE Advanced AAT and more.
-
-The entrance exams for Design and Architecture admission are conducted at state level, national level, and university levels.
-
-The individuals can opt pursuing a Design and Architecture program for a well established career with a handsome salary.
-
-The students who completed 10+2 with Mathematics as a compulsory subject and looking for better career opportunities in the Architecture field must choose this specialization for a rewarding career.
-
-The admission to the course is offered based on the entrance test score following online seat allotment counseling process.
-
-NATA EXAM PATTERN
-Mode: Computer-Based Test (Online)
-Duration: 3 Hours
-Part A – Drawing and Composition Test: 90 Minutes
-Part B – MCQs: 90 Minutes
-Medium: English and Hindi
-Number of Questions: 48
-
-PART A – DRAWING AND COMPOSITION TEST
-A1 – Composition and Colour: 25 marks
-A2 – Sketching and Composition (Black and White): 25 marks
-A3 – 3D Composition: 30 marks
-
-PART B – MCQs
-B1 – 30 Questions × 2 marks: 60 marks
-B2 – 15 Questions × 4 marks: 60 marks`,
-    category: "Career Guidance and Skill Development",
-    tags: ["NATA", "B.Arch", "M.Arch", "Architecture Entrance", "JEE Main Paper 2"],
-    featuredImage: "/assets/images/arch-bim.webp",
-    authorId: "usr-faculty-1",
-    authorName: "Roshani Technical Faculty",
-    authorRole: "Faculty",
-    sourceLinks: [],
-    status: "Published",
-    readingTime: "3 min read",
-    createdAt: now,
-    updatedAt: now,
-    publishedAt: now,
-  };
-}
-
-function createBarodaBlogSeed(now) {
-  return {
-    id: "blog-seed-baroda-heritage-innovation",
-    slug: "baroda-heritage-innovation-dreams",
-    title: "Baroda: Where Heritage Meets Innovation, and Dreams Find Their Path",
-    excerpt: "A celebration of Baroda’s heritage, opportunity and the people shaping its future, including Roshani Technologies’ role in the city’s learning community.",
-    content: `Heritage and Innovation in Baroda — a city where the echoes of history harmonize with the pulse of tomorrow.
-From timeless architecture to cutting-edge ideas, every corner inspires new possibilities.
-
-As an educational hub and a flourishing business ecosystem, Baroda is a vibrant blend of talent, creativity, and ambition. It’s a city where global giants thrive, startups rise, and knowledge connects to opportunity.
-
-At Roshani Technologies Pvt. Ltd., we’re honored to be part of this journey — nurturing the minds and dreams that will shape the future.
-
-— Dipak Shah
-
-Watch Now: https://www.instagram.com/reel/DKoR7W_TDe3/?utm_source=ig_web_copy_link&igsh=MWJ2bmp0aDRsYzB5bA==
-
-Roshani Technologies Pvt. Ltd.: Illuminating Baroda’s Path to Excellence and Innovation
-
-In vibrant Baroda, where timeless heritage meets a forward-looking spirit, Roshani Technologies Pvt. Ltd. has spent nearly four decades nurturing minds and shaping futures.
-
-With a rich heritage rooted in experience and excellence, Roshani Technologies has touched the lives of over 10 million students. Each student’s journey is a story of growth, discovery and triumph, fueled by a commitment to bridge education and real-world opportunity.
-
-Our curriculum features over 100 industry-ready courses designed to ignite creativity, foster critical thinking and build skills for today’s evolving industries. Our faculty guide learners with practical experience and personal mentorship.
-
-Situated in Baroda, Roshani Technologies embodies innovation meeting tradition. We are proud to help learners pursue opportunities in India and beyond.
-
-As a torchbearer of educational excellence for nearly four decades, Roshani Technologies continues to redefine learning. Our legacy is built on trust, our progress fueled by passion, and our future shaped by every student who walks through our doors.
-
-Ready to take the next step toward a brighter future? Explore our courses, connect with expert mentors and join a community of innovators. Your journey to excellence begins here.`,
-    category: "Company News and Events",
-    tags: ["Baroda", "Vadodara", "Heritage", "Innovation", "Education"],
-    featuredImage: "/assets/images/arch-bim.webp",
-    authorId: "usr-admin-1",
-    authorName: "Dipak Shah",
-    authorRole: "Founder",
-    sourceLinks: [
-      "https://www.instagram.com/reel/DKoR7W_TDe3/?utm_source=ig_web_copy_link&igsh=MWJ2bmp0aDRsYzB5bA==",
-    ],
-    status: "Published",
-    readingTime: "5 min read",
-    createdAt: now,
-    updatedAt: now,
-    publishedAt: now,
-  };
-}
+const BLOG_SEED_MIGRATION = "clear-public-blog-page-2026-12-22";
+const archivePosts = require("./roshani-archive.json");
+const ARCHIVE_IMPORT = "roshani-wordpress-archive-2026-12";
 
 function createSeedData() {
   const isProd = isProductionRuntime();
@@ -1076,86 +980,7 @@ function createSeedData() {
     categories: DEFAULT_CATEGORIES,
     services: DEFAULT_SERVICES,
     courses: DEFAULT_COURSES,
-    blogs: [
-      {
-        id: "blog-1",
-        slug: "coordinated-bim-workflows-digital-construction",
-        title: "Coordinated BIM Workflows in Modern Digital Construction",
-        excerpt: "How multi-discipline BIM modelling across architecture, structure and MEP reduces rework and improves construction documentation.",
-        content: `Building Information Modelling (BIM) has shifted project delivery from isolated 2D drawings to shared, data-rich 3D models. When architectural, structural and MEP teams collaborate in a coordinated environment, clashes are resolved before site execution begins.\n\nKey practices for reliable BIM coordination include:\n\n1. Consistent shared coordinates and naming standards across disciplines.\n2. Clean parametric family creation with lightweight geometry.\n3. Regular clash-review cycles and automated schedule extraction.\n\nFor students and practising engineers alike, mastering both modelling accuracy and documentation standards is what turns software knowledge into project-ready capability.`,
-        category: "BIM and Architecture",
-        tags: ["BIM", "Revit", "Digital Construction", "Coordination"],
-        featuredImage: "/assets/images/hero-bim.jpg",
-        authorId: facultyId,
-        authorName: "Roshani Technical Faculty",
-        authorRole: "Faculty",
-        sourceLinks: ["https://roshani.net/"],
-        status: "Published",
-        readingTime: "4 min read",
-        createdAt: now,
-        updatedAt: now,
-        publishedAt: now,
-      },
-      {
-        id: "blog-2",
-        slug: "fusion-360-and-rule-driven-product-design",
-        title: "From Concept to Manufacturable Assembly with Fusion 360 and iLogic",
-        excerpt: "Exploring cloud-enabled product modelling alongside rule-based automation for configurable mechanical components.",
-        content: `Modern product design teams need both rapid concept iteration and strict engineering repeatability. Cloud-connected CAD platforms like Autodesk Fusion 360 simplify early form exploration, joint validation and collaborative reviews.\n\nWhen product families share standard design rules—such as mounting hole patterns, bracket thicknesses or shaft clearances—rule-based automation with Inventor iLogic removes repetitive manual edits.\n\nCombining parametric CAD discipline with clean assembly constraints helps mechanical engineers move from initial concept to production drawings with fewer errors.`,
-        category: "CAD / CAM / CAE",
-        tags: ["Fusion 360", "iLogic", "Inventor", "Product Design"],
-        featuredImage: "/assets/images/mech-design.jpg",
-        authorId: facultyId,
-        authorName: "Roshani Technical Faculty",
-        authorRole: "Trainer",
-        sourceLinks: ["https://roshani.net/"],
-        status: "Published",
-        readingTime: "5 min read",
-        createdAt: now,
-        updatedAt: now,
-        publishedAt: now,
-      },
-      {
-        id: "blog-3",
-        slug: "industrial-automation-and-industry-4-skills",
-        title: "Industrial Automation and Industry 4.0: Essential Skills for Engineers",
-        excerpt: "Why practical CAD/CAM fluency, digital twins and cross-disciplinary thinking matter in modern manufacturing.",
-        content: `As manufacturing facilities adopt connected machinery and automated quality checks, the gap between design intent and shop-floor execution continues to narrow.\n\nEngineers entering industrial automation and mechanical design roles benefit from understanding:\n\n- Accurate GD&T and tolerance stack-ups in 3D assemblies.\n- How digital models feed directly into CAM toolpaths and simulation.\n- Clear documentation for maintenance, tooling and assembly teams.\n\nHands-on practice on real-world assembly problems builds the confidence needed for modern manufacturing environments.`,
-        category: "Manufacturing and Industrial Automation",
-        tags: ["Industry 4.0", "Automation", "CATIA", "Manufacturing"],
-        featuredImage: "/assets/images/banner-cad.jpg",
-        authorId: adminId,
-        authorName: "Roshani Editorial Team",
-        authorRole: "Professional",
-        sourceLinks: ["https://roshani.net/blog/"],
-        status: "Published",
-        readingTime: "4 min read",
-        createdAt: now,
-        updatedAt: now,
-        publishedAt: now,
-      },
-      createNataBlogSeed(now),
-      {
-        id: "blog-5",
-        slug: "sustainable-design-parametric-facades",
-        title: "Sustainable Design Thinking in Parametric Architecture and Product Engineering",
-        excerpt: "Using algorithmic geometry and lightweight structural modelling to reduce material waste in buildings and products.",
-        content: `Sustainability in engineering begins at the concept and modelling stage. Whether designing a building envelope with Rhino and Grasshopper or optimising a mechanical bracket for minimal mass, digital tools let engineers test efficiency early.\n\nParametric workflows allow designers to evaluate solar orientation, shading geometry and structural spans rapidly before committing to physical materials.\n\nClean, intentional engineering reduces waste across both construction and manufacturing lifecycles.`,
-        category: "Sustainable Design and Innovation",
-        tags: ["Sustainable Design", "Grasshopper", "Rhino 3D", "Green Engineering"],
-        featuredImage: "/assets/images/draw-model-build.jpg",
-        authorId: adminId,
-        authorName: "Roshani Editorial Team",
-        authorRole: "Professional",
-        sourceLinks: ["https://roshani.net/"],
-        status: "Published",
-        readingTime: "4 min read",
-        createdAt: now,
-        updatedAt: now,
-        publishedAt: now,
-      },
-      createBarodaBlogSeed(now),
-    ],
+    blogs: structuredClone(archivePosts),
     notifications: [
       {
         id: "notif-1",
@@ -1178,7 +1003,7 @@ function createSeedData() {
       },
     ],
     _demoSeeded: true,
-    _seedMigrations: [BLOG_SEED_MIGRATION],
+    _seedMigrations: [BLOG_SEED_MIGRATION, ARCHIVE_IMPORT],
   };
 }
 
@@ -1480,19 +1305,16 @@ function ensureDemoAccounts(db) {
   return true;
 }
 
-function ensurePublishedBlogSeeds(db) {
+function clearPublishedBlogsOnce(db) {
   const completedMigrations = Array.isArray(db._seedMigrations) ? db._seedMigrations : [];
   if (completedMigrations.includes(BLOG_SEED_MIGRATION)) return false;
 
   if (!Array.isArray(db.blogs)) db.blogs = [];
-  const existingSlugs = new Set(
-    db.blogs.map((blog) => String((blog && blog.slug) || "").trim().toLowerCase()).filter(Boolean)
-  );
-  const now = new Date().toISOString();
-  for (const article of [createNataBlogSeed(now), createBarodaBlogSeed(now)]) {
-    if (existingSlugs.has(article.slug)) continue;
-    db.blogs.push(article);
-    existingSlugs.add(article.slug);
+  for (const blog of db.blogs) {
+    if (blog.status === "Published") {
+      blog.status = "Draft";
+      blog.publishedAt = null;
+    }
   }
 
   db._seedMigrations = [...completedMigrations, BLOG_SEED_MIGRATION];
@@ -1501,7 +1323,31 @@ function ensurePublishedBlogSeeds(db) {
 
 function ensureDbMigrations(db) {
   let changed = ensureDemoAccounts(db);
-  if (ensurePublishedBlogSeeds(db)) changed = true;
+  const englishTitles = new Map([
+    ["Nav Nirman", "Master Builder"],
+    ["New Construction", "Master Builder"],
+    ["Lakshya Nirman", "Solid Foundations"],
+    ["Goal Building", "Solid Foundations"],
+    ["Rachnakar", "Creative Designer"],
+  ]);
+  for (const [courses, field] of [[db.courses, "name"], [db.lms?.courses, "title"]]) {
+    for (const course of courses || []) {
+      if (course && englishTitles.has(course[field])) {
+        course[field] = englishTitles.get(course[field]);
+        changed = true;
+      }
+    }
+  }
+  if (clearPublishedBlogsOnce(db)) changed = true;
+  if (!db._seedMigrations.includes(ARCHIVE_IMPORT)) {
+    for (const post of archivePosts) {
+      if (!db.blogs.some(blog => blog.id === post.id || blog.slug === post.slug)) {
+        db.blogs.push(structuredClone(post));
+      }
+    }
+    db._seedMigrations.push(ARCHIVE_IMPORT);
+    changed = true;
+  }
   return changed;
 }
 
@@ -1648,6 +1494,58 @@ function ensureCoursesCatalog(db) {
   return db.courses;
 }
 
+function assignNextStudentCode(db) {
+  if (!db || typeof db !== "object") return "ROS-STU-000001";
+  db.counters = db.counters && typeof db.counters === "object" ? db.counters : {};
+  const used = new Set(
+    (Array.isArray(db.users) ? db.users : [])
+      .map((u) => String((u && u.studentCode) || "").trim().toUpperCase())
+      .filter(Boolean)
+  );
+  let seq = Number(db.counters.studentSeq || 0);
+  if (!Number.isFinite(seq) || seq < 0) seq = 0;
+  let code = "";
+  do {
+    seq += 1;
+    code = `ROS-STU-${String(seq).padStart(6, "0")}`;
+  } while (used.has(code));
+  db.counters.studentSeq = seq;
+  return code;
+}
+
+function ensureStudentCodes(db) {
+  if (!db || !Array.isArray(db.users)) return false;
+  let changed = false;
+  for (const user of db.users) {
+    if (!user || typeof user !== "object") continue;
+    const role = String(user.role || "").toLowerCase();
+    if ((role === "student" || role === "guest") && !String(user.studentCode || "").trim()) {
+      user.studentCode = assignNextStudentCode(db);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function assignNextCertCode(db) {
+  if (!db || typeof db !== "object") return "ROS-CERT-000001";
+  db.counters = db.counters && typeof db.counters === "object" ? db.counters : {};
+  const used = new Set(
+    (Array.isArray(db.certificates) ? db.certificates : [])
+      .map((c) => String((c && (c.certificateNumber || c.certCode)) || "").trim().toUpperCase())
+      .filter(Boolean)
+  );
+  let seq = Number(db.counters.certSeq || 0);
+  if (!Number.isFinite(seq) || seq < 0) seq = 0;
+  let code = "";
+  do {
+    seq += 1;
+    code = `ROS-CERT-${String(seq).padStart(6, "0")}`;
+  } while (used.has(code));
+  db.counters.certSeq = seq;
+  return code;
+}
+
 module.exports = {
   loadDb,
   saveDb,
@@ -1656,4 +1554,7 @@ module.exports = {
   DEFAULT_CATEGORIES,
   DEFAULT_COURSES,
   ensureCoursesCatalog,
+  assignNextStudentCode,
+  ensureStudentCodes,
+  assignNextCertCode,
 };

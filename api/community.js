@@ -224,6 +224,93 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    if (resource === "faqs") {
+      const db = await loadDb();
+      const user = getSessionUser(req, db);
+      const isAdmin = isAdminUser(user);
+      const filter = isAdmin ? "" : "is_published=eq.true&";
+      const { status, data } = await supabaseRequest(
+        `/rest/v1/community_faqs?${filter}order=is_featured.desc,sort_order.asc,id.asc&select=id,category,question,answer,is_official,is_published,is_featured,sort_order,related_question,helpful_count,not_helpful_count,source_question_id,created_at,updated_at`
+      );
+      return sendJson(res, status === 200 ? 200 : 200, { faqs: Array.isArray(data) ? data : [] });
+    }
+
+    if (resource === "stats") {
+      const [qRes, aRes, txRes] = await Promise.all([
+        supabaseRequest("/rest/v1/community_questions?status=eq.published&select=id,accepted_answer_id"),
+        supabaseRequest("/rest/v1/community_answers?select=id"),
+        supabaseRequest("/rest/v1/community_point_transactions?select=user_id"),
+      ]);
+      const qs = Array.isArray(qRes.data) ? qRes.data : [];
+      const ans = Array.isArray(aRes.data) ? aRes.data : [];
+      const txs = Array.isArray(txRes.data) ? txRes.data : [];
+      const activeMembers = new Set(txs.map((t) => t.user_id).filter(Boolean)).size;
+      const solvedDiscussions = qs.filter((q) => q.accepted_answer_id != null).length;
+      return sendJson(res, 200, {
+        totalDiscussions: qs.length,
+        totalAnswers: ans.length,
+        solvedDiscussions,
+        activeMembers,
+      });
+    }
+
+    if (resource === "leaderboard") {
+      const db = await loadDb();
+      const { data: txs } = await supabaseRequest(
+        "/rest/v1/community_point_transactions?select=user_id,points,event_type"
+      );
+      const totals = new Map();
+      for (const row of Array.isArray(txs) ? txs : []) {
+        if (!row.user_id) continue;
+        const cur = totals.get(row.user_id) || { points: 0, accepted: 0, quizzes: 0 };
+        cur.points += Number(row.points || 0);
+        if (row.event_type === "accepted_answer") cur.accepted += 1;
+        if (row.event_type === "quiz_complete") cur.quizzes += 1;
+        totals.set(row.user_id, cur);
+      }
+      const userMap = new Map((db.users || []).map((u) => [u.id, u]));
+      const leaderboard = Array.from(totals.entries())
+        .map(([userId, stats]) => {
+          const u = userMap.get(userId);
+          return {
+            userId,
+            name: (u && u.name) || "Community Member",
+            points: stats.points,
+            acceptedAnswers: stats.accepted,
+            quizzesCompleted: stats.quizzes,
+          };
+        })
+        .sort((a, b) => b.points - a.points)
+        .slice(0, 25)
+        .map((entry, idx) => ({ rank: idx + 1, ...entry }));
+      return sendJson(res, 200, { leaderboard });
+    }
+
+    if (resource === "settings") {
+      const { data } = await supabaseRequest("/rest/v1/community_settings?id=eq.default&select=*");
+      const row = Array.isArray(data) && data[0] ? data[0] : null;
+      return sendJson(res, 200, { settings: row });
+    }
+
+    if (resource === "reports") {
+      const db = await loadDb();
+      const user = getSessionUser(req, db);
+      if (!isAdminUser(user)) return sendJson(res, 403, { error: "Admin permission required." });
+      const { data } = await supabaseRequest("/rest/v1/community_reports?order=created_at.desc&limit=100&select=*");
+      return sendJson(res, 200, { reports: Array.isArray(data) ? data : [] });
+    }
+
+    if (resource === "redemptions") {
+      const db = await loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: "Authentication required." });
+      const filter = isAdminUser(user) ? "" : `user_id=eq.${encodeURIComponent(user.id)}&`;
+      const { data } = await supabaseRequest(
+        `/rest/v1/community_reward_redemptions?${filter}order=created_at.desc&limit=100&select=*`
+      );
+      return sendJson(res, 200, { redemptions: Array.isArray(data) ? data : [] });
+    }
+
     return sendJson(res, 400, { error: "Unknown resource." });
   }
   } catch (err) {
@@ -415,6 +502,81 @@ module.exports = async function handler(req, res) {
         p_new_status: nextStatus,
       });
       return sendJson(res, 200, result);
+    }
+
+    if (action === "report") {
+      const targetType = sanitizePlainText(body.targetType || "question", 20);
+      const targetId = Number(body.targetId);
+      const reason = sanitizePlainText(body.reason || "", 400);
+      if (!Number.isInteger(targetId) || targetId <= 0 || reason.length < 3) {
+        return sendJson(res, 400, { error: "Valid targetId and reason (min 3 chars) are required." });
+      }
+      const { status } = await supabaseRequest("/rest/v1/community_reports", {
+        method: "POST",
+        body: JSON.stringify({ target_type: targetType, target_id: targetId, reporter_id: user.id, reason, status: "open" }),
+      });
+      if (status < 200 || status >= 300) return sendJson(res, 502, { error: "Failed to submit report." });
+      return sendJson(res, 201, { ok: true });
+    }
+
+    if (action === "faq_feedback") {
+      const faqId = Number(body.faqId);
+      const helpful = Boolean(body.helpful);
+      if (!Number.isInteger(faqId) || faqId <= 0) return sendJson(res, 400, { error: "Valid faqId is required." });
+      const { data: rows } = await supabaseRequest(`/rest/v1/community_faqs?id=eq.${faqId}&select=id,helpful_count,not_helpful_count`);
+      const row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!row) return sendJson(res, 404, { error: "FAQ not found." });
+      const patch = helpful
+        ? { helpful_count: Number(row.helpful_count || 0) + 1 }
+        : { not_helpful_count: Number(row.not_helpful_count || 0) + 1 };
+      await supabaseRequest(`/rest/v1/community_faqs?id=eq.${faqId}`, { method: "PATCH", body: JSON.stringify(patch) });
+      return sendJson(res, 200, { ok: true, ...patch });
+    }
+
+    if (action === "admin_faq_save") {
+      if (!isAdminUser(user)) return sendJson(res, 403, { error: "Admin permission required." });
+      const faqId = body.id ? Number(body.id) : null;
+      const payload = {
+        category: sanitizePlainText(body.category || "General", 60),
+        question: sanitizePlainText(body.question || "", 300),
+        answer: sanitizePlainText(body.answer || "", 4000),
+        is_official: body.isOfficial !== false,
+        is_published: body.isPublished !== false,
+        is_featured: Boolean(body.isFeatured),
+        related_question: sanitizePlainText(body.relatedQuestion || "", 300),
+        updated_at: new Date().toISOString(),
+      };
+      if (payload.question.length < 5 || payload.answer.length < 5) {
+        return sendJson(res, 400, { error: "Question and answer are required." });
+      }
+      if (faqId) {
+        await supabaseRequest(`/rest/v1/community_faqs?id=eq.${faqId}`, { method: "PATCH", body: JSON.stringify(payload) });
+      } else {
+        await supabaseRequest("/rest/v1/community_faqs", { method: "POST", body: JSON.stringify(payload) });
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (action === "admin_faq_delete") {
+      if (!isAdminUser(user)) return sendJson(res, 403, { error: "Admin permission required." });
+      const faqId = Number(body.id);
+      if (!Number.isInteger(faqId) || faqId <= 0) return sendJson(res, 400, { error: "Valid FAQ id required." });
+      await supabaseRequest(`/rest/v1/community_faqs?id=eq.${faqId}`, { method: "DELETE" });
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (action === "admin_redemption_update") {
+      if (!isAdminUser(user)) return sendJson(res, 403, { error: "Admin permission required." });
+      const redemptionId = Number(body.id);
+      const nextStatus = sanitizePlainText(body.status || "", 30);
+      if (!Number.isInteger(redemptionId) || !["Pending", "Approved", "Processing", "Shipped", "Delivered", "Rejected"].includes(nextStatus)) {
+        return sendJson(res, 400, { error: "Invalid redemption update." });
+      }
+      await supabaseRequest(`/rest/v1/community_reward_redemptions?id=eq.${redemptionId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus, updated_at: new Date().toISOString() }),
+      });
+      return sendJson(res, 200, { ok: true });
     }
 
     return sendJson(res, 400, { error: "Unknown action." });

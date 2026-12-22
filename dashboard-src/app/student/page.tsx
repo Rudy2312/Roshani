@@ -473,28 +473,69 @@ export default function StudentDashboardPage() {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    const photoHtml = studentProfile.avatarDataUrl
+      ? `<img src="${esc(studentProfile.avatarDataUrl)}" alt="${esc(cert.studentName)}" class="stu-photo" />`
+      : `<div class="stu-photo stu-initials">${esc((cert.studentName || "S").slice(0, 2).toUpperCase())}</div>`;
     const html = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><title>${esc(cert.certCode)} - ${esc(cert.course)}</title>
 <style>
-  body { font-family: Georgia, serif; background: #F6F0E4; color: #003B3B; display: flex; justify-content: center; padding: 48px; }
-  .card { max-width: 720px; width: 100%; background: #FFFFFF; border: 4px solid #244C3A; padding: 48px; text-align: center; }
-  .tag { display: inline-block; background: #C96B50; color: #FFF; padding: 4px 14px; font-family: sans-serif; font-size: 12px; font-weight: bold; border-radius: 999px; }
-  h1 { margin: 20px 0 8px; font-size: 32px; }
-  h2 { color: #244C3A; font-size: 26px; margin: 16px 0; }
-  p { font-family: sans-serif; color: #244C3A; font-size: 14px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Georgia, serif; background: #F6F0E4; color: #003B3B; display: flex; justify-content: center; padding: 36px; }
+  .cert { max-width: 920px; width: 100%; min-height: 540px; background: #FFFFFF; border: 6px solid #244C3A; outline: 2px solid #C96B50; outline-offset: -14px; padding: 36px; display: grid; grid-template-columns: 185px 1fr; gap: 36px; }
+  .left-col { display: flex; flex-direction: column; justify-content: space-between; align-items: center; border-right: 1px solid #C9C4BA; padding-right: 28px; text-align: center; }
+  .stu-photo { width: 124px; height: 148px; border-radius: 12px; object-fit: cover; border: 2px solid #244C3A; background: #F6F0E4; }
+  .stu-initials { display: flex; align-items: center; justify-content: center; font-family: sans-serif; font-size: 32px; font-weight: 700; color: #244C3A; }
+  .cert-no { font-family: sans-serif; font-size: 11px; color: #244C3A; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.6; }
+  .cert-no strong { display: block; margin-top: 4px; font-size: 13px; color: #003B3B; letter-spacing: 0.04em; }
+  .roshani-logo { width: 120px; height: auto; object-fit: contain; display: block; }
+  .main-col { display: flex; flex-direction: column; justify-content: space-between; padding: 6px 8px; }
+  .cert-top { border-bottom: 2px solid #C96B50; padding-bottom: 14px; }
+  .cert-top .org { font-family: sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.2em; color: #C96B50; text-transform: uppercase; }
+  .cert-top h1 { margin: 8px 0 0; font-size: 40px; letter-spacing: 0.14em; color: #003B3B; text-transform: uppercase; }
+  .cert-body { padding: 24px 0; }
+  .cert-body p { font-family: sans-serif; font-size: 14px; color: #244C3A; margin: 8px 0; line-height: 1.6; }
+  .cert-body h2 { margin: 10px 0 12px; font-size: 30px; color: #003B3B; }
+  .cert-body .course { font-size: 20px; font-weight: 700; color: #244C3A; margin: 8px 0 14px; }
+  .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; padding-top: 20px; border-top: 1px solid #C9C4BA; }
+  .sig { text-align: left; }
+  .sig-line { height: 1px; background: #244C3A; margin-bottom: 8px; width: 85%; }
+  .sig-name { font-size: 15px; font-weight: 700; color: #003B3B; }
+  .sig-role { font-family: sans-serif; font-size: 11px; font-weight: 600; color: #C96B50; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
 </style>
 </head>
 <body>
-  <div class="card">
-    <img src="${esc(window.location.origin)}/dashboard/roshani-logo.jpg" alt="Roshani Technologies Pvt. Ltd." style="width: 72px; height: 72px; object-fit: contain; margin: 0 auto 14px; display: block;" />
-    <div class="tag">ROSHANI TECHNOLOGIES PVT. LTD.</div>
-    <h1>Certificate of Completion</h1>
-    <p>This certifies that</p>
-    <h2>${esc(cert.studentName)}</h2>
-    <p>has successfully completed <strong>${esc(cert.course)}</strong></p>
-    <p>Grade: <strong>${esc(cert.grade)}</strong> &middot; Issued On: <strong>${esc(cert.issuedOn)}</strong></p>
-    <p>Credential ID: <strong>${esc(cert.certCode)}</strong></p>
+  <div class="cert">
+    <div class="left-col">
+      ${photoHtml}
+      <div class="cert-no">Certificate No.<strong>${esc(cert.certCode)}</strong></div>
+      <img src="${esc(window.location.origin)}/dashboard/roshani-logo.jpg" alt="Roshani Technologies Pvt. Ltd." class="roshani-logo" />
+    </div>
+    <div class="main-col">
+      <div class="cert-top">
+        <div class="org">Roshani Technologies Pvt. Ltd.</div>
+        <h1>Certificate</h1>
+      </div>
+      <div class="cert-body">
+        <p>This is to certify that</p>
+        <h2>${esc(cert.studentName)}</h2>
+        <p>has successfully completed the training programme in</p>
+        <div class="course">${esc(cert.course)}</div>
+        <p>Grade: <strong>${esc(cert.grade)}</strong> &nbsp;&bull;&nbsp; Issued On: <strong>${esc(cert.issuedOn)}</strong></p>
+      </div>
+      <div class="sigs">
+        <div class="sig">
+          <div class="sig-line"></div>
+          <div class="sig-name">Dipak O. Shah</div>
+          <div class="sig-role">Founder</div>
+        </div>
+        <div class="sig">
+          <div class="sig-line"></div>
+          <div class="sig-name">Jagruti D. Shah</div>
+          <div class="sig-role">Director</div>
+        </div>
+      </div>
+    </div>
   </div>
 </body>
 </html>`;
@@ -1397,6 +1438,75 @@ export default function StudentDashboardPage() {
               {studentProfile.name || "Enter your details below"}
               {studentProfile.batch ? ` • ${studentProfile.batch}` : ""}
             </p>
+            <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#244C3A]/20 bg-[#F6F0E4] px-3 py-1 text-[11px] font-semibold text-[#003B3B]">
+              <span>Student ID:</span>
+              <span className="font-mono font-bold text-[#244C3A]">
+                {studentProfile.studentCode || "ROS-STU-PENDING"}
+              </span>
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/55 p-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#C9C4BA] bg-[#244C3A] text-base font-bold text-[#FFFFFF]">
+              {studentProfile.avatarDataUrl ? (
+                <img
+                  src={studentProfile.avatarDataUrl}
+                  alt={studentProfile.name || "Student photo"}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                (studentProfile.name || "S").slice(0, 2).toUpperCase()
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-[#003B3B]">Profile Picture (for Certificate)</div>
+              <p className="mt-0.5 text-[11px] text-[#244C3A]/75">
+                Upload a clear passport-style photo (JPG or PNG, max 2 MB).
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-full bg-[#244C3A] px-3.5 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#003B3B]">
+                  Upload Photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file || file.size > 2 * 1024 * 1024) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const result = typeof reader.result === "string" ? reader.result : "";
+                        if (!result) return;
+                        setState((prev) => ({
+                          ...prev,
+                          studentProfile: {
+                            ...prev.studentProfile,
+                            avatarDataUrl: result,
+                          },
+                        }));
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+                {studentProfile.avatarDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        studentProfile: {
+                          ...prev.studentProfile,
+                          avatarDataUrl: undefined,
+                        },
+                      }))
+                    }
+                    className="rounded-full border border-[#C9C4BA] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#C96B50] hover:bg-[#F6F0E4]"
+                  >
+                    Remove Photo
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
           <form
             className="mt-5 grid max-w-2xl gap-4 sm:grid-cols-2"

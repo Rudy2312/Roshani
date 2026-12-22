@@ -46,6 +46,7 @@ const API_HANDLERS = {
   lms: require("./api/lms"),
   support: require("./api/support"),
   community: require("./api/community"),
+  certificates: require("./api/certificates"),
 };
 
 const BLOCKED_STATIC_PREFIXES = [
@@ -83,6 +84,20 @@ const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
   const isApi = urlPath.startsWith("/api/");
   applySecurityHeaders(req, res, { isApi });
+
+  // Route /verify and /verify/:code to verify.html
+  if (urlPath === "/verify" || urlPath.startsWith("/verify/")) {
+    fs.readFile(path.join(ROOT, "verify.html"), (vErr, vData) => {
+      if (vErr) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("404 Not Found");
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      res.end(vData);
+    });
+    return;
+  }
 
   // Route /api/* to Vercel-compatible serverless handlers
   if (urlPath === "/api/auth/google/callback") {

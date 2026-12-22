@@ -1,6 +1,6 @@
 "use strict";
 
-const { loadDb, saveDb, DEFAULT_COURSES, ensureCoursesCatalog } = require("./_lib/store");
+const { loadDb, saveDb, DEFAULT_COURSES, ensureCoursesCatalog, ensureStudentCodes } = require("./_lib/store");
 const { getSessionUser, readBody, sendJson } = require("./_lib/auth");
 const {
   checkRateLimit,
@@ -107,6 +107,7 @@ function createInitialLmsState(db) {
 
   const users = (db.users || []).map((u) => ({
     id: u.id,
+    studentCode: u.studentCode || "",
     name: u.name,
     role: u.role === "admin" ? "Admin" : u.role === "faculty" || u.role === "trainer" ? "Faculty" : "Student",
     batch: "2026",
@@ -188,13 +189,22 @@ function ensureLms(db) {
   }
   db.lms.courses = mergeSeedCatalogIntoCourses(db.lms.courses, db.courses, db.deletedCourseSlugs);
   db.lms._catalogSeededAll = true;
-  // Keep directory users synced with newly signed-up accounts
+  ensureStudentCodes(db);
+  // Keep directory users synced with newly signed-up accounts and studentCodes
+  const byEmail = new Map((db.users || []).map((u) => [String(u.email || "").toLowerCase(), u]));
+  for (const dirUser of db.lms.users || []) {
+    const match = byEmail.get(String(dirUser.email || "").toLowerCase());
+    if (match && match.studentCode && dirUser.studentCode !== match.studentCode) {
+      dirUser.studentCode = match.studentCode;
+    }
+  }
   const existingEmails = new Set((db.lms.users || []).map((u) => String(u.email || "").toLowerCase()));
   for (const u of db.users || []) {
     const email = String(u.email || "").toLowerCase();
     if (email && !existingEmails.has(email)) {
       db.lms.users.push({
         id: u.id,
+        studentCode: u.studentCode || "",
         name: u.name,
         role: u.role === "admin" ? "Admin" : u.role === "faculty" || u.role === "trainer" ? "Faculty" : "Student",
         batch: "2026",

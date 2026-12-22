@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import DashboardShell, { NavSection } from "@/components/DashboardShell";
+import AdminCertificateManager from "@/components/AdminCertificateManager";
 import KpiCard from "@/components/KpiCard";
 import {
   AwardIcon,
@@ -1879,7 +1880,7 @@ export default function AdminDashboardPage() {
                       state.studentProfile.email.toLowerCase() === u.email.toLowerCase();
                     return (
                       <tr key={u.id} className="border-b border-[#C9C4BA]/40">
-                        <td className="py-3 pr-4 font-mono text-[11px] text-[#244C3A]/75">{u.id}</td>
+                        <td className="py-3 pr-4 font-mono text-[11px] font-semibold text-[#003B3B]">{u.studentCode || u.id}</td>
                         <td className="py-3 pr-4 font-bold text-[#003B3B]">{u.name}</td>
                         <td className="py-3 pr-4 text-[11px] text-[#244C3A]/85">
                           <div>{u.email}</div>
@@ -2002,7 +2003,7 @@ export default function AdminDashboardPage() {
                     const assignedTitles = getFacultyAssignedCourses(u);
                     return (
                       <tr key={u.id} className="border-b border-[#C9C4BA]/40">
-                        <td className="py-3 pr-4 font-mono text-[11px] text-[#244C3A]/75">{u.id}</td>
+                        <td className="py-3 pr-4 font-mono text-[11px] font-semibold text-[#003B3B]">{u.studentCode || u.id}</td>
                         <td className="py-3 pr-4 font-bold text-[#003B3B]">{u.name}</td>
                         <td className="py-3 pr-4 text-[11px] text-[#244C3A]/85">
                           <div>{u.email}</div>
@@ -2611,6 +2612,10 @@ export default function AdminDashboardPage() {
       )}
 
       {activeTab === "certificates" && (
+        <AdminCertificateManager />
+      )}
+
+      {false && activeTab === "certificates" && (
         <div className="rounded-2xl border border-[#C9C4BA]/70 bg-[#FFFFFF] p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9C4BA]/50 pb-4">
             <div>

@@ -175,13 +175,20 @@
           : c[2] === SPECIAL
             ? "/assets/images/studio-training.jpg"
             : "/assets/images/mech-design.jpg";
-      const safeCover = getSafeCourseCoverUrl(c[6]);
+      const banner = {
+        "code-warrior": "code-warrior-banner.webp",
+        "rachnakar": "creative-designer-banner.webp",
+        "nav-nirman": "master-builder-banner.webp",
+        "lakshya-nirman": "solid-foundations-banner.webp",
+        "purposeful-construction": "prayojanarthak-nirman.webp"
+      }[c[0]];
+      const safeCover = banner ? "/assets/images/courses/" + banner : getSafeCourseCoverUrl(c[6]);
       const thumbSrc = safeCover || `/assets/images/courses/${encodeURIComponent(imgBase)}.jpg`;
       const onErrorAttr = safeCover
         ? `this.onerror=null;this.src='${esc(catFallback)}'`
         : `RT.courseImgFallback(this)`;
       const topicsHtml = (c[4] || []).map((t) => `<span>${esc(t)}</span>`).join("");
-      return `<article class="cc rv in">
+      return `<article class="cc rv in cc-${esc(c[0])}${c[2] === SPECIAL ? " professional-course" : ""}">
         <a class="cc-course-link" href="${coursePath(c[0])}" data-route="${coursePath(c[0])}" aria-label="View ${esc(c[1])} course details"></a>
         <div class="th"><img src="${esc(thumbSrc)}" data-b="${esc(imgBase)}" data-n="0" data-cat-fallback="${esc(catFallback)}" onerror="${onErrorAttr}" alt="${esc(c[1])}" loading="lazy"></div>
         <div class="cb">
@@ -261,7 +268,7 @@
         .filter((item) => item && item.slug && item.name)
         .forEach((item) => {
           const slugKey = String(item.slug).trim().toLowerCase();
-          if (deletedSlugs.has(slugKey) || seenSlugs.has(slugKey)) return;
+          if (slugKey === "prayojanarthak-nirman" || deletedSlugs.has(slugKey) || seenSlugs.has(slugKey)) return;
           seenSlugs.add(slugKey);
           const fallback = STATIC_COURSES_BY_SLUG.get(item.slug);
           const landingCategory = mapApiCategoryToLanding(item.category);
@@ -328,7 +335,7 @@
       const categoryCards = [
         [PDM, "Product Designing and Manufacturing", "Mechanical CAD, assemblies, product design and automation."],
         [AEC, "Architecture, Engineering, and Construction", "Architecture, civil engineering, BIM and 3D modelling."],
-        [SPECIAL, "Professional Courses", "Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman."],
+        [SPECIAL, "Professional Courses", "Code Warrior, Solid Foundations, Creative Designer and Master Builder."],
       ];
 
       chips.innerHTML = categoryCards
@@ -507,7 +514,7 @@
       ],
       [
         "Professional Courses",
-        "Explore focused professional training programmes, including Code Warrior, Lakshya Nirman, Prayojanarthak Nirman, Rachnakar and Nav Nirman.",
+        "Explore focused professional training programmes, including Code Warrior, Solid Foundations, Creative Designer and Master Builder.",
         specialCount,
         "courses",
       ],
@@ -1050,7 +1057,12 @@
 
     if (path === "/services") {
       $("#page-services").style.display = "block";
-      window.scrollTo({ top: 0, behavior: "instant" });
+      if (new URLSearchParams(location.search).get("tab") === "training") {
+        RT.selectServiceTab("training");
+        $("#svc-tabs").scrollIntoView({ behavior: "instant" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
       document.title = "Services & Training Courses – Roshani Technologies";
       return;
     }
@@ -1082,6 +1094,11 @@
       var ft = $("footer"); if (ft) ft.style.display = "none";
       var wa = $(".whatsapp-chat-button"); if (wa) wa.style.display = "none";
       $("#page-contact").style.display = "block";
+      const fromCourse = enquiryQuery().type === "course";
+      const back = $("#enquiry-back");
+      back.href = fromCourse ? "/services?tab=training" : "/";
+      back.dataset.route = fromCourse ? "/services" : "/";
+      back.querySelector("span").textContent = fromCourse ? "Back to Services" : "Back to Home";
       window.scrollTo({ top: 0, behavior: "instant" });
       document.title = "Inquiry – Roshani Technologies";
       applyEnquiryPreset();

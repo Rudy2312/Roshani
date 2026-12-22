@@ -77,6 +77,7 @@ export interface AuditEvent {
 
 export interface DirectoryUser {
   id: string;
+  studentCode?: string;
   name: string;
   role: "Student" | "Faculty" | "Admin";
   batch: string;
@@ -268,6 +269,8 @@ export interface StudentProfileData {
   phone: string;
   city: string;
   batch: string;
+  studentCode?: string;
+  avatarDataUrl?: string;
 }
 
 export interface FacultyProfileData {
@@ -387,9 +390,9 @@ const RAW_LANDING_COURSES: ReadonlyArray<[string, string, "AEC" | "PDM" | "Profe
   ["ansys", "ANSYS", "PDM", "Engineering simulation for structural, thermal and CFD analysis."],
   ["solidworks", "SOLIDWORKS", "PDM", "3D CAD for mechanical design, assemblies and design validation."],
   ["solidedge", "Solid Edge", "PDM", "Mechanical CAD combining synchronous technology and parametric modelling."],
-  ["nav-nirman", "Nav Nirman", "Professional", "Specialised engineering and construction course for practical project development."],
-  ["rachnakar", "Rachnakar", "Professional", "Specialised training for creative design and engineering project development."],
-  ["lakshya-nirman", "Lakshya Nirman", "Professional", "Specialised construction and engineering course focused on execution."],
+  ["nav-nirman", "Master Builder", "Professional", "Specialised engineering and construction course for practical project development."],
+  ["rachnakar", "Creative Designer", "Professional", "Specialised training for creative design and engineering project development."],
+  ["lakshya-nirman", "Solid Foundations", "Professional", "Specialised construction and engineering course focused on execution."],
   ["code-warrior", "Code Warrior", "Professional", "Specialised programming and coding course for problem-solving."],
   ["prayojanarthak-nirman", "Prayojanarthak Nirman", "Professional", "Specialised course for purposeful planning and construction project delivery."],
 ];
