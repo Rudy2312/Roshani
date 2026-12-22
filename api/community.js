@@ -90,9 +90,11 @@ module.exports = async function handler(req, res) {
       const { status: qvStatus, data: qVotes } = await supabaseRequest(
         `/rest/v1/community_votes?target_type=eq.question&target_id=eq.${id}&select=user_id,value`
       );
-      const qVoteList = qvStatus === 200 && Array.isArray(qVotes) ? qVotes : [];
-      const qScore = qVoteList.reduce((sum, v) => sum + (Number(v.value) || 0), 0);
-      const qMyVote = sessionUser ? (qVoteList.find((v) => v.user_id === sessionUser.id)?.value || 0) : 0;
+      if (qvStatus !== 200 || !Array.isArray(qVotes)) {
+        return sendJson(res, 502, { error: "Failed to load question votes." });
+      }
+      const qScore = qVotes.reduce((sum, v) => sum + (Number(v.value) || 0), 0);
+      const qMyVote = sessionUser ? (qVotes.find((v) => v.user_id === sessionUser.id)?.value || 0) : 0;
 
       const ansIds = answers.map((a) => a.id).filter(Boolean);
       let aVoteList = [];
@@ -100,7 +102,10 @@ module.exports = async function handler(req, res) {
         const { status: avStatus, data: avData } = await supabaseRequest(
           `/rest/v1/community_votes?target_type=eq.answer&target_id=in.(${ansIds.join(",")})&select=target_id,user_id,value`
         );
-        if (avStatus === 200 && Array.isArray(avData)) aVoteList = avData;
+        if (avStatus !== 200 || !Array.isArray(avData)) {
+          return sendJson(res, 502, { error: "Failed to load answer votes." });
+        }
+        aVoteList = avData;
       }
       const enrichedAnswers = answers.map((a) => {
         const rows = aVoteList.filter((v) => v.target_id === a.id);
@@ -116,7 +121,10 @@ module.exports = async function handler(req, res) {
         const { status: bmStatus, data: bmData } = await supabaseRequest(
           `/rest/v1/community_bookmarks?user_id=eq.${encodeURIComponent(sessionUser.id)}&question_id=eq.${id}&select=id`
         );
-        bookmarked = bmStatus === 200 && Array.isArray(bmData) && bmData.length > 0;
+        if (bmStatus !== 200 || !Array.isArray(bmData)) {
+          return sendJson(res, 502, { error: "Failed to load bookmark state." });
+        }
+        bookmarked = bmData.length > 0;
       }
 
       return sendJson(res, 200, {

@@ -514,3 +514,101 @@ test("Community API: resource=question returns voteScore, myVote, and bookmarked
     if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   }
 });
+
+test("Community API: vote, bookmark, and read-failure error handling (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  let lastVoteBody = null;
+  let voteFail = false;
+  let qVotesStatus = 200;
+  let bmStatus = 200;
+
+  global.fetch = async (url, opts) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/rpc/community_cast_vote")) {
+      lastVoteBody = JSON.parse(opts.body);
+      if (voteFail) return { status: 400, ok: false, json: async () => ({ message: "Self-voting is not allowed" }) };
+      return { status: 200, ok: true, json: async () => ({ ok: true }) };
+    }
+    if (u.includes("/rest/v1/community_questions")) {
+      return { status: 200, ok: true, json: async () => [{ id: 10, author_id: "u-other", title: "Q10", description: "Desc", category: "CAD", tags: [], status: "published" }] };
+    }
+    if (u.includes("/rest/v1/community_answers")) {
+      return { status: 200, ok: true, json: async () => [] };
+    }
+    if (u.includes("/rest/v1/community_votes?target_type=eq.question")) {
+      return { status: qVotesStatus, ok: qVotesStatus === 200, json: async () => (qVotesStatus === 200 ? [] : { message: "db err" }) };
+    }
+    if (u.includes("/rest/v1/community_bookmarks")) {
+      if (opts && opts.method === "POST") return { status: 201, ok: true, json: async () => ({}) };
+      if (opts && opts.method === "DELETE") return { status: 200, ok: true, json: async () => ({}) };
+      return { status: bmStatus, ok: bmStatus === 200, json: async () => (bmStatus === 200 ? [] : { message: "db err" }) };
+    }
+    if (u.includes("/rest/v1/roshani_users")) {
+      const payload = JSON.stringify([{ id: "u-test", role: "student", status: "Active", verified: true, token_version: 0 }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{ data: { users: [{ id: "u-test", role: "student", status: "Active", verified: true, tokenVersion: 0 }] } }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const token = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
+  const { Readable } = require("node:stream");
+  const makeReq = (payload) => {
+    const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
+    req.method = "POST";
+    req.url = "/api/community";
+    req.headers = { host: "localhost:4000", origin: "http://localhost:4000", cookie: `rt_session=${token}` };
+    return req;
+  };
+
+  try {
+    const okVote = createMockRes();
+    await handler(makeReq({ action: "vote", userId: "spoofed", targetType: "question", targetId: 10, value: 1 }), okVote);
+    assert.equal(okVote.statusCode, 200);
+    assert.equal(lastVoteBody.p_user_id, "u-test");
+
+    voteFail = true;
+    const selfVote = createMockRes();
+    await handler(makeReq({ action: "vote", targetType: "question", targetId: 10, value: 1 }), selfVote);
+    assert.equal(selfVote.statusCode, 400);
+    voteFail = false;
+
+    const okBm = createMockRes();
+    await handler(makeReq({ action: "bookmark", questionId: 10 }), okBm);
+    assert.equal(okBm.statusCode, 200);
+    assert.equal(okBm.json().bookmarked, true);
+
+    const okUnbm = createMockRes();
+    await handler(makeReq({ action: "unbookmark", questionId: 10 }), okUnbm);
+    assert.equal(okUnbm.statusCode, 200);
+    assert.equal(okUnbm.json().bookmarked, false);
+
+    qVotesStatus = 500;
+    const voteReadErr = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=question&id=10", headers: {} }, voteReadErr);
+    assert.equal(voteReadErr.statusCode, 502);
+    qVotesStatus = 200;
+
+    bmStatus = 500;
+    const bmReadErr = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=question&id=10", headers: { cookie: `rt_session=${token}` } }, bmReadErr);
+    assert.equal(bmReadErr.statusCode, 502);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
