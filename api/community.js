@@ -133,6 +133,12 @@ module.exports = async function handler(req, res) {
       });
     }
 
+function isDevSeedRecord(row) {
+  const title = String((row && row.title) || "");
+  const desc = String((row && row.description) || "");
+  return title.includes("DEV-SEED-2026-STEP5") || title.includes("[DEV TEST]") || desc.includes("DEV-SEED-2026-STEP5");
+}
+
     if (resource === "quizzes") {
       const { status, data } = await supabaseRequest(
         "/rest/v1/community_quizzes?is_active=eq.true&order=id.asc&select=id,title,category,difficulty,community_quiz_questions(id,prompt,sort_order,community_quiz_options(id,label))"
@@ -140,10 +146,12 @@ module.exports = async function handler(req, res) {
       if (status !== 200 || !Array.isArray(data)) {
         return sendJson(res, 502, { error: "Failed to load quizzes." });
       }
-      const quizzes = data.map((q) => ({
-        ...q,
-        questionCount: Array.isArray(q.community_quiz_questions) ? q.community_quiz_questions.length : 0,
-      }));
+      const quizzes = data
+        .filter((q) => !isDevSeedRecord(q))
+        .map((q) => ({
+          ...q,
+          questionCount: Array.isArray(q.community_quiz_questions) ? q.community_quiz_questions.length : 0,
+        }));
       return sendJson(res, 200, { quizzes });
     }
 
@@ -167,7 +175,8 @@ module.exports = async function handler(req, res) {
       if (status < 200 || status >= 300) {
         return sendJson(res, 502, { error: "Could not load rewards." });
       }
-      return sendJson(res, 200, { rewards: Array.isArray(data) ? data : [] });
+      const rewards = (Array.isArray(data) ? data : []).filter((r) => !isDevSeedRecord(r));
+      return sendJson(res, 200, { rewards });
     }
 
     if (resource === "redemptions") {

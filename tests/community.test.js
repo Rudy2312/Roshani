@@ -1373,3 +1373,54 @@ test("Community migration: drops legacy 2-arg community_redeem_reward and preser
   assert.equal(sql.includes("drop function if exists public.community_redeem_reward(text, bigint);"), true);
   assert.equal(sql.includes("grant execute on function public.community_redeem_reward(text, bigint, text) to service_role;"), true);
 });
+
+test("Community API: filters development seed quizzes and rewards while preserving real records (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/community_quizzes")) {
+      return {
+        status: 200,
+        ok: true,
+        json: async () => [
+          { id: 3, title: "[DEV TEST] CAD Basics (DEV-SEED-2026-STEP5)", category: "CAD", difficulty: "easy", community_quiz_questions: [] },
+          { id: 4, title: "AutoCAD Fundamentals", category: "CAD", difficulty: "easy", community_quiz_questions: [] },
+        ],
+      };
+    }
+    if (u.includes("/rest/v1/community_rewards")) {
+      return {
+        status: 200,
+        ok: true,
+        json: async () => [
+          { id: 2, title: "[DEV TEST] Sample Study Voucher", description: "DEV-SEED-2026-STEP5", point_cost: 50, stock: 3 },
+          { id: 5, title: "10% Course Discount", description: "Valid on CAD courses", point_cost: 200, stock: 10 },
+        ],
+      };
+    }
+    return { status: 200, ok: true, json: async () => ({}) };
+  };
+
+  try {
+    const qzRes = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=quizzes", headers: {} }, qzRes);
+    assert.equal(qzRes.statusCode, 200);
+    assert.equal(qzRes.json().quizzes.length, 1);
+    assert.equal(qzRes.json().quizzes[0].id, 4);
+
+    const rwRes = createMockRes();
+    await handler({ method: "GET", url: "/api/community?resource=rewards", headers: {} }, rwRes);
+    assert.equal(rwRes.statusCode, 200);
+    assert.equal(rwRes.json().rewards.length, 1);
+    assert.equal(rwRes.json().rewards[0].id, 5);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
