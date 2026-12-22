@@ -615,3 +615,132 @@ test("Community API: vote, bookmark, and read-failure error handling (mocked)", 
     if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   }
 });
+
+test("Community API: accept lifecycle, guest/invalid-session vote/bookmark, and duplicate bookmark (mocked)", async () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevFetch = global.fetch;
+  process.env.SUPABASE_URL = "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
+
+  let questionPublished = true;
+  let acceptMode = "ok";
+
+  global.fetch = async (url, opts) => {
+    const u = String(url);
+    if (u.includes("/rest/v1/rpc/community_cast_vote")) {
+      if (!questionPublished) return { status: 400, ok: false, json: async () => ({ message: "Published target not found" }) };
+      return { status: 200, ok: true, json: async () => ({ ok: true }) };
+    }
+    if (u.includes("/rest/v1/rpc/community_accept_answer")) {
+      if (acceptMode === "unauth") return { status: 400, ok: false, json: async () => ({ message: "Only the question author or an admin can accept an answer" }) };
+      if (acceptMode === "self") return { status: 400, ok: false, json: async () => ({ message: "Cannot accept your own answer" }) };
+      const b = JSON.parse(opts.body);
+      return { status: 200, ok: true, json: async () => ({ ok: true, accepted_answer_id: b.p_answer_id }) };
+    }
+    if (u.includes("/rest/v1/community_questions")) {
+      return { status: 200, ok: true, json: async () => (questionPublished ? [{ id: 10 }] : []) };
+    }
+    if (u.includes("/rest/v1/community_bookmarks")) {
+      return { status: 201, ok: true, json: async () => ({}) };
+    }
+    if (u.includes("/rest/v1/roshani_users")) {
+      const payload = JSON.stringify([
+        { id: "u-test", role: "student", status: "Active", verified: true, token_version: 0 },
+        { id: "u-admin", role: "admin", status: "Active", verified: true, token_version: 0 },
+      ]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/roshani_store")) {
+      const payload = JSON.stringify([{
+        data: {
+          users: [
+            { id: "u-test", role: "student", status: "Active", verified: true, tokenVersion: 0 },
+            { id: "u-admin", role: "admin", status: "Active", verified: true, tokenVersion: 0 },
+          ],
+        },
+      }]);
+      return { status: 200, ok: true, json: async () => JSON.parse(payload), text: async () => payload };
+    }
+    if (u.includes("/rest/v1/rpc/")) {
+      const payload = JSON.stringify({ applied: true, new_version: "1" });
+      return { status: 200, ok: true, json: async () => ({ applied: true, new_version: "1" }), text: async () => payload };
+    }
+    return { status: 200, ok: true, json: async () => ({}), text: async () => "{}" };
+  };
+
+  const { signToken, buildSessionClaims } = require("../api/_lib/auth");
+  const studentToken = signToken(buildSessionClaims({ id: "u-test", role: "student" }));
+  const adminToken = signToken(buildSessionClaims({ id: "u-admin", role: "admin" }));
+  const { Readable } = require("node:stream");
+  const makeReq = (payload, cookie = `rt_session=${studentToken}`) => {
+    const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
+    req.method = "POST";
+    req.url = "/api/community";
+    req.socket = { remoteAddress: "10.0.0.215" };
+    req.headers = { host: "localhost:4000", origin: "http://localhost:4000" };
+    if (cookie) req.headers.cookie = cookie;
+    return req;
+  };
+
+  try {
+    // Guest & invalid session rejected for vote and bookmark
+    for (const action of [{ action: "vote", targetType: "question", targetId: 10, value: 1 }, { action: "bookmark", questionId: 10 }]) {
+      const gRes = createMockRes();
+      await handler(makeReq(action, null), gRes);
+      assert.equal(gRes.statusCode, 401);
+
+      const badRes = createMockRes();
+      await handler(makeReq(action, "rt_session=bad.tok.sig"), badRes);
+      assert.equal(badRes.statusCode, 401);
+    }
+
+    // Duplicate bookmark succeeds idempotently
+    const bm1 = createMockRes();
+    await handler(makeReq({ action: "bookmark", questionId: 10 }), bm1);
+    assert.equal(bm1.statusCode, 200);
+    const bm2 = createMockRes();
+    await handler(makeReq({ action: "bookmark", questionId: 10 }), bm2);
+    assert.equal(bm2.statusCode, 200);
+
+    // Unpublished target rejected for vote (400) and bookmark (404)
+    questionPublished = false;
+    const unpubVote = createMockRes();
+    await handler(makeReq({ action: "vote", targetType: "question", targetId: 10, value: 1 }), unpubVote);
+    assert.equal(unpubVote.statusCode, 400);
+    const unpubBm = createMockRes();
+    await handler(makeReq({ action: "bookmark", questionId: 10 }), unpubBm);
+    assert.equal(unpubBm.statusCode, 404);
+    questionPublished = true;
+
+    // Accept lifecycle: author accept, admin accept, unauthorized, self-accept, unaccept
+    const authAcc = createMockRes();
+    await handler(makeReq({ action: "accept", questionId: 10, answerId: 20 }), authAcc);
+    assert.equal(authAcc.statusCode, 200);
+    assert.equal(authAcc.json().accepted_answer_id, 20);
+
+    const admAcc = createMockRes();
+    await handler(makeReq({ action: "accept", questionId: 10, answerId: 21 }, `rt_session=${adminToken}`), admAcc);
+    assert.equal(admAcc.statusCode, 200);
+
+    acceptMode = "unauth";
+    const unauthAcc = createMockRes();
+    await handler(makeReq({ action: "accept", questionId: 10, answerId: 20 }), unauthAcc);
+    assert.equal(unauthAcc.statusCode, 400);
+
+    acceptMode = "self";
+    const selfAcc = createMockRes();
+    await handler(makeReq({ action: "accept", questionId: 10, answerId: 20 }), selfAcc);
+    assert.equal(selfAcc.statusCode, 400);
+
+    acceptMode = "ok";
+    const unacc = createMockRes();
+    await handler(makeReq({ action: "accept", questionId: 10, answerId: null }), unacc);
+    assert.equal(unacc.statusCode, 200);
+    assert.equal(unacc.json().accepted_answer_id, null);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevUrl !== undefined) process.env.SUPABASE_URL = prevUrl; else delete process.env.SUPABASE_URL;
+    if (prevKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  }
+});
