@@ -1834,25 +1834,12 @@ footer .logo {
 }
 
 .ft-column-heading {
-  position: relative;
   margin: 0 0 16px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(246, 240, 228, 0.16);
   color: rgba(246, 240, 228, 0.95);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-}
-
-.ft-column-heading::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 28px;
-  height: 1px;
-  background: #C96B50;
 }
 
 .ft-list {
