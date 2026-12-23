@@ -13,7 +13,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--card);b
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:10}
 .bar{max-width:1120px;margin:auto;padding:10px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .logo{font-weight:800;font-size:18px;text-decoration:none}.logo i{font-style:normal;color:var(--acc)}
-nav{display:flex;gap:2px;flex:1;overflow-x:auto}nav a{padding:6px 10px;border-radius:6px;text-decoration:none;color:var(--mut);white-space:nowrap;font-weight:500}
+nav{display:flex;gap:4px;flex:1;flex-wrap:wrap;overflow-x:visible}nav a{padding:6px 10px;border-radius:6px;text-decoration:none;color:var(--mut);white-space:nowrap;font-weight:500;font-size:14px;transition:background .18s ease,color .18s ease}
 nav a.on,nav a:hover{background:var(--bg);color:var(--ink)}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border:1px solid var(--line);border-radius:99px;color:var(--mut);margin-right:4px}
 .proto{background:var(--accx);color:#FFFDF7;font-size:12.5px;text-align:center;padding:4px 8px}
@@ -22,9 +22,12 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:22px 0 10px}h3{font-si
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 .two{display:grid;gap:18px;grid-template-columns:2fr 1fr}@media(max-width:800px){.two{grid-template-columns:1fr}}
-.btn{border:1px solid var(--line);background:var(--card);padding:7px 14px;border-radius:7px;cursor:pointer;font-weight:700}
-.btn:hover{border-color:var(--ink)}.btn.p{background:var(--accx);color:#FFFDF7;border-color:var(--accx)}.btn.p:hover{background:var(--accx2);border-color:var(--accx2)}
-.btn:disabled{opacity:.5;cursor:not-allowed}.btn.sm{padding:3px 9px;font-size:13px}
+.btn{border:1px solid var(--line);background:var(--card);padding:9px 16px;border-radius:999px;cursor:pointer;font-weight:700;font-size:14px;transition:transform .18s ease,box-shadow .18s ease,background .18s ease,border-color .18s ease}
+.btn:hover:not(:disabled){border-color:var(--ink);transform:translateY(-1px);box-shadow:0 4px 12px -4px rgba(24,56,43,.18)}.btn.p{background:var(--accx);color:#FFFDF7;border-color:var(--accx)}.btn.p:hover:not(:disabled){background:var(--accx2);border-color:var(--accx2)}
+.btn:disabled{opacity:.5;cursor:not-allowed}.btn.sm{padding:5px 12px;font-size:13px}
+@keyframes commFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+#app>*,.card{animation:commFadeUp .32s cubic-bezier(.22,1,.36,1) both}
+@media(prefers-reduced-motion:reduce){#app>*,.card,.faq-body{animation:none!important}.btn,.pill,.faq-ico{transition:none!important}}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);margin:3px 0 10px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;--bs-gutter-x:0;margin-left:0;margin-right:0}.row>*{width:auto;max-width:none;padding-left:0;padding-right:0}.sp{flex:1}.mut{color:var(--mut);font-size:13px}
@@ -67,7 +70,6 @@ input[aria-invalid=true]{border-color:var(--bad)}details>summary{padding:2px 0}
 @media(pointer:coarse){.btn,.pill,.vt button{min-height:40px}.vt button{min-width:40px}}
 </style></head><body>
 <a class="skip" href="#" onclick="event.preventDefault();document.querySelector('#app').focus()">Skip to content</a>
-<div class="proto">Prototype: demo data only. Registration, points and redemptions are simulated and nothing is saved on a server.</div>
 <header><div class="bar"><a class="logo" href="#home">Roshani <i>Community</i></a><a class="btn sm" href="/index.html" style="white-space:nowrap">← Back to Roshani Website</a>
 <nav id="nav" aria-label="Community sections"></nav><span id="acct"></span></div></header>
 <main id="app" tabindex="-1"></main><div id="toast" role="status"></div><div id="modal"></div>
