@@ -1784,10 +1784,10 @@ form textarea:focus,
 }
 
 footer {
-  border-top: 1px solid rgba(246, 240, 228, 0.14);
-  padding: 44px 0 28px;
-  color: rgba(246, 240, 228, 0.82);
-  font-size: 0.9rem;
+  border-top: 1px solid rgba(201, 107, 80, 0.38);
+  padding: 44px 0 26px;
+  color: rgba(246, 240, 228, 0.8);
+  font-size: 0.88rem;
   background: #18382B;
 }
 
@@ -1819,18 +1819,40 @@ footer .logo {
   }
 }
 
+@media (min-width: 961px) {
+  .ft-column {
+    border-left: 1px solid rgba(246, 240, 228, 0.1);
+    padding-left: 24px;
+  }
+}
+
 .ft-description {
   max-width: 34ch;
-  margin: 0 0 20px;
+  margin: 0 0 16px;
+  line-height: 1.6;
+  color: rgba(246, 240, 228, 0.72);
 }
 
 .ft-column-heading {
-  margin: 0 0 22px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid rgba(246, 240, 228, 0.35);
-  color: #F4EFE6;
-  font-size: 1.05rem;
-  font-weight: 600;
+  position: relative;
+  margin: 0 0 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(246, 240, 228, 0.16);
+  color: rgba(246, 240, 228, 0.95);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ft-column-heading::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 28px;
+  height: 1px;
+  background: #C96B50;
 }
 
 .ft-list {
@@ -1868,8 +1890,31 @@ footer .logo {
 footer a {
   color: inherit;
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: color 0.22s ease;
   display: inline-block;
+}
+
+footer .ft-list a {
+  position: relative;
+  padding-bottom: 2px;
+}
+
+footer .ft-list a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  background: #DF9278;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+footer .ft-list a:hover::after,
+footer .ft-list a:focus-visible::after {
+  transform: scaleX(1);
 }
 
 footer a:hover,
@@ -1878,6 +1923,11 @@ footer button:hover,
 footer button:focus-visible {
   color: #DF9278 !important;
   text-decoration: none;
+}
+
+footer .ft-social-links a:hover .ft-social-icon {
+  transform: translateY(-2px);
+  transition: transform 0.2s ease;
 }
 
 .ft-top-btn {
