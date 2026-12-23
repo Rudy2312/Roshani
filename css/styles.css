@@ -1851,12 +1851,15 @@ footer .logo {
 }
 
 .ft-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
   line-height: 1.55;
 }
 
 .ft-list li::before {
   content: "–";
-  margin-right: 7px;
+  flex-shrink: 0;
   color: var(--footer-hover-orange);
 }
 
@@ -1882,26 +1885,18 @@ footer a {
 }
 
 footer .ft-list a {
-  position: relative;
+  display: inline;
   padding-bottom: 2px;
+  background-image: linear-gradient(#DF9278, #DF9278);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.22s ease;
 }
 
-footer .ft-list a::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 1px;
-  background: #DF9278;
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-footer .ft-list a:hover::after,
-footer .ft-list a:focus-visible::after {
-  transform: scaleX(1);
+footer .ft-list a:hover,
+footer .ft-list a:focus-visible {
+  background-size: 100% 1px;
 }
 
 footer a:hover,
