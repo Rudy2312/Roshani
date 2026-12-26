@@ -31,9 +31,20 @@
       return;
     }
 
-    let loaded = document.readyState === "complete";
-    window.addEventListener("load", () => {
+    let loaded = document.readyState !== "loading";
+    if (!loaded) {
+      document.addEventListener("DOMContentLoaded", () => {
+        loaded = true;
+      }, { once: true });
+    }
+    setTimeout(() => {
       loaded = true;
+    }, 1000);
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted && ld.parentNode) {
+        document.body.classList.remove("ld");
+        ld.remove();
+      }
     });
 
     const buildWave = (pct, phase, amp) => {
@@ -48,7 +59,7 @@
 
     const t0 = performance.now();
     function step(t) {
-      const p = Math.min((t - t0) / 18, loaded ? 100 : 90);
+      const p = Math.min((t - t0) / 6.5, loaded ? 100 : 90);
       const clamped = Math.max(0, p);
       lp.textContent = Math.round(clamped);
       ld.style.setProperty("--p", clamped + "%");

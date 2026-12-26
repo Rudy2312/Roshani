@@ -251,7 +251,7 @@
 
   async function syncCoursesFromApi() {
     try {
-      const res = await fetch("/api/content", { cache: "no-store" });
+      const res = await fetch("/api/content");
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
       if (!data || !Array.isArray(data.courses) || data.courses.length === 0) return;
