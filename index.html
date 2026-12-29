@@ -38,7 +38,7 @@
   <script src="/js/modules.js" defer></script>
   <script src="/js/sections.js" defer></script>
   <script src="/js/gate.js?v=5" defer></script>
-  <script src="/js/main.js?v=13" defer></script>
+  <script src="/js/main.js?v=14" defer></script>
   <script src="/js/leadership.js" defer></script>
   <script src="/js/consultancy.js" defer></script>
 </head>
@@ -1298,7 +1298,7 @@
                 <label for="iq-phone"><span class="iq-label-icon">📱</span> Phone Number</label>
                 <div class="iq-phone-wrap">
                   <span class="iq-phone-prefix">+91</span>
-                  <input id="iq-phone" name="phone" type="tel" autocomplete="tel" required>
+                  <input id="iq-phone" name="phone" type="tel" inputmode="numeric" pattern="[0-9]{8,16}" autocomplete="tel-national" required>
                 </div>
                 <span class="er" aria-live="polite"></span>
               </div>
