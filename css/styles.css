@@ -135,6 +135,7 @@ section {
 }
 
 #ld {
+  flex-direction: column;
   position: fixed;
   inset: 0;
   z-index: 300;
@@ -162,6 +163,15 @@ section {
   display: block;
   border: 2px solid #efa72d;
   border-radius: 999px;
+}
+
+.ld-tagline {
+  margin: 16px 0 0;
+  color: #18382b;
+  font-size: clamp(1.2rem, 3vw, 2rem);
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
 }
 
 .ld-p {
