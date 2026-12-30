@@ -8,7 +8,8 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 405, { error: "Method not allowed" }, req);
   }
 
-  const rl = checkRateLimit(req, res, "health", { max: 120, windowMs: 60 * 1000 });
+  const rl = await checkRateLimit(req, res, "health", { max: 120, windowMs: 60 * 1000 });
+  if (rl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
   if (!rl.allowed) {
     return sendJson(res, 429, { error: "Too many requests." }, req);
   }

@@ -1707,3 +1707,6 @@
   initNavigation();
   syncCoursesFromApi();
 })(window.RT);
+
+const footerYear = document.getElementById("ftYear");
+if (footerYear) footerYear.textContent = new Date().getFullYear();

@@ -323,6 +323,7 @@ function isDevSeedRecord(row) {
     return sendJson(res, 400, { error: "Unknown resource." });
   }
   } catch (err) {
+    if (err.status === 503) return sendJson(res, 503, { error: "Service temporarily unavailable." });
     return sendJson(res, err.status || 502, { error: err.message || "Database service unavailable." });
   }
 
@@ -335,7 +336,8 @@ function isDevSeedRecord(row) {
     return sendJson(res, 403, { error: originCheck.error || "Forbidden origin." });
   }
 
-  const rl = checkRateLimit(req, res, { keyPrefix: "community:write", max: 60, windowMs: 60_000 });
+  const rl = await checkRateLimit(req, res, "community:write", { max: 60, windowMs: 60_000 });
+  if (rl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
   if (!rl.allowed) {
     return sendJson(res, 429, { error: "Too many requests. Please slow down." });
   }
@@ -590,6 +592,7 @@ function isDevSeedRecord(row) {
 
     return sendJson(res, 400, { error: "Unknown action." });
   } catch (err) {
+    if (err.status === 503) return sendJson(res, 503, { error: "Service temporarily unavailable." });
     return sendJson(res, err.status || 400, { error: err.message || "Community request failed." });
   }
 };

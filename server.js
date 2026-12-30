@@ -19,7 +19,7 @@ for (const envFile of [".env", ".env.local"]) {
 }
 
 const PORT = Number(process.env.PORT) || 4000;
-const ROOT = __dirname;
+const ROOT = path.join(__dirname, "dist");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -161,13 +161,8 @@ const server = http.createServer(async (req, res) => {
     fs.readFile(filePath, (readErr, data) => {
       if (readErr) {
         // SPA / Multi-page route fallback (matches vercel.json rewrites)
-        const isAssetPath =
-          urlPath.startsWith("/css/") ||
-          urlPath.startsWith("/js/") ||
-          urlPath.startsWith("/assets/") ||
-          urlPath === "/dashboard" ||
-          urlPath.startsWith("/dashboard/");
-        if (!isAssetPath) {
+        const siteRoute = /^\/(?:login|signup|verify-email|auth\/callback|services|faq|contact|(?:blogs|courses)(?:\/[\w-]+)?)\/?$/;
+        if (siteRoute.test(decodedPath)) {
           fs.readFile(path.join(ROOT, "index.html"), (idxErr, idxData) => {
             if (idxErr) {
               res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });

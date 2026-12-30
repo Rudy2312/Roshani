@@ -120,10 +120,19 @@ module.exports = async function handler(req, res) {
         const secureFlag = process.env.VERCEL || safeOrigin.startsWith("https://") ? "; Secure" : "";
 
         if (!code) {
-          const oauthState = crypto.randomBytes(16).toString("hex");
+          const linking = url.searchParams.get("link") === "1";
+          const current = linking && getSessionUser(req, await getDb());
+          if (linking) {
+            const authenticatedAt = getSessionPayload(req)?.passwordAuthenticatedAt;
+            if (!current || !Number.isFinite(authenticatedAt) || Date.now() - authenticatedAt > 10 * 60_000) {
+              return sendJson(res, 401, { error: "Sign in again with your password, then choose Connect Google within 10 minutes." }, req);
+            }
+          }
+          const oauthState = crypto.randomBytes(32).toString("hex");
+          const intent = signToken({ type: "google-intent", state: oauthState, linkUser: current ? current.id : null }, 600);
           appendCookie(
             res,
-            `rt_oauth_state=${oauthState}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`
+            `rt_oauth_state=${intent}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`
           );
           const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
           authUrl.searchParams.set("client_id", googleClientId);
@@ -140,7 +149,8 @@ module.exports = async function handler(req, res) {
         // Verify OAuth state parameter to prevent CSRF
         const returnedState = String(url.searchParams.get("state") || "");
         const cookies = parseCookies(req);
-        const expectedState = String(cookies.rt_oauth_state || "");
+        const intent = verifyToken(cookies.rt_oauth_state);
+        const expectedState = intent?.type === "google-intent" && intent.state;
         appendCookie(res, `rt_oauth_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`);
         if (!returnedState || !expectedState || !timingSafeStringEqual(returnedState, expectedState)) {
           res.statusCode = 302;
@@ -172,14 +182,29 @@ module.exports = async function handler(req, res) {
         });
         const profile = await profileRes.json().catch(() => ({}));
         const email = String(profile.email || "").trim().toLowerCase();
-        if (!profileRes.ok || !email) {
+        if (!profileRes.ok || !email || profile.email_verified !== true || typeof profile.sub !== "string" || !profile.sub.trim()) {
           res.statusCode = 302;
           res.setHeader("Location", "/login?oauth_error=google_no_email");
           return res.end();
         }
 
         const db = await getDb();
-        let user = db.users.find((u) => u.email === email);
+        let user = db.users.find((u) => u.googleSubject === profile.sub);
+        const emailOwner = db.users.find((u) => String(u.email || "").trim().toLowerCase() === email);
+        if (intent.linkUser) {
+          const current = getSessionUser(req, db);
+          if (!current || current.id !== intent.linkUser || (user && user.id !== current.id) ||
+              (!user && emailOwner?.id !== current.id) ||
+              (current.googleSubject && current.googleSubject !== profile.sub)) {
+            return sendJson(res, 403, { error: "Google account could not be linked to this profile." }, req);
+          }
+          current.googleSubject = profile.sub;
+          user = current;
+        } else if (!user && emailOwner) {
+          res.statusCode = 302;
+          res.setHeader("Location", "/login?oauth_error=link_required");
+          return res.end();
+        }
         const userCreated = !user;
         if (!user) {
           user = {
@@ -189,6 +214,7 @@ module.exports = async function handler(req, res) {
             role: "student",
             verified: true,
             oauthProvider: "google",
+            googleSubject: profile.sub,
             tokenVersion: 0,
             bio: "",
             phone: "",
@@ -203,15 +229,15 @@ module.exports = async function handler(req, res) {
           res.statusCode = 302;
           res.setHeader("Location", "/login?oauth_error=account_suspended");
           return res.end();
-        } else {
-          user.verified = true;
+        } else if (!user.verified) {
+          return sendJson(res, 403, { error: "Verify your account before signing in." }, req);
         }
 
         // Issue custom rt_session directly for Google OAuth (2-step OTP disabled for now).
         const sessionToken = signToken(buildSessionClaims(user), 60 * 60 * 24 * 30);
-        setSessionCookie(res, sessionToken, true, req);
         addActivity(db, user, "Signed in", `Signed in via Google OAuth as ${user.role}`);
         await saveDb(db, { syncTables: userCreated ? ["users"] : [] });
+        setSessionCookie(res, sessionToken, true, req);
 
         const role = String(user.role || "student").toLowerCase();
         const dest =
@@ -268,16 +294,17 @@ module.exports = async function handler(req, res) {
       const status = parseErr.message === "Payload too large" ? 413 : 400;
       return sendJson(res, status, { error: parseErr.message }, req);
     }
-    const globalRl = checkRateLimit(req, res, "auth-global", { max: 40, windowMs: 15 * 60 * 1000 });
-    if (!globalRl.allowed) {
-      return sendJson(res, 429, { error: `Too many requests. Try again in ${globalRl.retryAfterSeconds}s.` }, req);
-    }
-
     const action = String(body.action || "").trim();
 
     if (action === "logout") {
       clearSessionCookie(res, req);
       return sendJson(res, 200, { ok: true }, req);
+    }
+
+    const globalRl = await checkRateLimit(req, res, "auth-global", { max: 40, windowMs: 15 * 60 * 1000 });
+    if (globalRl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
+    if (!globalRl.allowed) {
+      return sendJson(res, 429, { error: `Too many requests. Try again in ${globalRl.retryAfterSeconds}s.` }, req);
     }
 
     if (action === "verify-otp" || action === "resend-otp") {
@@ -300,7 +327,8 @@ module.exports = async function handler(req, res) {
     const db = await getDb();
 
     if (action === "signup") {
-      const rl = checkRateLimit(req, res, "auth-signup", { max: 15, windowMs: 15 * 60 * 1000 });
+      const rl = await checkRateLimit(req, res, "auth-signup", { max: 15, windowMs: 15 * 60 * 1000 });
+      if (rl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -414,7 +442,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "login") {
-      const rl = checkRateLimit(req, res, "auth-login", { max: 15, windowMs: 15 * 60 * 1000 });
+      const rl = await checkRateLimit(req, res, "auth-login", { max: 15, windowMs: 15 * 60 * 1000 });
+      if (rl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many login attempts. Please wait ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -461,12 +490,12 @@ module.exports = async function handler(req, res) {
 
       // Direct session login without 2-step OTP (works for verified password users and demo accounts).
       const sessionToken = signToken(
-        buildSessionClaims(user),
+        { ...buildSessionClaims(user), passwordAuthenticatedAt: Date.now() },
         remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
       );
-      setSessionCookie(res, sessionToken, remember, req);
       addActivity(db, user, "Signed in", `Logged in as ${user.role}`);
       await saveDb(db, { syncTables: [] });
+      setSessionCookie(res, sessionToken, remember, req);
       return sendJson(res, 200, {
         user: sanitizeUser(user),
         message: "Signed in successfully.",
@@ -474,7 +503,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "complete-email-verification") {
-      const rl = checkRateLimit(req, res, "auth-verify-email", { max: 20, windowMs: 15 * 60 * 1000 });
+      const rl = await checkRateLimit(req, res, "auth-verify-email", { max: 20, windowMs: 15 * 60 * 1000 });
+      if (rl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many verification attempts. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -582,7 +612,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "resend-verification") {
-      const rl = checkRateLimit(req, res, "auth-resend-verification", { max: 6, windowMs: 15 * 60 * 1000 });
+      const rl = await checkRateLimit(req, res, "auth-resend-verification", { max: 6, windowMs: 15 * 60 * 1000 });
+      if (rl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -648,7 +679,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "forgot-password") {
-      const rl = checkRateLimit(req, res, "auth-forgot-password", { max: 8, windowMs: 15 * 60 * 1000 });
+      const rl = await checkRateLimit(req, res, "auth-forgot-password", { max: 8, windowMs: 15 * 60 * 1000 });
+      if (rl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -714,7 +746,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "reset-password") {
-      const rl = checkRateLimit(req, res, "auth-reset-password", { max: 10, windowMs: 15 * 60 * 1000 });
+      const rl = await checkRateLimit(req, res, "auth-reset-password", { max: 10, windowMs: 15 * 60 * 1000 });
+      if (rl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
       if (!rl.allowed) {
         return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
       }
@@ -794,7 +827,9 @@ module.exports = async function handler(req, res) {
 
     return sendJson(res, 400, { error: "Unknown auth action." }, req);
   } catch (err) {
+    if (err.code === "CONFLICT") return sendJson(res, 409, { error: "Account information changed. Please try again." }, req);
     console.error("Auth API error:", err);
+    if (err.status === 503) return sendJson(res, 503, { error: "Service temporarily unavailable. Please try again." }, req);
     return sendJson(res, 500, { error: "Internal server error." }, req);
   }
 };

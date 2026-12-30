@@ -504,6 +504,9 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     assert.equal(oldSessionCheck.status, 401);
 
     // Production forgot-password without Supabase Auth configured returns 503
+    const previousLimiterUrl = process.env.RATE_LIMIT_REDIS_URL;
+    const previousLimiterToken = process.env.RATE_LIMIT_REDIS_TOKEN;
+    const previousFetch = global.fetch;
     const prevNodeEnv = process.env.NODE_ENV;
     const prevEmailUser = process.env.EMAIL_USER;
     const prevEmailPass = process.env.EMAIL_PASS;
@@ -512,6 +515,12 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     const { Readable } = require("stream");
     try {
       process.env.NODE_ENV = "production";
+      process.env.RATE_LIMIT_REDIS_URL = "https://limiter.example.test";
+      process.env.RATE_LIMIT_REDIS_TOKEN = "test";
+      global.fetch = async (url) => {
+        assert.equal(String(url), "https://limiter.example.test/");
+        return Response.json({ result: [1, 60000] });
+      };
       delete process.env.EMAIL_USER;
       delete process.env.EMAIL_PASS;
       storeMod.loadDb = async () => ({ users: [], notifications: [], activity: [] });
@@ -522,15 +531,22 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       req.headers = { "content-type": "application/json", host: "localhost:4000" };
       req.socket = { remoteAddress: "127.0.0.1" };
       let status = 200;
+      let responseBody;
       const res = {
         headersSent: false,
         statusCode: 200,
         setHeader() { },
-        end() { status = this.statusCode; },
+        end(body) { status = this.statusCode; responseBody = JSON.parse(body); },
       };
       await authHandler(req, res);
       assert.equal(status, 503);
+      assert.match(responseBody.error, /Password reset email is not configured/);
     } finally {
+      global.fetch = previousFetch;
+      if (previousLimiterUrl === undefined) delete process.env.RATE_LIMIT_REDIS_URL;
+      else process.env.RATE_LIMIT_REDIS_URL = previousLimiterUrl;
+      if (previousLimiterToken === undefined) delete process.env.RATE_LIMIT_REDIS_TOKEN;
+      else process.env.RATE_LIMIT_REDIS_TOKEN = previousLimiterToken;
       storeMod.loadDb = origLoadDb;
       delete require.cache[require.resolve("../api/auth")];
       if (prevNodeEnv === undefined) delete process.env.NODE_ENV;

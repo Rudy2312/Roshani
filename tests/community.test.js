@@ -919,10 +919,10 @@ test("Community API: quiz security, DB failure 502, RPC identity & frontend sync
     await handler(makePost({ action: "quiz_submit", quizId: 1, answers: { "10": 100 } }), dupSub);
     assert.equal(dupSub.statusCode, 400);
 
-    // 7. Frontend synchronization check in community.html
+    // 7. Frontend synchronization check in js/community.js
     const fs = require("node:fs");
     const path = require("node:path");
-    const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+    const html = fs.readFileSync(path.join(__dirname, "..", "js", "community.js"), "utf8");
     assert.equal(html.includes("apiLoadQuizAttempts()"), true);
     assert.equal(html.includes("await apiLoadSession()"), true);
   } finally {
@@ -936,10 +936,10 @@ test("Community UI: Quiz() renders loading, error, guest, and completed/unattemp
   const fs = require("node:fs");
   const path = require("node:path");
   const vm = require("node:vm");
-  const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "js", "community.js"), "utf8");
   const start = html.indexOf("function Quiz(){");
   const end = html.indexOf("const lvl=p=>", start);
-  assert.ok(start !== -1 && end !== -1, "Quiz() function should exist in community.html");
+  assert.ok(start !== -1 && end !== -1, "Quiz() function should exist in js/community.js");
   const quizFnSrc = html.slice(start, end);
 
   const runQuiz = (apiState) => {
@@ -1074,7 +1074,7 @@ test("Community UI: Lb() states, member highlight, stale-response guard & no dem
   const fs = require("node:fs");
   const path = require("node:path");
   const vm = require("node:vm");
-  const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "js", "community.js"), "utf8");
 
   const lbStart = html.indexOf("function Lb(){");
   const lbEnd = html.indexOf("function Prof(", lbStart);
@@ -1276,7 +1276,7 @@ test("Community UI: Rewards() states, no demo fallback & apiRedeemReward() sync"
   const fs = require("node:fs");
   const path = require("node:path");
   const vm = require("node:vm");
-  const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "js", "community.js"), "utf8");
 
   const rStart = html.indexOf("function Rewards(){");
   const rEnd = html.indexOf("function Lb(){", rStart);
@@ -1320,7 +1320,7 @@ test("Community UI: apiRedeemReward() reuses clientRequestId on retry and holds 
   const fs = require("node:fs");
   const path = require("node:path");
   const vm = require("node:vm");
-  const html = fs.readFileSync(path.join(__dirname, "..", "community.html"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "js", "community.js"), "utf8");
   const fnStart = html.indexOf("async function apiRedeemReward(");
   const fnEnd = html.indexOf("async function apiLoadLeaderboard(", fnStart);
   assert.ok(fnStart !== -1 && fnEnd !== -1);

@@ -47,7 +47,12 @@ function normalizeCertRecord(c) {
 }
 
 module.exports = async function handler(req, res) {
-  const db = await loadDb();
+  let db;
+  try {
+    db = await loadDb();
+  } catch {
+    return sendJson(res, 503, { error: "Account store temporarily unavailable." }, req);
+  }
   if (ensureStudentCodes(db)) {
     await saveDb(db);
   }

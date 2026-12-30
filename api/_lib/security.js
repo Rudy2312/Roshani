@@ -18,6 +18,11 @@ const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 // In-memory rate limit store: Map<string, { count: number, resetAt: number }>
 const rateLimitStore = new Map();
+const RATE_WINDOW_SCRIPT = `
+  local count = redis.call("INCR", KEYS[1])
+  if count == 1 then redis.call("PEXPIRE", KEYS[1], ARGV[1]) end
+  return {count, redis.call("PTTL", KEYS[1])}
+`;
 const MAX_RATE_BUCKETS = 10000;
 
 const ACCOUNT_LOCK_THRESHOLD = 5;
@@ -70,6 +75,7 @@ function applySecurityHeaders(req, res, options = {}) {
       [
         "default-src 'self'",
         "script-src 'self' 'unsafe-inline'",
+        ...(/^\/dashboard(?:[/?]|$)/.test(req?.url || "") ? [] : ["script-src-elem 'self'"]),
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: https: blob:",
@@ -93,28 +99,50 @@ function applySecurityHeaders(req, res, options = {}) {
  * Enforce an IP+bucket rate limit.
  * Returns { allowed: true, remaining, resetAt } or { allowed: false, retryAfterSeconds }.
  */
-function checkRateLimit(req, res, bucket, { max = 60, windowMs = 60 * 1000 } = {}) {
-  if (process.env.DISABLE_RATE_LIMIT === "1") {
+async function checkRateLimit(req, res, bucket, { max = 60, windowMs = 60 * 1000 } = {}) {
+  const production = Boolean(process.env.VERCEL || process.env.NODE_ENV === "production");
+  if (!production && process.env.DISABLE_RATE_LIMIT === "1") {
     return { allowed: true, remaining: max, resetAt: Date.now() + windowMs };
   }
 
   const now = Date.now();
-  if (rateLimitStore.size > MAX_RATE_BUCKETS) {
-    for (const [k, v] of rateLimitStore.entries()) {
-      if (now >= v.resetAt) rateLimitStore.delete(k);
+  const key = `roshani:rate:${bucket}:${getClientIp(req)}`;
+  const endpoint = process.env.RATE_LIMIT_REDIS_URL;
+  let entry;
+  if (production || endpoint) {
+    try {
+      const url = new URL(endpoint);
+      const token = process.env.RATE_LIMIT_REDIS_TOKEN;
+      if (url.protocol !== "https:" || !token) throw new Error("Invalid rate limiter configuration");
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(["EVAL", RATE_WINDOW_SCRIPT, 1, key, windowMs]),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!response.ok) throw new Error("Rate counter unavailable");
+      const { result } = await response.json();
+      if (!Array.isArray(result) || result.length !== 2 ||
+          !result.every(Number.isSafeInteger) || result[0] < 1 || result[1] < 0) {
+        throw new Error("Invalid rate counter response");
+      }
+      entry = { count: result[0], resetAt: now + result[1] };
+    } catch {
+      return { allowed: false, unavailable: true };
     }
+  } else {
+    if (rateLimitStore.size > MAX_RATE_BUCKETS) {
+      for (const [k, v] of rateLimitStore) {
+        if (now >= v.resetAt) rateLimitStore.delete(k);
+      }
+    }
+    entry = rateLimitStore.get(key);
+    if (!entry || now >= entry.resetAt) {
+      entry = { count: 0, resetAt: now + windowMs };
+      rateLimitStore.set(key, entry);
+    }
+    entry.count += 1;
   }
-
-  const ip = getClientIp(req);
-  const key = `${bucket}:${ip}`;
-  let entry = rateLimitStore.get(key);
-
-  if (!entry || now >= entry.resetAt) {
-    entry = { count: 0, resetAt: now + windowMs };
-    rateLimitStore.set(key, entry);
-  }
-
-  entry.count += 1;
   const remaining = Math.max(0, max - entry.count);
   const retryAfterSeconds = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
 

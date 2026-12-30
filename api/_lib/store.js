@@ -1367,6 +1367,15 @@ async function saveDbMigrations(db, reloadDb) {
 }
 
 async function loadDb() {
+  try {
+    return await readStore();
+  } catch (error) {
+    error.status = 503;
+    throw error;
+  }
+}
+
+async function readStore() {
   const isProd = isProductionRuntime();
   const { baseUrl: supaUrl, secret: supaSecret } = getSupabaseConfig();
 
@@ -1411,7 +1420,7 @@ async function loadDb() {
     try {
       existing = JSON.parse(fs.readFileSync(filePath, "utf8"));
     } catch {
-      existing = null;
+      throw new Error("Local account store is unreadable.");
     }
 
     if (existing) {

@@ -127,6 +127,21 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     resetRateLimits();
   });
 
+  it("returns a retryable error without replacing an unreadable account store or clearing the session", async () => {
+    const saved = fs.existsSync(TEMP_DB) ? fs.readFileSync(TEMP_DB) : null;
+    const cookie = "rt_session=" + signToken({ uid: "sample", type: "session" });
+    try {
+      fs.writeFileSync(TEMP_DB, "{");
+      const response = await request("/api/profile", { headers: { Cookie: cookie } });
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get("set-cookie"), null);
+      assert.equal(fs.readFileSync(TEMP_DB, "utf8"), "{");
+    } finally {
+      if (saved) fs.writeFileSync(TEMP_DB, saved);
+      else fs.unlinkSync(TEMP_DB);
+    }
+  });
+
   it("sets strict security headers on HTML and API responses", async () => {
     const htmlRes = await request("/");
     assert.equal(htmlRes.status, 200);
@@ -167,6 +182,12 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     for (const p of blockedStaticPaths) {
       const res = await request(p);
       assert.equal(res.status, 403, `Expected 403 for ${p}, got ${res.status}`);
+    }
+
+    assert.equal((await request("/profile-review.txt")).status, 404);
+    assert.equal((await request("/missing-fixture.css")).status, 404);
+    for (const route of ["/blogs/sample-article", "/courses/sample-course", "/dashboard/student/", "/verify/EXAMPLE", "/community.html"]) {
+      assert.equal((await request(route)).status, 200, route);
     }
 
     const internalApi = await request("/api/_lib/auth.js");
@@ -469,12 +490,12 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     assert.equal(newCheck.status, 200);
   });
 
-  it("enforces OAuth state validation, signs Google users in directly without OTP, and preserves isolated session hydration", async () => {
+  it("enforces OAuth state validation, signs Google users in directly without OTP, and rejects sessions for missing users", async () => {
     const initRes = await request("/api/auth?provider=google");
     assert.equal(initRes.status, 302);
     const location = initRes.headers.get("location") || "";
-    const stateMatch = /state=([a-f0-9]{32})/.exec(location);
-    assert.ok(stateMatch, "Expected 32-hex state parameter on Google redirect");
+    const stateMatch = /state=([a-f0-9]{64})/.exec(location);
+    assert.ok(stateMatch, "Expected 64-hex state parameter on Google redirect");
     const oauthCookie = initRes.headers.get("set-cookie") || "";
     assert.match(oauthCookie, /rt_oauth_state=/);
     assert.match(oauthCookie, /Path=\//i);
@@ -488,6 +509,7 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
     assert.equal(badCallback.status, 302);
     assert.equal(badCallback.headers.get("location"), "/login?oauth_error=invalid_state");
 
+    const profile = { sub: "test-google-subject", email_verified: true, email: "oauth.student@example.com", name: "OAuth Student" };
     const origFetch = global.fetch;
     global.fetch = async (url, opts) => {
       const target = String(url);
@@ -498,7 +520,7 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
         });
       }
       if (target === "https://www.googleapis.com/oauth2/v3/userinfo") {
-        return new Response(JSON.stringify({ email: "oauth.student@example.com", name: "OAuth Student" }), {
+        return new Response(JSON.stringify(profile), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
@@ -525,6 +547,35 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
       assert.equal((await request("/api/lms", { headers: { Cookie: sessionCookie } })).status, 200);
       assert.equal((await request("/api/admin", { headers: { Cookie: sessionCookie } })).status, 403);
 
+      async function signInWithGoogle(cookie = "", link = false) {
+        const start = await request("/api/auth?provider=google" + (link ? "&link=1" : ""), { headers: { Cookie: cookie } });
+        assert.equal(start.status, 302);
+        const state = new URL(start.headers.get("location")).searchParams.get("state");
+        const intent = extractCookie(start.headers, "rt_oauth_state");
+        return request("/api/auth/google/callback?code=mock&state=" + encodeURIComponent(state), {
+          headers: { Cookie: [cookie, intent].filter(Boolean).join("; ") },
+        });
+      }
+      profile.email = "changed@example.com";
+      const returning = await signInWithGoogle();
+      const returningSession = await request("/api/auth", { headers: { Cookie: extractCookie(returning.headers, "rt_session") } });
+      assert.equal(returningSession.json.user.id, meRes.json.user.id);
+      profile.email_verified = false;
+      const unverifiedProfile = await signInWithGoogle();
+      assert.equal(extractCookie(unverifiedProfile.headers, "rt_session"), "");
+      profile.email_verified = true;
+      profile.sub = "different-google-subject";
+      profile.email = "admin@roshani.net";
+      const collision = await signInWithGoogle();
+      assert.equal(collision.headers.get("location"), "/login?oauth_error=link_required");
+      assert.equal(extractCookie(collision.headers, "rt_session"), "");
+      profile.email = "link-member@example.com";
+      const passwordSession = await signupVerifyAndLogin({ email: profile.email, name: "Link Member" });
+      const linked = await signInWithGoogle(passwordSession, true);
+      assert.equal(linked.headers.get("location"), "/dashboard/student/");
+      const linkedUser = await request("/api/auth", { headers: { Cookie: passwordSession } });
+      assert.equal(linkedUser.json.user.googleLinked, true);
+
       // Simulate a separate serverless lambda whose local DB copy doesn't have the OAuth user yet
       const hydratedCookie = `rt_session=${signToken(
         {
@@ -543,14 +594,13 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
         headers: { Cookie: hydratedCookie },
       });
       assert.equal(hydratedRes.status, 200);
-      assert.equal(hydratedRes.json.authenticated, true);
-      assert.equal(hydratedRes.json.user.email, "isolated.google@example.com");
+      assert.equal(hydratedRes.json.authenticated, false);
+      assert.equal(hydratedRes.json.user, null);
 
       const hydratedLms = await request("/api/lms", {
         headers: { Cookie: hydratedCookie },
       });
-      assert.equal(hydratedLms.status, 200);
-      assert.equal(hydratedLms.json.lms.studentProfile.email, "isolated.google@example.com");
+      assert.equal(hydratedLms.status, 401);
     } finally {
       global.fetch = origFetch;
     }
