@@ -2275,6 +2275,16 @@ footer .ft-social-links a:focus-visible .ft-social-icon rect:first-of-type {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  body:has(#tools-pin:hover) #cur {
+    background: #fff;
+    box-shadow: 0 0 0 2px #172d23;
+  }
+
+  body:has(#tools-pin:hover) #cr i {
+    border-color: #fff;
+    box-shadow: 0 0 0 1px #172d23;
+  }
+
   #cur {
     display: block;
   }
