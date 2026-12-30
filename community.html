@@ -68,6 +68,650 @@ input[aria-invalid=true]{border-color:var(--bad)}details>summary{padding:2px 0}
 @media(max-width:900px){nav{order:3;flex-basis:100%;flex-wrap:wrap;overflow-x:visible;gap:4px}nav a{padding:5px 9px;font-size:14px}}
 @media(max-width:700px){main{padding:14px 12px 50px}h1{font-size:22px}.bar{gap:8px}.mod{align-items:flex-end;padding:8px}}
 @media(pointer:coarse){.btn,.pill,.vt button{min-height:40px}.vt button{min-width:40px}}
+
+/* Community-only Roshani theme */
+body:has(> #app) {
+  --bg: #F6F0E4;
+  --bg2: #EBE1CE;
+  --card: #FFFDF7;
+  --ink: #292722;
+  --mut: #716C62;
+  --line: rgba(41, 39, 34, .14);
+  --acc: #C96B50;
+  --acc2: #DF9278;
+  --accx: #18382B;
+  --accx2: #244C3A;
+  --ok: #244C3A;
+  --bad: #A94C38;
+  min-height: 100vh;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(235, 225, 206, .58), transparent 36rem),
+    var(--bg);
+  color: var(--ink);
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.55;
+}
+body:has(> #app) *,
+body:has(> #app) *::before,
+body:has(> #app) *::after { box-sizing: border-box; }
+body:has(> #app) a { color: inherit; text-decoration: none; }
+body:has(> #app) :focus-visible {
+  outline: 3px solid var(--acc);
+  outline-offset: 3px;
+}
+body:has(> #app) ::selection { background: var(--accx); color: var(--card); }
+body:has(> #app) > .proto {
+  padding: 7px 16px;
+  background: var(--accx);
+  color: var(--card);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .035em;
+}
+body:has(> #app) > header {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 5;
+  background: rgba(255, 253, 247, .92);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 5px 22px rgba(41, 39, 34, .045);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+body:has(> #app) > header .bar {
+  width: min(100%, 1280px);
+  max-width: none;
+  min-width: 0;
+  margin: auto;
+  padding: 12px clamp(16px, 3vw, 36px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "brand account" "nav back";
+  gap: 8px 20px;
+  align-items: center;
+}
+body:has(> #app) > header .logo {
+  grid-area: brand;
+  width: fit-content;
+  color: var(--accx);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.045em;
+}
+body:has(> #app) > header .logo i {
+  margin-left: 4px;
+  color: var(--acc);
+  font-size: .82em;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+body:has(> #app) > header #nav {
+  grid-area: nav;
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(36, 76, 58, .3) transparent;
+}
+body:has(> #app) > header #nav a {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 8px 11px;
+  border-radius: 7px;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color .18s ease, background-color .18s ease;
+}
+body:has(> #app) > header #nav a:hover,
+body:has(> #app) > header #nav a.on {
+  background: rgba(36, 76, 58, .075);
+  color: var(--accx);
+}
+body:has(> #app) > header #nav a.on::after {
+  position: absolute;
+  right: 11px;
+  bottom: 3px;
+  left: 11px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--acc);
+  content: "";
+}
+body:has(> #app) > header #acct {
+  grid-area: account;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+  color: var(--mut);
+  font-size: 12px;
+}
+body:has(> #app) > header #acct .tag { margin: 0; }
+body:has(> #app) > header .bar > .btn {
+  grid-area: back;
+  justify-self: end;
+  white-space: nowrap;
+}
+body:has(> #app) #app {
+  width: min(100%, 1280px);
+  max-width: none;
+  min-width: 0;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 48px) clamp(16px, 3vw, 36px) 72px;
+}
+body:has(> #app) #app h1,
+body:has(> #app) #app h2,
+body:has(> #app) #app h3 {
+  color: var(--ink);
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+body:has(> #app) #app h1 {
+  margin: 0 0 8px;
+  font-size: clamp(1.7rem, 3.5vw, 2.5rem);
+  font-weight: 750;
+}
+body:has(> #app) #app h2 {
+  margin: 30px 0 13px;
+  font-size: clamp(1.12rem, 2vw, 1.4rem);
+  font-weight: 750;
+}
+body:has(> #app) #app h3 {
+  margin: 0 0 7px;
+  font-size: 1.04rem;
+  font-weight: 700;
+}
+body:has(> #app) #app p { margin-top: 8px; }
+body:has(> #app) #app .mut {
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.55;
+}
+body:has(> #app) #app .card {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 253, 247, .94);
+  box-shadow: 0 3px 12px rgba(41, 39, 34, .035);
+}
+body:has(> #app) #app .grid {
+  min-width: 0;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+body:has(> #app) #app .two {
+  min-width: 0;
+  gap: clamp(22px, 3vw, 36px);
+  grid-template-columns: minmax(0, 1.85fr) minmax(260px, .9fr);
+  margin-top: 30px;
+}
+body:has(> #app) #app .two > div { min-width: 0; }
+body:has(> #app) #app .row {
+  min-width: 0;
+  gap: 9px;
+  align-items: center;
+}
+body:has(> #app) #app .row > * { min-width: 0; }
+body:has(> #app) #app .row > .sp { min-width: 0; }
+body:has(> #app) #app .btn {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border: 1px solid rgba(41, 39, 34, .18);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition: transform .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+body:has(> #app) #app .btn:hover,
+body:has(> #app) > header .btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--accx);
+  box-shadow: 0 4px 12px rgba(24, 56, 43, .12);
+}
+body:has(> #app) #app .btn.p,
+body:has(> #app) > header .btn.p {
+  border-color: var(--accx);
+  background: var(--accx);
+  color: #fffdf7;
+}
+body:has(> #app) #app .btn.p:hover,
+body:has(> #app) > header .btn.p:hover {
+  border-color: var(--accx2);
+  background: var(--accx2);
+}
+body:has(> #app) #app .btn.sm,
+body:has(> #app) > header .btn.sm {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+body:has(> #app) #app .btn:disabled,
+body:has(> #app) > header .btn:disabled { transform: none; box-shadow: none; }
+body:has(> #app) #app .pill {
+  min-height: 36px;
+  padding: 7px 13px;
+  border-color: var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 650;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+body:has(> #app) #app .pill:hover,
+body:has(> #app) #app .pill.on {
+  border-color: var(--accx);
+  background: var(--accx);
+  color: var(--card);
+}
+body:has(> #app) #app .tag {
+  display: inline-flex;
+  align-items: center;
+  margin: 3px 4px 2px 0;
+  padding: 4px 9px;
+  border: 1px solid rgba(36, 76, 58, .15);
+  border-radius: 5px;
+  background: rgba(36, 76, 58, .055);
+  color: var(--accx2);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+body:has(> #app) #app .ok {
+  color: var(--ok);
+  font-weight: 700;
+}
+body:has(> #app) #app .bad {
+  color: var(--bad);
+  font-weight: 700;
+}
+body:has(> #app) #app .card.bad {
+  border-color: rgba(169, 76, 56, .22);
+  background: #fff8f4;
+}
+body:has(> #app) #app .card.ok {
+  border-color: rgba(36, 76, 58, .2);
+  background: #f5f8f2;
+}
+body:has(> #app) #app .card.mut {
+  border-style: dashed;
+  background: rgba(255, 253, 247, .72);
+}
+body:has(> #app) #app :is(input, select, textarea) {
+  min-height: 42px;
+  margin: 5px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(41, 39, 34, .2);
+  border-radius: 7px;
+  background: #fffefa;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+body:has(> #app) #app :is(input, select, textarea):focus {
+  border-color: var(--accx2);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(36, 76, 58, .11);
+  outline: none;
+}
+body:has(> #app) #app textarea { min-height: 110px; resize: vertical; }
+body:has(> #app) #app input[type="checkbox"] {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  margin: 0 7px 0 0;
+  accent-color: var(--accx);
+  vertical-align: middle;
+}
+body:has(> #app) #app .row > input,
+body:has(> #app) #app form.row > input { width: auto; }
+body:has(> #app) #app label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+body:has(> #app) #app .stat {
+  color: var(--accx);
+  font-size: clamp(1.8rem, 3vw, 2.35rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -.055em;
+  line-height: 1.1;
+}
+body:has(> #app) #app:has(> .two) > .card:first-child {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(24px, 4.5vw, 48px);
+  border-color: rgba(24, 56, 43, .16);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(223, 146, 120, .16), transparent 24rem),
+    linear-gradient(112deg, #fffdf7 0%, #f7f2e8 100%);
+  box-shadow: 0 12px 38px rgba(41, 39, 34, .07);
+}
+body:has(> #app) #app:has(> .two) > .card:first-child h1 {
+  max-width: 18ch;
+  margin-bottom: 10px;
+  color: var(--accx);
+  font-size: clamp(2.1rem, 5vw, 3.45rem);
+  letter-spacing: -.055em;
+}
+body:has(> #app) #app:has(> .two) > .card:first-child > p {
+  max-width: 58ch;
+  margin: 0 0 22px;
+  color: var(--mut);
+  font-size: 15px;
+}
+body:has(> #app) #app:has(> .two) > .card:first-child form.row {
+  max-width: 700px;
+  gap: 10px;
+}
+body:has(> #app) #app:has(> .two) > .card:first-child form.row input {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+}
+body:has(> #app) #app:has(> .two) > .card:first-child > .row { margin-top: 14px; }
+body:has(> #app) #app:has(> .two) > .grid:nth-child(2) {
+  gap: 14px;
+  margin-top: 16px !important;
+}
+body:has(> #app) #app:has(> .two) > .grid:nth-child(2) > .card {
+  position: relative;
+  min-height: 112px;
+  padding: 20px 22px;
+  overflow: hidden;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+body:has(> #app) #app:has(> .two) > .grid:nth-child(2) > .card::after {
+  position: absolute;
+  right: 18px;
+  bottom: 13px;
+  color: rgba(36, 76, 58, .1);
+  font-size: 35px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+body:has(> #app) #app:has(> .two) > .grid:nth-child(2) > .card:nth-child(1)::after { content: "?"; }
+body:has(> #app) #app:has(> .two) > .grid:nth-child(2) > .card:nth-child(2)::after { content: "✓"; }
+body:has(> #app) #app:has(> .two) > .grid:nth-child(2) > .card:nth-child(3)::after { content: "＋"; }
+body:has(> #app) #app:has(> .two) > .grid:nth-child(2) > .card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(36, 76, 58, .28);
+  box-shadow: 0 10px 22px rgba(41, 39, 34, .08);
+}
+body:has(> #app) #app .q {
+  align-items: flex-start;
+  gap: 16px;
+  padding: 17px;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+body:has(> #app) #app .q:hover {
+  transform: translateY(-2px);
+  border-color: rgba(36, 76, 58, .26);
+  box-shadow: 0 9px 20px rgba(41, 39, 34, .075);
+}
+body:has(> #app) #app .q:has(.ok) { border-left: 3px solid var(--accx2); }
+body:has(> #app) #app .q h3 { font-size: 16px; line-height: 1.4; }
+body:has(> #app) #app .q h3 a:hover { color: var(--accx2); }
+body:has(> #app) #app .vt {
+  min-width: 48px;
+  gap: 5px;
+  padding: 7px 5px;
+  border: 1px solid rgba(36, 76, 58, .12);
+  border-radius: 8px;
+  background: rgba(36, 76, 58, .04);
+  color: var(--accx);
+}
+body:has(> #app) #app .vt b { font-size: 16px; font-variant-numeric: tabular-nums; }
+body:has(> #app) #app .vt button {
+  width: 32px;
+  height: 30px;
+  border-color: transparent;
+  border-radius: 6px;
+  color: var(--accx);
+  transition: background-color .16s ease, color .16s ease;
+}
+body:has(> #app) #app .vt button:hover,
+body:has(> #app) #app .vt button[aria-pressed="true"] {
+  border-color: var(--accx);
+  background: var(--accx);
+  color: var(--card);
+}
+body:has(> #app) #app .two > div:nth-child(2) > .card:first-of-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+body:has(> #app) #app .two > div:nth-child(2) > .card:first-of-type .tag {
+  margin: 0;
+  padding: 7px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  transition: transform .16s ease, background-color .16s ease, color .16s ease;
+}
+body:has(> #app) #app .two > div:nth-child(2) > .card:first-of-type .tag:hover {
+  transform: translateY(-2px);
+  background: var(--accx);
+  color: var(--card);
+}
+body:has(> #app) #app .two > div:nth-child(2) > h2 { margin-top: 24px; }
+body:has(> #app) #app .two > div:nth-child(2) > .card .row {
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(41, 39, 34, .08);
+}
+body:has(> #app) #app .two > div:nth-child(2) > .card .row:last-child { border-bottom: 0; }
+body:has(> #app) #app .two > div:nth-child(2) > .card:nth-of-type(2) .row {
+  font-size: 13px;
+}
+body:has(> #app) #app .two > div:nth-child(2) > .card:nth-of-type(3) {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(36, 76, 58, .17);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(223, 146, 120, .22), transparent 14rem),
+    linear-gradient(125deg, #fffdf7, #f3eee3);
+}
+body:has(> #app) #app .two > div:nth-child(2) > .card:nth-of-type(3) b {
+  color: var(--accx);
+  font-size: 15px;
+}
+body:has(> #app) #app .two > div:nth-child(2) > .card:nth-of-type(3) .btn {
+  border-color: rgba(36, 76, 58, .2);
+  background: rgba(36, 76, 58, .07);
+  color: var(--accx);
+}
+body:has(> #app) #app .two > div:nth-child(2) > .card:nth-of-type(3) .btn:hover {
+  background: var(--accx);
+  color: var(--card);
+}
+body:has(> #app) #app .bg {
+  height: 9px;
+  border-radius: 99px;
+  background: rgba(36, 76, 58, .1);
+}
+body:has(> #app) #app .bg b {
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accx), var(--accx2));
+}
+body:has(> #app) #app .img {
+  border: 1px solid rgba(36, 76, 58, .12);
+  border-radius: 10px;
+  background: var(--bg2);
+  color: var(--accx);
+}
+body:has(> #app) #app details {
+  padding: 15px 0;
+  border-bottom-color: var(--line);
+}
+body:has(> #app) #app details:first-child { padding-top: 2px; }
+body:has(> #app) #app summary {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+body:has(> #app) #app summary::marker { color: var(--acc); }
+body:has(> #app) #app details p { color: var(--mut); }
+body:has(> #app) #app .wrap {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  scrollbar-width: thin;
+}
+body:has(> #app) #app table { min-width: 460px; }
+body:has(> #app) #app th {
+  background: rgba(36, 76, 58, .055);
+  color: var(--accx);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+body:has(> #app) #app td,
+body:has(> #app) #app th {
+  padding: 11px 13px;
+  border-bottom-color: rgba(41, 39, 34, .09);
+  vertical-align: middle;
+}
+body:has(> #app) #app tr:last-child td { border-bottom: 0; }
+body:has(> #app) #app .opt {
+  min-height: 46px;
+  padding: 12px 14px;
+  border-radius: 7px;
+  white-space: normal;
+}
+body:has(> #app) #app .dots button {
+  width: 38px;
+  height: 38px;
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+body:has(> #app) #app .dots button.a {
+  border-color: var(--accx);
+  background: var(--accx);
+  color: var(--card);
+}
+body:has(> #app) #app .dots button.c { outline-color: var(--acc); }
+body:has(> #app) #modal .mod {
+  padding: 20px;
+  background: rgba(24, 35, 28, .58);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+body:has(> #app) #modal .mod > .card {
+  max-width: 480px;
+  padding: clamp(22px, 4vw, 32px);
+  border-color: rgba(41, 39, 34, .12);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 24px 70px rgba(16, 24, 18, .2);
+}
+body:has(> #app) #toast {
+  z-index: 30;
+  max-width: min(92vw, 520px);
+  padding: 11px 17px;
+  border: 1px solid rgba(255, 253, 247, .18);
+  border-radius: 8px;
+  background: var(--accx);
+  box-shadow: 0 10px 28px rgba(16, 24, 18, .2);
+  color: var(--card);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+body:has(> #app) .skip {
+  border-radius: 6px;
+  background: var(--accx);
+  color: var(--card);
+}
+@media (max-width: 900px) {
+  body:has(> #app) > header .bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 12px;
+  }
+  body:has(> #app) > header #nav {
+    flex-basis: auto;
+    gap: 3px;
+    overflow-x: auto;
+  }
+  body:has(> #app) > header #nav a { padding: 8px 9px; font-size: 12px; }
+  body:has(> #app) #app .two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  body:has(> #app) > .proto { font-size: 10px; line-height: 1.4; }
+  body:has(> #app) > header .bar {
+    padding: 10px 14px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand account" "nav nav" "back back";
+    gap: 7px 10px;
+  }
+  body:has(> #app) > header .logo { font-size: 17px; }
+  body:has(> #app) > header #acct { font-size: 11px; }
+  body:has(> #app) > header #nav {
+    width: 100%;
+    margin: 0 -2px;
+    padding: 1px 2px 5px;
+    scrollbar-width: none;
+  }
+  body:has(> #app) > header #nav::-webkit-scrollbar { display: none; }
+  body:has(> #app) > header #nav a { padding: 7px 9px; }
+  body:has(> #app) > header .bar > .btn { justify-self: start; }
+  body:has(> #app) #app { padding: 24px 14px 52px; }
+  body:has(> #app) #app:has(> .two) > .card:first-child { padding: 24px 18px; }
+  body:has(> #app) #app:has(> .two) > .card:first-child h1 { font-size: clamp(2rem, 9vw, 2.7rem); }
+  body:has(> #app) #app:has(> .two) > .card:first-child form.row { align-items: stretch; }
+  body:has(> #app) #app:has(> .two) > .card:first-child form.row input { flex: 1 1 100%; }
+  body:has(> #app) #app:has(> .two) > .card:first-child form.row button { flex: 1 0 auto; }
+  body:has(> #app) #app:has(> .two) > .grid:nth-child(2) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  body:has(> #app) #app:has(> .two) > .grid:nth-child(2) > .card {
+    min-height: 92px;
+    padding: 14px 11px;
+    font-size: 11px;
+  }
+  body:has(> #app) #app:has(> .two) > .grid:nth-child(2) .stat { font-size: 1.65rem; }
+  body:has(> #app) #app .q { gap: 10px; padding: 14px; }
+  body:has(> #app) #app .vt { min-width: 40px; }
+  body:has(> #app) #app .vt button { width: 34px; }
+  body:has(> #app) #app .row > .sp { flex: 1 1 20px; }
+  body:has(> #app) #app table { min-width: 440px; }
+  body:has(> #app) #modal .mod { align-items: flex-end; padding: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(> #app) *,
+  body:has(> #app) *::before,
+  body:has(> #app) *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
 </style></head><body>
 <a class="skip" href="#" onclick="event.preventDefault();document.querySelector('#app').focus()">Skip to content</a>
 <header><div class="bar"><a class="logo" href="#home">Roshani <i>Community</i></a><a class="btn sm" href="/index.html" style="white-space:nowrap">← Back to Roshani Website</a>

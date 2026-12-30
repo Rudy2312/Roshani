@@ -1115,7 +1115,10 @@ async function supabaseUpsert(table, rows, conflictCol = "id") {
       if (res.ok) return;
       const msg = await res.text().catch(() => "");
       if (res.status >= 500 && attempt < maxAttempts) continue;
-      console.error(`Supabase ${table} sync error:`, res.status, msg);
+            console.error("Supabase sync error:", {
+        table,
+        status: res.status
+      });
       throw new Error(`Supabase ${table} sync error (${res.status}): ${msg}`);
     } catch (err) {
       if (attempt < maxAttempts && /network error/i.test(err && err.message ? err.message : "")) {
