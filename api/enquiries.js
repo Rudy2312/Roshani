@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 const { loadDb, saveDb, addNotification, addActivity } = require("./_lib/store");
 const { readBody, sendJson } = require("./_lib/auth");
 const { checkRateLimit, validateOrigin, sanitizePlainText } = require("./_lib/security");
@@ -152,6 +153,30 @@ module.exports = async function handler(req, res) {
 
     addActivity(db, null, `Submitted ${type} enquiry`, email);
     await saveDb(db);
+
+    if (process.env.SMTP_HOST || process.env.NODE_ENV === "production") {
+      try {
+        const port = Number(process.env.SMTP_PORT || 465);
+        const transport = nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port,
+          secure: port === 465,
+          requireTLS: port !== 465,
+          auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
+          connectionTimeout: 8000,
+          socketTimeout: 12000,
+        });
+        await transport.sendMail({
+          from: process.env.SMTP_USER,
+          to: "sales@roshani.net",
+          replyTo: { name: "", address: email },
+          subject: "New Roshani website enquiry",
+          text: Object.entries(cleanData).map(([key, value]) => `${key}: ${value}`).join("\n"),
+        });
+      } catch (mailError) {
+        console.error("Enquiry email failed", entry.id, mailError.code || "SMTP error");
+      }
+    }
 
     return sendJson(res, 201, {
       enquiry: entry,
