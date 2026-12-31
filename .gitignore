@@ -11,3 +11,5 @@ dashboard-src/out/
 *.tsbuildinfo
 .vercel
 .env*
+
+*.zip
