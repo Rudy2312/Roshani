@@ -18,11 +18,7 @@ const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 // In-memory rate limit store: Map<string, { count: number, resetAt: number }>
 const rateLimitStore = new Map();
-const RATE_WINDOW_SCRIPT = `
-  local count = redis.call("INCR", KEYS[1])
-  if count == 1 then redis.call("PEXPIRE", KEYS[1], ARGV[1]) end
-  return {count, redis.call("PTTL", KEYS[1])}
-`;
+const { getSupabaseAuthConfig, buildSupabaseAuthHeaders } = require("./supabase-auth");
 const MAX_RATE_BUCKETS = 10000;
 
 const ACCOUNT_LOCK_THRESHOLD = 5;
@@ -107,21 +103,20 @@ async function checkRateLimit(req, res, bucket, { max = 60, windowMs = 60 * 1000
 
   const now = Date.now();
   const key = `roshani:rate:${bucket}:${getClientIp(req)}`;
-  const endpoint = process.env.RATE_LIMIT_REDIS_URL;
   let entry;
-  if (production || endpoint) {
+  if (production) {
     try {
-      const url = new URL(endpoint);
-      const token = process.env.RATE_LIMIT_REDIS_TOKEN;
-      if (url.protocol !== "https:" || !token) throw new Error("Invalid rate limiter configuration");
+      const { baseUrl, secretKey } = getSupabaseAuthConfig();
+      const url = new URL("/rest/v1/rpc/roshani_rate_limit", baseUrl);
+      if (url.protocol !== "https:" || !secretKey) throw new Error("Invalid rate limiter configuration");
       const response = await fetch(url, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify(["EVAL", RATE_WINDOW_SCRIPT, 1, key, windowMs]),
+        headers: buildSupabaseAuthHeaders(secretKey),
+        body: JSON.stringify({ p_key: key, p_window_ms: windowMs }),
         signal: AbortSignal.timeout(3000),
       });
       if (!response.ok) throw new Error("Rate counter unavailable");
-      const { result } = await response.json();
+      const result = await response.json();
       if (!Array.isArray(result) || result.length !== 2 ||
           !result.every(Number.isSafeInteger) || result[0] < 1 || result[1] < 0) {
         throw new Error("Invalid rate counter response");

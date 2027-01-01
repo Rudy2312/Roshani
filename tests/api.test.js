@@ -504,8 +504,8 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     assert.equal(oldSessionCheck.status, 401);
 
     // Production forgot-password without Supabase Auth configured returns 503
-    const previousLimiterUrl = process.env.RATE_LIMIT_REDIS_URL;
-    const previousLimiterToken = process.env.RATE_LIMIT_REDIS_TOKEN;
+    const previousLimiterUrl = process.env.SUPABASE_URL;
+    const previousLimiterToken = process.env.SUPABASE_SECRET_KEY;
     const previousFetch = global.fetch;
     const prevNodeEnv = process.env.NODE_ENV;
     const prevEmailUser = process.env.EMAIL_USER;
@@ -515,11 +515,11 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
     const { Readable } = require("stream");
     try {
       process.env.NODE_ENV = "production";
-      process.env.RATE_LIMIT_REDIS_URL = "https://limiter.example.test";
-      process.env.RATE_LIMIT_REDIS_TOKEN = "test";
+      process.env.SUPABASE_URL = "https://limiter.example.test";
+      process.env.SUPABASE_SECRET_KEY = "test";
       global.fetch = async (url) => {
-        assert.equal(String(url), "https://limiter.example.test/");
-        return Response.json({ result: [1, 60000] });
+        assert.equal(String(url), "https://limiter.example.test/rest/v1/rpc/roshani_rate_limit");
+        return Response.json([1, 60000]);
       };
       delete process.env.EMAIL_USER;
       delete process.env.EMAIL_PASS;
@@ -543,10 +543,10 @@ describe("Auth, Profile, Blogs, Admin & Content API Coverage", () => {
       assert.match(responseBody.error, /Password reset email is not configured/);
     } finally {
       global.fetch = previousFetch;
-      if (previousLimiterUrl === undefined) delete process.env.RATE_LIMIT_REDIS_URL;
-      else process.env.RATE_LIMIT_REDIS_URL = previousLimiterUrl;
-      if (previousLimiterToken === undefined) delete process.env.RATE_LIMIT_REDIS_TOKEN;
-      else process.env.RATE_LIMIT_REDIS_TOKEN = previousLimiterToken;
+      if (previousLimiterUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = previousLimiterUrl;
+      if (previousLimiterToken === undefined) delete process.env.SUPABASE_SECRET_KEY;
+      else process.env.SUPABASE_SECRET_KEY = previousLimiterToken;
       storeMod.loadDb = origLoadDb;
       delete require.cache[require.resolve("../api/auth")];
       if (prevNodeEnv === undefined) delete process.env.NODE_ENV;

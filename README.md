@@ -142,7 +142,7 @@ The deployment workflow can be connected to GitHub so that updates pushed to the
 
 ### Security rollout
 
-1. Set the server-only variables `RATE_LIMIT_REDIS_URL` and `RATE_LIMIT_REDIS_TOKEN` in Vercel before deploying. Use an HTTPS Redis REST endpoint that supports EVAL, INCR, PEXPIRE and PTTL. Each environment needs an isolated database or instance. Protected endpoints return HTTP 503 when the counter service is unavailable.
+1. Apply `supabase/migrations/20270101_supabase_rate_limit.sql` before deploying. The production rate limiter uses the existing Supabase URL and server secret.
 2. Use a preview with a staging Supabase project and a Google callback URL registered for that preview. Run `npm test` locally. It builds the static site, then runs API and foundation tests. `npm start` builds and serves the public files from `dist`.
 3. Verify Google sign-in with disposable accounts. An existing member signs in with their password and selects **Connect Google** on the homepage within ten minutes. A Google-only member with an older account can first use **Forgot password** and the email recovery code. Confirm that the staging mailbox receives the code. Google identities are stored in the canonical versioned user records, so no email-based backfill is needed.
 4. Check an admin demotion with a second browser session. View the homepage, community pages, a certificate, and authenticated dashboard file previews. Review the browser console for report-only CSP violations. The dashboard currently uses inline bootstrap scripts and the community uses inline event handlers.

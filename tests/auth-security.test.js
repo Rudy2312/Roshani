@@ -23,14 +23,15 @@ test("authorization follows the current account role, status and session version
 test("shared limiter honors the backend count and fails closed during outages", async (t) => {
   const env = { ...process.env };
   t.after(() => { process.env = env; });
-  process.env.RATE_LIMIT_REDIS_URL = "https://redis.example.test";
-  process.env.RATE_LIMIT_REDIS_TOKEN = "local-test";
+  process.env.NODE_ENV = "production";
+  process.env.SUPABASE_URL = "https://db.example.test";
+  process.env.SUPABASE_SECRET_KEY = "local-test";
   delete process.env.DISABLE_RATE_LIMIT;
   let count = 0;
   t.mock.method(global, "fetch", async (_url, options) => {
-    const [command, , keys, key, window] = JSON.parse(options.body);
-    assert.deepEqual([command, keys, key, window], ["EVAL", 1, "roshani:rate:test:127.0.0.1", 60000]);
-    return Response.json({ result: [++count, 30000] });
+    assert.equal(String(_url), "https://db.example.test/rest/v1/rpc/roshani_rate_limit");
+    assert.deepEqual(JSON.parse(options.body), { p_key: "roshani:rate:test:127.0.0.1", p_window_ms: 60000 });
+    return Response.json([++count, 30000]);
   });
   const req = { headers: {} };
   const res = { setHeader() {} };
