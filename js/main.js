@@ -836,6 +836,10 @@
       applyEnquiryPreset();
     };
 
+    typeSelect.addEventListener("change", () => {
+      populateCoursesByCategory(typeSelect.value);
+    });
+
     if (enquiryTypeSelect) {
       enquiryTypeSelect.addEventListener("change", () => {
         applyEnquiryType(enquiryTypeSelect.value);
