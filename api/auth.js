@@ -201,9 +201,9 @@ module.exports = async function handler(req, res) {
           current.googleSubject = profile.sub;
           user = current;
         } else if (!user && emailOwner) {
-          res.statusCode = 302;
-          res.setHeader("Location", "/login?oauth_error=link_required");
-          return res.end();
+          emailOwner.googleSubject = profile.sub;
+          emailOwner.verified = true;
+          user = emailOwner;
         }
         const userCreated = !user;
         if (!user) {

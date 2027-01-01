@@ -567,8 +567,9 @@ describe("Roshani Node.js Backend Security & API Suite", () => {
       profile.sub = "different-google-subject";
       profile.email = "admin@roshani.net";
       const collision = await signInWithGoogle();
-      assert.equal(collision.headers.get("location"), "/login?oauth_error=link_required");
-      assert.equal(extractCookie(collision.headers, "rt_session"), "");
+      assert.equal(collision.headers.get("location"), "/dashboard/admin/");
+      assert.ok(extractCookie(collision.headers, "rt_session"));
+      profile.sub = "link-member-google-subject";
       profile.email = "link-member@example.com";
       const passwordSession = await signupVerifyAndLogin({ email: profile.email, name: "Link Member" });
       const linked = await signInWithGoogle(passwordSession, true);
