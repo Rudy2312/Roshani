@@ -613,6 +613,7 @@ module.exports = async function handler(req, res) {
               });
               const updatedStudent = (lms.notifications || [])
                 .filter((n) => n && (n.role === "student" || n.role === "all"))
+                .filter((n) => !isStudentNotificationVisible(n, user) || readMap.has(n.id))
                 .map((n) => (readMap.has(n.id) ? { ...n, unread: readMap.get(n.id) } : n));
               lms.notifications = [...pushedForOthers, ...updatedStudent, ...nonStudent].slice(0, 300);
             }
