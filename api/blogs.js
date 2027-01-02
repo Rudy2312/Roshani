@@ -17,7 +17,7 @@ const archiveCovers = new Map(
 function withArchiveCover(post) {
   const cover = archiveCovers.get(post.id);
   if (!cover || (post.featuredImage && post.featuredImage !== "/assets/images/banner-cad.jpg" &&
-      post.featuredImage !== cover.featuredImage)) return post;
+      post.featuredImage.replace(/\.(?:png|jpe?g)$/i, ".webp") !== cover.featuredImage)) return post;
   return { ...post, featuredImage: cover.featuredImage, featuredImageAlt: cover.featuredImageAlt };
 }
 

@@ -25,7 +25,10 @@
     const reducedMotion =
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (reducedMotion || (path !== "/" && path !== "/index.html")) {
+    const dashboardUrl = window.location.origin + "/dashboard";
+    const referringPage = document.referrer.split(/[?#]/)[0];
+    if (referringPage === dashboardUrl || referringPage.startsWith(dashboardUrl + "/") ||
+        reducedMotion || (path !== "/" && path !== "/index.html")) {
       document.body.classList.remove("ld");
       ld.remove();
       return;
