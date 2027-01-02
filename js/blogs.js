@@ -86,6 +86,30 @@
     }
   }
 
+  const coverWidths = new Map([
+    ["/assets/images/baroda-heritage.webp", 1280],
+    ["/assets/images/hero-bim.webp", 780],
+    ["/assets/images/nata.webp", 1280],
+    ["/assets/images/manjalpur-opening-soon.webp", 1280],
+    ["/assets/images/welcome_blog.webp", 1280],
+  ]);
+
+  function blogCover(post, placement) {
+    const src = post.featuredImage || "/assets/images/banner-cad.webp";
+    const width = coverWidths.get(src);
+    const thumb = width ? src.replace(".webp", "-480.webp") : src;
+    const card = placement === "card";
+    const article = placement === "article";
+    const sizes = article ? "(max-width: 900px) 100vw, 900px" : "(max-width: 820px) 100vw, 600px";
+    const responsive = width && !card
+      ? ` srcset="${thumb} 480w, ${src} ${width}w" sizes="${sizes}"`
+      : "";
+    const visible = article || (!card && (location.pathname.replace(/\/$/, "") === "/blogs" || location.hash === "#blogs"));
+    return `<img${article ? ' class="hero-img"' : ""} src="${escapeHtml(card ? thumb : src)}"${responsive}
+      alt="${escapeHtml(post.featuredImageAlt || post.title)}" decoding="async"
+      ${visible ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'}>`;
+  }
+
   function renderHomeFeaturedBlogs() {
     const homeBox = $("#homeFeaturedBlogs");
     if (!homeBox || !cachedBlogs.length) return;
@@ -102,7 +126,7 @@
         ${top3
           .map(
             (b) => `<article class="blog-card">
-              <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.featuredImageAlt || b.title)}" loading="lazy">
+              ${blogCover(b, "card")}
               <div class="blog-card-body">
                 <div class="blog-meta">
                   <span>${escapeHtml(b.category)}</span>
@@ -145,7 +169,7 @@
 
     const featuredHtml = featured
       ? `<article class="blog-featured">
-          <img src="${escapeHtml(featured.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(featured.featuredImageAlt || featured.title)}" loading="lazy">
+          ${blogCover(featured, "featured")}
           <div class="blog-featured-body">
             <div class="blog-meta">
               <span class="role-pill">Featured</span>
@@ -173,7 +197,7 @@
           ${rest
             .map(
               (b) => `<article class="blog-card">
-                <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.featuredImageAlt || b.title)}" loading="lazy">
+                ${blogCover(b, "card")}
                 <div class="blog-card-body">
                   <div class="blog-meta">
                     <span>${escapeHtml(b.category)}</span>
@@ -283,7 +307,7 @@
             ${related
               .map(
                 (r) => `<article class="blog-card">
-                  <img src="${escapeHtml(r.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(r.featuredImageAlt || r.title)}" loading="lazy">
+                  ${blogCover(r, "card")}
                   <div class="blog-card-body">
                     <small style="color:var(--or)">${escapeHtml(r.category)}</small>
                     <h4 style="margin:0;font-size:1.15rem">${escapeHtml(r.title)}</h4>
@@ -309,7 +333,7 @@
           <span>·</span>
           <span>${escapeHtml(article.readingTime || "4 min read")}</span>
         </div>
-        <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(article.featuredImageAlt || article.title)}">
+        ${blogCover(article, "article")}
         <p style="font-size:1.18rem;color:var(--mu);margin-bottom:24px">${renderBlogText(article.excerpt)}</p>
         <div class="blog-prose">${renderArticleContent(article)}</div>
         <div class="tp" style="margin-top:24px">${(article.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</div>

@@ -113,6 +113,8 @@ module.exports = async function handler(req, res) {
 
       list = list.slice().sort((a, b) => (b.publishedAt || b.updatedAt || b.createdAt).localeCompare(a.publishedAt || a.updatedAt || a.createdAt));
 
+      // Only the unfiltered public listing is identical for every visitor.
+      if (!url.search) res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=30");
       return sendJson(res, 200, {
         blogs: list.map(withArchiveCover),
         categories: db.categories || [],
