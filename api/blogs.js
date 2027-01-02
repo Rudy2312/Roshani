@@ -8,7 +8,11 @@ const {
   sanitizeUrl,
 } = require("./_lib/security");
 
-const archiveCovers = new Map(require("./_lib/roshani-archive.json").map(post => [post.id, post]));
+const archiveCovers = new Map(
+  require("./_lib/roshani-archive.json")
+    .filter((post) => post.featuredImage)
+    .map((post) => [post.id, post])
+);
 
 function withArchiveCover(post) {
   const cover = archiveCovers.get(post.id);
