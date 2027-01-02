@@ -38,6 +38,7 @@ export default function StudentDashboardPage() {
   const { state, hydrated, setState, logAudit, pushNotification } = useLmsStore();
   const [activeTab, setActiveTab] = useDashboardTab("dashboard");
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedNotifId, setSelectedNotifId] = useState<string | null>(null);
   const [joinedLectureId, setJoinedLectureId] = useState<string | null>(null);
   const [micMuted, setMicMuted] = useState(false);
 
@@ -1399,30 +1400,48 @@ export default function StudentDashboardPage() {
               {studentNotifs.map((n) => (
                 <div
                   key={n.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 px-4 py-3"
+                  onClick={() => setSelectedNotifId((prev) => (prev === n.id ? null : n.id))}
+                  className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C9C4BA]/60 bg-[#F6F0E4]/75 px-4 py-3 transition hover:border-[#244C3A]/40"
                 >
                   <div>
                     <div className="text-xs font-bold text-[#003B3B]">{n.title}</div>
                     <div className="mt-0.5 text-[11px] text-[#244C3A]/80">{n.meta}</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        notifications: prev.notifications.map((item) =>
-                          item.id === n.id ? { ...item, unread: !item.unread } : item
-                        ),
-                      }))
-                    }
-                    className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                      n.unread
-                        ? "bg-[#C96B50] text-[#FFFFFF]"
-                        : "border border-[#C9C4BA] bg-[#FFFFFF] text-[#244C3A]"
-                    }`}
-                  >
-                    {n.unread ? "Mark read" : "Read"}
-                  </button>
+                  {selectedNotifId === n.id && (
+                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            notifications: prev.notifications.map((item) =>
+                              item.id === n.id ? { ...item, unread: !item.unread } : item
+                            ),
+                          }))
+                        }
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                          n.unread
+                            ? "bg-[#C96B50] text-[#FFFFFF]"
+                            : "border border-[#C9C4BA] bg-[#FFFFFF] text-[#244C3A]"
+                        }`}
+                      >
+                        {n.unread ? "Read" : "Unread"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setState((prev) => ({
+                            ...prev,
+                            notifications: prev.notifications.filter((item) => item.id !== n.id),
+                          }));
+                          setSelectedNotifId(null);
+                        }}
+                        className="rounded-full border border-[#C96B50]/50 bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#C96B50] hover:bg-[#C96B50] hover:text-[#FFFFFF]"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

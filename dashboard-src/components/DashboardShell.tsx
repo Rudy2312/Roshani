@@ -291,12 +291,9 @@ export default function DashboardShell({
               <button
                 type="button"
                 onClick={() => {
-                  setNotifOpen((v) => {
-                    const next = !v;
-                    if (next) setSeenNotifCount(notifications.length);
-                    return next;
-                  });
+                  setSeenNotifCount(notifications.length);
                   setProfileOpen(false);
+                  onSelectTab("notifications");
                 }}
                 aria-label="Notifications"
                 className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-[#C9C4BA] bg-[#FFFFFF] text-[#003B3B] transition hover:bg-[#F6F0E4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#244C3A]/30"
@@ -306,29 +303,6 @@ export default function DashboardShell({
                   <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#C96B50]" />
                 )}
               </button>
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#C9C4BA] bg-[#FFFFFF] p-3 shadow-xl">
-                  <div className="mb-2 text-xs font-bold text-[#003B3B]">
-                    Recent Notifications
-                  </div>
-                  {notifications.length === 0 ? (
-                    <div className="rounded-xl bg-[#F6F0E4]/75 p-3 text-center text-[11.5px] text-[#244C3A]/75">
-                      No notifications yet
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {notifications.map((msg, idx) => (
-                        <div
-                          key={idx}
-                          className="rounded-xl bg-[#F6F0E4] p-2 text-[11.5px] text-[#003B3B]"
-                        >
-                          {msg}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
 
             {/* Avatar */}
