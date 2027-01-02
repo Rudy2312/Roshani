@@ -478,6 +478,7 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 401, { error: "Invalid email or password." }, req);
       }
 
+      const hadFailedLogin = Boolean(user.failedLoginAttempts || user.lockUntil);
       clearFailedLogin(user);
 
       if (!user.verified) {
@@ -494,7 +495,11 @@ module.exports = async function handler(req, res) {
         remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24
       );
       addActivity(db, user, "Signed in", `Logged in as ${user.role}`);
-      await saveDb(db, { syncTables: [] });
+      if (hadFailedLogin) {
+        await saveDb(db, { syncTables: [] });
+      } else {
+        saveDb(db, { syncTables: [] }).catch(() => {});
+      }
       setSessionCookie(res, sessionToken, remember, req);
       return sendJson(res, 200, {
         user: sanitizeUser(user),

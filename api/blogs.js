@@ -8,6 +8,15 @@ const {
   sanitizeUrl,
 } = require("./_lib/security");
 
+const archiveCovers = new Map(require("./_lib/roshani-archive.json").map(post => [post.id, post]));
+
+function withArchiveCover(post) {
+  const cover = archiveCovers.get(post.id);
+  if (!cover || (post.featuredImage && post.featuredImage !== "/assets/images/banner-cad.jpg" &&
+      post.featuredImage !== cover.featuredImage)) return post;
+  return { ...post, featuredImage: cover.featuredImage, featuredImageAlt: cover.featuredImageAlt };
+}
+
 const VALID_STATUSES = new Set([
   "Draft",
   "Pending Review",
@@ -81,7 +90,7 @@ module.exports = async function handler(req, res) {
           found.status === "Published" ||
           (user && (user.role === "admin" || found.authorId === user.id));
         if (!canView) return sendJson(res, 404, { error: "Article not found." }, req);
-        return sendJson(res, 200, { article: found, categories: db.categories || [] }, req);
+        return sendJson(res, 200, { article: withArchiveCover(found), categories: db.categories || [] }, req);
       } else {
         // Public view: ONLY Published articles
         list = list.filter((b) => b.status === "Published");
@@ -101,7 +110,7 @@ module.exports = async function handler(req, res) {
       list = list.slice().sort((a, b) => (b.publishedAt || b.updatedAt || b.createdAt).localeCompare(a.publishedAt || a.updatedAt || a.createdAt));
 
       return sendJson(res, 200, {
-        blogs: list,
+        blogs: list.map(withArchiveCover),
         categories: db.categories || [],
       }, req);
     }
@@ -250,7 +259,10 @@ module.exports = async function handler(req, res) {
                 .filter(Boolean)
           ).slice(0, 15);
         }
-        if (body.featuredImage !== undefined) article.featuredImage = sanitizeImage(body.featuredImage);
+        if (body.featuredImage !== undefined) {
+          article.featuredImage = sanitizeImage(body.featuredImage);
+          delete article.featuredImageAlt;
+        }
         if (body.sourceLinks !== undefined) {
           article.sourceLinks = (Array.isArray(body.sourceLinks)
             ? body.sourceLinks

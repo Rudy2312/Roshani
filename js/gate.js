@@ -114,20 +114,17 @@
     }
   }
 
-  async function logoutUser() {
-    try {
-      await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "logout" }),
-      });
-    } catch {
-      // Ignore network errors
-    }
+  function logoutUser() {
     RT.currentUser = null;
     updateNavAuthUI();
     if (RT.navigate) RT.navigate("/");
     else openAuthScreen("login", "You have been signed out.");
+    fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+      keepalive: true,
+    }).catch(() => {});
   }
 
   function closeGate(navigateHome) {

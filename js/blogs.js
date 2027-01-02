@@ -15,9 +15,33 @@
   const BARODA_REEL_URL =
     "https://www.instagram.com/reel/DKoR7W_TDe3/?utm_source=ig_web_copy_link&amp;igsh=MWJ2bmp0aDRsYzB5bA==";
 
+  function renderBlogText(value) {
+    const text = String(value || "");
+    const links = /(?<![\w@./-])(?:https?:\/\/)?(?:www\.)?roshani\.net(?:[/?#][^\s<>"'()\[\]]*)?(?=$|[\s<>"'()\[\],;!?]|\.(?![\w-]))/gi;
+    let html = "";
+    let offset = 0;
+    for (const match of text.matchAll(links)) {
+      const label = match[0].replace(/[.,;!?:]+$/, "");
+      const href = /^https?:\/\//i.test(label) ? label : `https://${label}`;
+      const before = text.slice(offset, match.index);
+      offset = match.index + label.length;
+      const joinLabel = /\bJOIN NOW[ \t]*\([ \t]*$/i.exec(before);
+      const closing = /^[ \t]*\)/.exec(text.slice(offset));
+      if (joinLabel && closing) {
+        html += escapeHtml(before.slice(0, joinLabel.index));
+        html += `<a class="blog-join-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">JOIN NOW</a>`;
+        offset += closing[0].length;
+      } else {
+        html += escapeHtml(before);
+        html += `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
+      }
+    }
+    return html + escapeHtml(text.slice(offset));
+  }
+
   function renderArticleContent(article) {
     let content = String(article.content || "");
-    if (article.slug !== BARODA_BLOG_SLUG) return escapeHtml(content);
+    if (article.slug !== BARODA_BLOG_SLUG) return renderBlogText(content);
 
     content = content.replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3]/gu, "");
     const linkToken = "__BARODA_REEL_LINK__";
@@ -25,7 +49,7 @@
       /Watch Now:\s*https:\/\/www\.instagram\.com\/reel\/[^\s]+|Watch Now/i,
       linkToken
     );
-    const safeContent = escapeHtml(content);
+    const safeContent = renderBlogText(content);
     const reelLink = `<a href="${BARODA_REEL_URL}" target="_blank" rel="noopener noreferrer">Watch Now</a>`;
     return safeContent.includes(linkToken)
       ? safeContent.replace(linkToken, reelLink)
@@ -78,7 +102,7 @@
         ${top3
           .map(
             (b) => `<article class="blog-card">
-              <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.title)}" loading="lazy">
+              <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.featuredImageAlt || b.title)}" loading="lazy">
               <div class="blog-card-body">
                 <div class="blog-meta">
                   <span>${escapeHtml(b.category)}</span>
@@ -86,7 +110,7 @@
                   <span>${escapeHtml(b.readingTime || "4 min read")}</span>
                 </div>
                 <h4 style="margin:0;font-size:1.15rem">${escapeHtml(b.title)}</h4>
-                <p style="color:var(--mu);margin:0;font-size:.9rem">${escapeHtml(b.excerpt)}</p>
+                <p style="color:var(--mu);margin:0;font-size:.9rem">${renderBlogText(b.excerpt)}</p>
                 <a class="btn" href="/blogs/${escapeHtml(b.slug)}" data-route="/blogs/${escapeHtml(b.slug)}" style="margin-top:auto;align-self:flex-start">Read →</a>
               </div>
             </article>`
@@ -121,7 +145,7 @@
 
     const featuredHtml = featured
       ? `<article class="blog-featured">
-          <img src="${escapeHtml(featured.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(featured.title)}" loading="lazy">
+          <img src="${escapeHtml(featured.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(featured.featuredImageAlt || featured.title)}" loading="lazy">
           <div class="blog-featured-body">
             <div class="blog-meta">
               <span class="role-pill">Featured</span>
@@ -130,7 +154,7 @@
               <span>${escapeHtml(featured.readingTime || "4 min read")}</span>
             </div>
             <h3 style="font-size:clamp(1.45rem,3vw,2.1rem)">${escapeHtml(featured.title)}</h3>
-            <p style="color:var(--mu);margin:0">${escapeHtml(featured.excerpt)}</p>
+            <p style="color:var(--mu);margin:0">${renderBlogText(featured.excerpt)}</p>
             <div class="blog-meta">
               <strong>${escapeHtml(featured.authorName)}</strong>
               <span class="role-pill">${escapeHtml(featured.authorRole || "Contributor")}</span>
@@ -149,7 +173,7 @@
           ${rest
             .map(
               (b) => `<article class="blog-card">
-                <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.title)}" loading="lazy">
+                <img src="${escapeHtml(b.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(b.featuredImageAlt || b.title)}" loading="lazy">
                 <div class="blog-card-body">
                   <div class="blog-meta">
                     <span>${escapeHtml(b.category)}</span>
@@ -157,7 +181,7 @@
                     <span>${escapeHtml(b.readingTime || "3 min read")}</span>
                   </div>
                   <h3 style="font-size:1.25rem">${escapeHtml(b.title)}</h3>
-                  <p style="color:var(--mu);margin:0;font-size:.92rem">${escapeHtml(b.excerpt)}</p>
+                  <p style="color:var(--mu);margin:0;font-size:.92rem">${renderBlogText(b.excerpt)}</p>
                   <div class="blog-meta" style="margin-top:auto">
                     <strong>${escapeHtml(b.authorName)}</strong>
                     <span class="role-pill">${escapeHtml(b.authorRole || "Author")}</span>
@@ -259,7 +283,7 @@
             ${related
               .map(
                 (r) => `<article class="blog-card">
-                  <img src="${escapeHtml(r.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(r.title)}" loading="lazy">
+                  <img src="${escapeHtml(r.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(r.featuredImageAlt || r.title)}" loading="lazy">
                   <div class="blog-card-body">
                     <small style="color:var(--or)">${escapeHtml(r.category)}</small>
                     <h4 style="margin:0;font-size:1.15rem">${escapeHtml(r.title)}</h4>
@@ -285,10 +309,9 @@
           <span>·</span>
           <span>${escapeHtml(article.readingTime || "4 min read")}</span>
         </div>
-        <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(article.title)}">
-        <p style="font-size:1.18rem;color:var(--mu);margin-bottom:24px">${escapeHtml(article.excerpt)}</p>
+        <img class="hero-img" src="${escapeHtml(article.featuredImage || "/assets/images/banner-cad.jpg")}" alt="${escapeHtml(article.featuredImageAlt || article.title)}">
+        <p style="font-size:1.18rem;color:var(--mu);margin-bottom:24px">${renderBlogText(article.excerpt)}</p>
         <div class="blog-prose">${renderArticleContent(article)}</div>
-        ${article.sourceUrl && article.sourceUrl.startsWith("https://roshani.net/") ? `<p><a href="${escapeHtml(article.sourceUrl)}">Read the original article on roshani.net</a></p>` : ""}
         <div class="tp" style="margin-top:24px">${(article.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</div>
         ${relatedHtml}
       </article>

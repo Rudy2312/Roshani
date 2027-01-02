@@ -573,6 +573,28 @@ form.blog-nl-form {
   border: 1px solid var(--ln);
 }
 
+/* Keep the founder's portrait visible in landscape article covers. */
+:is(.blog-card, .blog-featured, .blog-article) img[src="/assets/images/team-dipak-o-shah.webp"] {
+  object-fit: contain;
+  background: var(--card);
+}
+
+:is(.blog-article, .blog-card, .blog-featured) p a,
+.blog-prose a {
+  color: #1555a3;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+  overflow-wrap: anywhere;
+}
+
+:is(.blog-article, .blog-card, .blog-featured) a.blog-join-link {
+  text-decoration: none;
+}
+
+:is(.blog-article, .blog-card, .blog-featured) a.blog-join-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
 .blog-prose {
   font-size: 1.08rem;
   line-height: 1.8;
