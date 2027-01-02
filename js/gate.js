@@ -51,6 +51,7 @@
         actions.innerHTML = `
           <a class="btn p" href="/contact" data-route="/contact">Contact Us</a>
           <a class="btn nav-auth" href="${dashHref}" id="navDash">Dashboard</a>
+          ${oauthConfig.google && !user.googleLinked ? '<a class="btn nav-auth" href="/api/auth?provider=google&amp;link=1">Connect Google</a>' : ""}
           <button class="btn nav-auth" id="navLogout" type="button">Log Out</button>
         `;
       } else {
@@ -70,6 +71,7 @@
         mob.innerHTML = `
           <a class="btn p" href="/contact" data-route="/contact">Contact Us</a>
           <a class="btn nav-auth" href="${dashHref}">Dashboard (${escapeHtml(user.name.split(" ")[0])})</a>
+          ${oauthConfig.google && !user.googleLinked ? '<a class="btn nav-auth" href="/api/auth?provider=google&amp;link=1">Connect Google</a>' : ""}
           <button class="btn nav-auth" type="button" id="mobLogout">Log Out</button>
         `;
       } else {
@@ -900,7 +902,8 @@
       const oauthMessages = {
         invalid_state: "Google sign-in session expired or invalid. Please try again.",
         google_token_failed: "Could not complete Google authentication. Please try again.",
-        google_no_email: "Google account did not provide an email address.",
+        google_no_email: "Choose a Google account with a verified email address.",
+        link_required: "Sign in with your password, then choose Connect Google on the homepage. If you need a password, use Forgot password.",
         account_suspended: "This account has been suspended. Contact an administrator.",
         access_denied: "Google sign-in was cancelled.",
         otp_email_failed: "Unable to send verification email. Please check email settings.",

@@ -7,33 +7,96 @@ const { buildExport, verifyExport } = require("./dashboard");
 const ROOT = path.resolve(__dirname, "..");
 const DIST = path.join(ROOT, "dist");
 
+// Validate a child path and ensure it stays inside its parent directory.
+function resolveChildPath(parent, name) {
+  if (
+    typeof name !== "string" ||
+    name.length === 0 ||
+    name === "." ||
+    name === ".." ||
+    name.includes("/") ||
+    name.includes("\\") ||
+    path.isAbsolute(name)
+  ) {
+    throw new Error(`Invalid directory entry name: ${name}`);
+  }
+
+  const parentPath = path.resolve(parent);
+  const childPath = path.resolve(parentPath, name);
+  const relative = path.relative(parentPath, childPath);
+
+  if (
+    relative === "" ||
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    throw new Error(`Directory entry escapes its parent: ${name}`);
+  }
+
+  return childPath;
+}
+
+// Recursively copy files while rejecting symbolic links.
 function copyRecursive(src, dest) {
-  const stat = fs.statSync(src);
+  const stat = fs.lstatSync(src);
+
+  if (stat.isSymbolicLink()) {
+    throw new Error(`Symbolic links are not allowed: ${src}`);
+  }
 
   if (stat.isDirectory()) {
     fs.mkdirSync(dest, { recursive: true });
 
-    for (const entry of fs.readdirSync(src)) {
-      copyRecursive(
-        path.join(src, entry),
-        path.join(dest, entry)
-      );
+    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) {
+        throw new Error(`Symbolic links are not allowed: ${entry.name}`);
+      }
+
+      const sourcePath = resolveChildPath(src, entry.name);
+      const destinationPath = resolveChildPath(dest, entry.name);
+
+      if (entry.isDirectory()) {
+        copyRecursive(sourcePath, destinationPath);
+      } else if (entry.isFile()) {
+        copyRecursive(sourcePath, destinationPath);
+      } else {
+        throw new Error(`Unsupported filesystem entry: ${entry.name}`);
+      }
     }
-  } else {
+  } else if (stat.isFile()) {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(src, dest);
+  } else {
+    throw new Error(`Unsupported filesystem entry: ${src}`);
   }
 }
 
-// 1. Validate all client-side & backend JavaScript files recursively
+// Validate all client-side and backend JavaScript files recursively.
 function checkJsRecursive(dir) {
   if (!fs.existsSync(dir)) return;
+
+  const stat = fs.lstatSync(dir);
+
+  if (stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new Error(`Invalid JavaScript directory: ${dir}`);
+  }
+
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) {
+      throw new Error(`Symbolic links are not allowed: ${entry.name}`);
+    }
+
+    const full = resolveChildPath(dir, entry.name);
+
     if (entry.isDirectory()) {
       checkJsRecursive(full);
-    } else if (entry.name.endsWith(".js")) {
-      execFileSync(process.execPath, ["--check", full], { stdio: "inherit" });
+    } else if (entry.isFile()) {
+      if (path.extname(entry.name).toLowerCase() === ".js") {
+        execFileSync(process.execPath, ["--check", full], { stdio: "pipe" });
+      }
+    } else {
+      throw new Error(`Unsupported filesystem entry: ${entry.name}`);
     }
   }
 }

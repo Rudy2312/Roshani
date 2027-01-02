@@ -18,6 +18,7 @@ const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 // In-memory rate limit store: Map<string, { count: number, resetAt: number }>
 const rateLimitStore = new Map();
+const { getSupabaseAuthConfig, buildSupabaseAuthHeaders } = require("./supabase-auth");
 const MAX_RATE_BUCKETS = 10000;
 
 const ACCOUNT_LOCK_THRESHOLD = 5;
@@ -70,6 +71,7 @@ function applySecurityHeaders(req, res, options = {}) {
       [
         "default-src 'self'",
         "script-src 'self' 'unsafe-inline'",
+        ...(/^\/dashboard(?:[/?]|$)/.test(req?.url || "") ? [] : ["script-src-elem 'self'"]),
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: https: blob:",
@@ -93,28 +95,49 @@ function applySecurityHeaders(req, res, options = {}) {
  * Enforce an IP+bucket rate limit.
  * Returns { allowed: true, remaining, resetAt } or { allowed: false, retryAfterSeconds }.
  */
-function checkRateLimit(req, res, bucket, { max = 60, windowMs = 60 * 1000 } = {}) {
-  if (process.env.DISABLE_RATE_LIMIT === "1") {
+async function checkRateLimit(req, res, bucket, { max = 60, windowMs = 60 * 1000 } = {}) {
+  const production = Boolean(process.env.VERCEL || process.env.NODE_ENV === "production");
+  if (!production && process.env.DISABLE_RATE_LIMIT === "1") {
     return { allowed: true, remaining: max, resetAt: Date.now() + windowMs };
   }
 
   const now = Date.now();
-  if (rateLimitStore.size > MAX_RATE_BUCKETS) {
-    for (const [k, v] of rateLimitStore.entries()) {
-      if (now >= v.resetAt) rateLimitStore.delete(k);
+  const key = `roshani:rate:${bucket}:${getClientIp(req)}`;
+  let entry;
+  if (production) {
+    try {
+      const { baseUrl, secretKey } = getSupabaseAuthConfig();
+      const url = new URL("/rest/v1/rpc/roshani_rate_limit", baseUrl);
+      if (url.protocol !== "https:" || !secretKey) throw new Error("Invalid rate limiter configuration");
+      const response = await fetch(url, {
+        method: "POST",
+        headers: buildSupabaseAuthHeaders(secretKey),
+        body: JSON.stringify({ p_key: key, p_window_ms: windowMs }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!response.ok) throw new Error("Rate counter unavailable");
+      const result = await response.json();
+      if (!Array.isArray(result) || result.length !== 2 ||
+          !result.every(Number.isSafeInteger) || result[0] < 1 || result[1] < 0) {
+        throw new Error("Invalid rate counter response");
+      }
+      entry = { count: result[0], resetAt: now + result[1] };
+    } catch {
+      return { allowed: false, unavailable: true };
     }
+  } else {
+    if (rateLimitStore.size > MAX_RATE_BUCKETS) {
+      for (const [k, v] of rateLimitStore) {
+        if (now >= v.resetAt) rateLimitStore.delete(k);
+      }
+    }
+    entry = rateLimitStore.get(key);
+    if (!entry || now >= entry.resetAt) {
+      entry = { count: 0, resetAt: now + windowMs };
+      rateLimitStore.set(key, entry);
+    }
+    entry.count += 1;
   }
-
-  const ip = getClientIp(req);
-  const key = `${bucket}:${ip}`;
-  let entry = rateLimitStore.get(key);
-
-  if (!entry || now >= entry.resetAt) {
-    entry = { count: 0, resetAt: now + windowMs };
-    rateLimitStore.set(key, entry);
-  }
-
-  entry.count += 1;
   const remaining = Math.max(0, max - entry.count);
   const retryAfterSeconds = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
 

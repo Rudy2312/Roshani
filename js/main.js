@@ -251,7 +251,7 @@
 
   async function syncCoursesFromApi() {
     try {
-      const res = await fetch("/api/content", { cache: "no-store" });
+      const res = await fetch("/api/content");
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
       if (!data || !Array.isArray(data.courses) || data.courses.length === 0) return;
@@ -670,7 +670,7 @@
 
     if (!name)                              setErr('name',  'Enter your name');
     if (!/^\S+@\S+\.\S+$/.test(email))     setErr('email', 'Valid email required');
-    if (!/^[+\d][\d\s\-]{7,15}$/.test(phone)) setErr('phone', 'Valid phone required');
+    if (!/^\d{8,16}$/.test(phone)) setErr('phone', 'Enter 8 to 16 digits');
 
     if (type === 'course') {
       const courseType = (form.elements.courseType?.value || '').trim();
@@ -737,6 +737,15 @@
   function initInquirySection() {
     const form = $("#qa");
     if (!form) return;
+
+    const phoneInput = form.elements.phone;
+    phoneInput.addEventListener("input", () => {
+      const value = phoneInput.value;
+      if (!/\D/.test(value)) return;
+      const caret = value.slice(0, phoneInput.selectionStart).replace(/\D/g, "").length;
+      phoneInput.value = value.replace(/\D/g, "");
+      phoneInput.setSelectionRange(caret, caret);
+    });
 
     const enquiryTypeSelect = form.elements.enquiryType;
     const typeSelect = form.elements.courseType;
@@ -826,6 +835,10 @@
       }
       applyEnquiryPreset();
     };
+
+    typeSelect.addEventListener("change", () => {
+      populateCoursesByCategory(typeSelect.value);
+    });
 
     if (enquiryTypeSelect) {
       enquiryTypeSelect.addEventListener("change", () => {
@@ -1698,3 +1711,6 @@
   initNavigation();
   syncCoursesFromApi();
 })(window.RT);
+
+const footerYear = document.getElementById("ftYear");
+if (footerYear) footerYear.textContent = new Date().getFullYear();

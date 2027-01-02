@@ -24,6 +24,7 @@ test("CAS RPC: initial seed, concurrent conflict, syncTables, bigint strings, an
     let rpcOverride = null;
     let tableSyncMode = "ok"; // "ok" | "transient500" | "persistent500" | "400"
     let tableSyncAttempts = 0;
+    let visibleProfiles;
 
     global.fetch = async (url, opts = {}) => {
       const u = String(url);
@@ -49,6 +50,9 @@ test("CAS RPC: initial seed, concurrent conflict, syncTables, bigint strings, an
           return { ok: true, status: 200, json: async () => [{ applied: true, new_version: remoteRow.version }] };
         }
         return { ok: true, status: 200, json: async () => [{ applied: false, new_version: remoteRow ? remoteRow.version : null }] };
+      }
+      if (u.includes("/rest/v1/roshani_users?select=")) {
+        return { ok: true, json: async () => visibleProfiles ?? remoteRow.data.users };
       }
       if (u.includes("/rest/v1/roshani_")) {
         tableSyncAttempts += 1;
@@ -129,7 +133,7 @@ test("CAS RPC: initial seed, concurrent conflict, syncTables, bigint strings, an
     const dbSyncTransient = await loadDb();
     tableSyncAttempts = 0;
     tableSyncMode = "transient500";
-    await saveDb(dbSyncTransient, { syncTables: ["users"] });
+    await saveDb(dbSyncTransient, { syncTables: ["blogs"] });
     assert.equal(tableSyncAttempts, 2);
 
     // 5b. Persistent HTTP 500 retries once (2 attempts), throws SYNC_FAILED with canonicalCommitted=true, and advances version
@@ -137,8 +141,8 @@ test("CAS RPC: initial seed, concurrent conflict, syncTables, bigint strings, an
     tableSyncAttempts = 0;
     tableSyncMode = "persistent500";
     await assert.rejects(
-      () => saveDb(dbSyncTransient, { syncTables: ["users"] }),
-      (err) => err && err.code === "SYNC_FAILED" && err.canonicalCommitted === true && /roshani_users sync error/.test(err.message)
+      () => saveDb(dbSyncTransient, { syncTables: ["blogs"] }),
+      (err) => err && err.code === "SYNC_FAILED" && err.canonicalCommitted === true && /roshani_blogs sync error/.test(err.message)
     );
     assert.equal(tableSyncAttempts, 2);
     assert.equal(BigInt(remoteRow.version), verBefore + 1n);
@@ -147,11 +151,26 @@ test("CAS RPC: initial seed, concurrent conflict, syncTables, bigint strings, an
     tableSyncAttempts = 0;
     tableSyncMode = "400";
     await assert.rejects(
-      () => saveDb(dbSyncTransient, { syncTables: ["users"] }),
+      () => saveDb(dbSyncTransient, { syncTables: ["blogs"] }),
       (err) => err && err.code === "SYNC_FAILED" && err.canonicalCommitted === true
     );
     assert.equal(tableSyncAttempts, 1);
     tableSyncMode = "ok";
+
+    // A Supabase edit is visible on the next read, while authentication data stays private.
+    const original = remoteRow.data.users[0];
+    visibleProfiles = [{ id: original.id, email: original.email, name: "Edited in Supabase" }];
+    const edited = await loadDb();
+    assert.equal(edited.users[0].name, "Edited in Supabase");
+    assert.equal(edited.users[0].passwordHash, original.passwordHash);
+    visibleProfiles = [];
+    const afterDeletion = await loadDb();
+    assert.equal(afterDeletion.users.length, 0);
+    syncedTables.length = 0;
+    await saveDb(edited, { syncTables: ["users"] });
+    assert.deepEqual(syncedTables, []);
+    assert.equal((await loadDb()).users.length, 0);
+    visibleProfiles = undefined;
 
     // 6. Concurrent first-time initialization: CONFLICT on seed reloads existing DB
     remoteRow = null;
@@ -231,6 +250,9 @@ test("Existing production store clears published posts once", async () => {
           status: 200,
           json: async () => [{ applied: true, new_version: remoteRow.version }],
         };
+      }
+      if (requestUrl.includes("/rest/v1/roshani_users?select=")) {
+        return { ok: true, json: async () => remoteRow.data.users };
       }
       if (requestUrl.includes("/rest/v1/roshani_")) {
         return { ok: true, status: 201, text: async () => "" };

@@ -10,15 +10,21 @@
   <meta property="og:title" content="Roshani Technologies – Engineering Ideas Into Reality">
   <meta property="og:type" content="website">
   <meta name="theme-color" content="#F6F0E4">
+  <style>
+    html,body{background:#F6F0E4;color:#292722;margin:0}
+    body.ld{overflow:hidden}
+    #ld{position:fixed;inset:0;z-index:300;background:linear-gradient(160deg,#E9DCCB 0%,#DFCEB8 60%,#CDBBA5 100%);display:flex;align-items:center;justify-content:center;flex-direction:column}
+    .ld-svg{width:min(88vw,760px);height:auto;display:block;overflow:visible}
+  </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/bootstrap.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=2">
-  <link rel="stylesheet" href="/css/extra.css?v=9">
+  <link rel="stylesheet" href="/css/styles.css?v=8">
+  <link rel="stylesheet" href="/css/extra.css?v=10">
   <link rel="stylesheet" href="/css/consultancy.css">
   <link rel="stylesheet" href="/css/software.css">
-  <link rel="stylesheet" href="/css/leadership.css?v=3">
+  <link rel="stylesheet" href="/css/leadership.css?v=4">
   <link rel="stylesheet" href="/css/auth.css">
   <link rel="stylesheet" href="/css/specular-button.css">
   <script src="/js/data.js" defer></script>
@@ -31,32 +37,16 @@
   <script src="/js/portal.js" defer></script>
   <script src="/js/modules.js" defer></script>
   <script src="/js/sections.js" defer></script>
-  <script src="/js/gate.js?v=5" defer></script>
-  <script src="/js/main.js?v=13" defer></script>
+  <script src="/js/gate.js?v=6" defer></script>
+  <script src="/js/main.js?v=16" defer></script>
   <script src="/js/leadership.js" defer></script>
   <script src="/js/consultancy.js" defer></script>
 </head>
 
 <body class="ld">
   <div id="ld" role="status" aria-label="Loading">
-    <svg class="ld-svg" viewBox="0 0 900 220" aria-hidden="true">
-      <defs>
-        <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#C96B50" />
-          <stop offset="100%" stop-color="#18382B" />
-        </linearGradient>
-        <clipPath id="ldTextClip">
-          <text x="50%" y="56%" text-anchor="middle" dominant-baseline="middle" font-size="168" font-weight="700"
-            letter-spacing="-6">ROSHANI</text>
-        </clipPath>
-      </defs>
-      <text x="50%" y="56%" text-anchor="middle" dominant-baseline="middle" font-size="168" font-weight="700"
-        letter-spacing="-6" fill="none" stroke="rgba(24,56,43,0.22)" stroke-width="2">ROSHANI</text>
-      <g clip-path="url(#ldTextClip)">
-        <path id="ldWaveBack" fill="rgba(201,107,80,0.32)" />
-        <path id="ldWaveFront" fill="url(#waterGrad)" />
-      </g>
-    </svg>
+    <img class="ld-logo" src="/assets/images/roshani-logo.jpeg" alt="Roshani Technologies Pvt. Ltd." fetchpriority="high">
+    <p class="ld-tagline">A Better Learning<br>Future Starts Here</p>
     <div class="ld-p">loading... <b id="lp">0</b>%</div>
     <div class="ld-b"></div>
   </div>
@@ -69,7 +59,7 @@
     <div class="w">
       <nav aria-label="Main navigation">
         <a class="logo" href="/" data-route="/">
-          <img src="/assets/images/ONLY LOGO ROSHANI TECHNOLOGIES PVT LTD.png" alt="Roshani Technologies Pvt. Ltd.">
+          <img src="/assets/images/ONLY LOGO ROSHANI TECHNOLOGIES PVT LTD.webp" alt="Roshani Technologies Pvt. Ltd." fetchpriority="high" decoding="async">
           Roshani Technologies Pvt. Ltd.
         </a>
         <div class="links" id="lk">
@@ -134,11 +124,11 @@
             CAM, CAE and related technologies.</p>
           <div class="about-stats-card rv" aria-label="Roshani Technologies milestones">
             <div class="about-stat">
-              <b data-count="34" data-suffix="+">0+</b>
+              <b data-count="40" data-suffix="+">40+</b>
               <span>Years of<br>Experience</span>
             </div>
             <div class="about-stat">
-              <b data-count="10" data-suffix="M+">0M+</b>
+              <b data-count="1" data-suffix="M+">0M+</b>
               <span>Students &amp;<br>Professionals<br>Trained</span>
             </div>
             <div class="about-stat">
@@ -157,11 +147,11 @@
           <div class="lead-frame">
             <figure class="lead-slide is-active" role="group" aria-roledescription="slide"
               aria-label="1 of 4: Dipak O Shah, Founder">
-              <img src="/assets/images/team-dipak-o-shah-cutout.webp" width="433" height="577"
+              <img style="--portrait-x: -4%; --portrait-y: 2.5%; --portrait-scale: 1.04" src="/assets/images/team-dipak-o-shah-cutout.webp" width="433" height="577"
                 alt="Portrait of Dipak O Shah, Founder of Roshani Technologies" decoding="async">
               <figcaption class="lead-info">
                 <span class="lead-name">Dipak O Shah</span>
-                <span class="lead-role">Founder</span>
+                <span class="lead-role">Founder · 45+ years of experience</span>
                 <span class="lead-desc">Driving innovation at Roshani Technologies since 1988 across CAD, CAM, CAE, BIM
                   and AR/VR &mdash; empowering professionals through continuous learning and pushing the boundaries of
                   design and engineering.</span>
@@ -169,7 +159,7 @@
             </figure>
             <figure class="lead-slide lead-slide--cream" role="group" aria-roledescription="slide"
               aria-label="2 of 4: Jagruti D Shah, Director" aria-hidden="true">
-              <img src="/assets/images/team-jagruti-d-shah-cutout.webp" width="433" height="577"
+              <img style="--portrait-x: -1.4%; --portrait-y: -15.2%; --portrait-scale: 1.05" src="/assets/images/team-jagruti-d-shah-cutout.webp" width="433" height="577"
                 alt="Portrait of Jagruti D Shah, Director of Roshani Technologies" decoding="async" loading="lazy">
               <figcaption class="lead-info">
                 <span class="lead-name">Jagruti D Shah</span>
@@ -180,7 +170,7 @@
             </figure>
             <figure class="lead-slide" role="group" aria-roledescription="slide"
               aria-label="3 of 4: Nachiket D Shah, CEO" aria-hidden="true">
-              <img src="/assets/images/team-nachiket-d-shah-cutout.webp" width="433" height="577"
+              <img style="--portrait-x: -1.4%; --portrait-y: 2%; --portrait-scale: 1" src="/assets/images/team-nachiket-d-shah-cutout.webp" width="433" height="577"
                 alt="Portrait of Nachiket D Shah, CEO of Roshani Technologies" decoding="async" loading="lazy">
               <figcaption class="lead-info">
                 <span class="lead-name">Nachiket D Shah</span>
@@ -191,7 +181,7 @@
             </figure>
             <figure class="lead-slide" role="group" aria-roledescription="slide"
               aria-label="4 of 4: Ujala D Shah, Technical Director" aria-hidden="true">
-              <img src="/assets/images/team-ujala-d-shah-cutout.webp" width="433" height="577"
+              <img style="--portrait-x: -9%; --portrait-y: -3.3%; --portrait-scale: 1.1" src="/assets/images/team-ujala-d-shah-cutout.webp" width="433" height="577"
                 alt="Portrait of Ujala D Shah, Technical Director of Roshani Technologies" decoding="async"
                 loading="lazy">
               <figcaption class="lead-info">
@@ -247,8 +237,7 @@
               <div class="home-service-group">
                 <article class="x-card home-service-card" tabindex="0">
                   <div class="home-service-media">
-                    <img src="/assets/images/offer-consultancy.jpg" alt="Engineering and Technical Consultancy"
-                      loading="lazy">
+                    <img src="/assets/images/offer-consultancy.jpg" alt="Engineering and Technical Consultancy" loading="lazy" decoding="async">
                     <span class="home-service-badge">Consultancy</span>
                   </div>
                   <h3>Engineering &amp; Technical Consultancy</h3>
@@ -293,8 +282,7 @@
 
                 <article class="x-card home-service-card" tabindex="0">
                   <div class="home-service-media">
-                    <img src="/assets/images/offer-simulation.jpg" alt="CAE, Simulation and Engineering Analysis"
-                      loading="lazy">
+                    <img src="/assets/images/offer-simulation.jpg" alt="CAE, Simulation and Engineering Analysis" loading="lazy" decoding="async">
                     <span class="home-service-badge">Simulation</span>
                   </div>
                   <h3>CAE, Simulation &amp; Analysis</h3>
@@ -309,8 +297,8 @@
 
                 <article class="x-card home-service-card" tabindex="0">
                   <div class="home-service-media">
-                    <img src="/assets/images/offer-electrical-plant.jpg"
-                      alt="Electrical, Plant and Infrastructure Design" loading="lazy">
+                    <img src="/assets/images/offer-electrical-plant.jpg" loading="lazy" decoding="async"
+                      alt="Electrical, Plant and Infrastructure Design">
                     <span class="home-service-badge">Plant &amp; E&amp;I</span>
                   </div>
                   <h3>Electrical, Plant &amp; Piping Design</h3>
@@ -326,8 +314,7 @@
 
                 <article class="x-card home-service-card" tabindex="0">
                   <div class="home-service-media">
-                    <img src="/assets/images/offer-emerging-tech.jpg" alt="Emerging Technologies and Digital Design"
-                      loading="lazy">
+                    <img src="/assets/images/offer-emerging-tech.jpg" alt="Emerging Technologies and Digital Design" loading="lazy" decoding="async">
                     <span class="home-service-badge">Digital Tech</span>
                   </div>
                   <h3>Emerging Tech &amp; Digital Design</h3>
@@ -1350,12 +1337,12 @@
             <div class="iq-row">
               <div class="iq-field">
                 <label for="iq-name"><span class="iq-label-icon">👤</span> Full Name</label>
-                <input id="iq-name" name="name" type="text" placeholder="John Smith" autocomplete="name" required>
+                <input id="iq-name" name="name" type="text" autocomplete="name" required>
                 <span class="er" aria-live="polite"></span>
               </div>
               <div class="iq-field">
                 <label for="iq-email"><span class="iq-label-icon">✉️</span> Email Address</label>
-                <input id="iq-email" name="email" type="email" placeholder="john@example.com" autocomplete="email"
+                <input id="iq-email" name="email" type="email" autocomplete="email"
                   required>
                 <span class="er" aria-live="polite"></span>
               </div>
@@ -1366,7 +1353,7 @@
                 <label for="iq-phone"><span class="iq-label-icon">📱</span> Phone Number</label>
                 <div class="iq-phone-wrap">
                   <span class="iq-phone-prefix">+91</span>
-                  <input id="iq-phone" name="phone" type="tel" placeholder="94087 88205" autocomplete="tel" required>
+                  <input id="iq-phone" name="phone" type="tel" inputmode="numeric" pattern="[0-9]{8,16}" autocomplete="tel-national" required>
                 </div>
                 <span class="er" aria-live="polite"></span>
               </div>
@@ -1532,6 +1519,14 @@
                 d="M13.5 21v-7.5H16l.4-2.9h-2.9V8.7c0-.8.3-1.4 1.5-1.4h1.5V4.7c-.8-.1-1.6-.2-2.4-.2-2.4 0-4 1.5-4 4.1v2.1H7.5v2.9h2.6V21z" />
             </svg>
             <span>Facebook</span>
+          </a>
+          <a href="https://www.youtube.com/@ROSHNICOMPUTERSERVICES" target="_blank" rel="noopener noreferrer"
+            aria-label="YouTube — Roshani Computer Services" title="Visit Roshani Computer Services on YouTube">
+            <svg class="ft-social-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="1" y="4" width="22" height="16" rx="5" fill="#f00" />
+              <path d="M10 8v8l7-4z" fill="#fff" />
+            </svg>
+            <span>YouTube</span>
           </a>
         </div>
       </div>

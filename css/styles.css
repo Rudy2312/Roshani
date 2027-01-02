@@ -135,6 +135,7 @@ section {
 }
 
 #ld {
+  flex-direction: column;
   position: fixed;
   inset: 0;
   z-index: 300;
@@ -156,11 +157,21 @@ section {
   transform: translateY(-100%);
 }
 
-.ld-svg {
-  width: min(88vw, 760px);
+.ld-logo {
+  width: min(80vw, 420px);
   height: auto;
   display: block;
-  overflow: visible;
+  border: 2px solid #efa72d;
+  border-radius: 999px;
+}
+
+.ld-tagline {
+  margin: 16px 0 0;
+  color: #18382b;
+  font-size: clamp(1.2rem, 3vw, 2rem);
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
 }
 
 .ld-p {
@@ -524,7 +535,7 @@ nav {
   right: 0;
   bottom: 0;
   left: 38%;
-  background-image: url("/assets/images/hero-sketch.png");
+  background-image: url("/assets/images/hero-sketch.webp");
   background-size: cover;
   background-position: right center;
   opacity: 0.96;
@@ -1820,6 +1831,24 @@ footer .logo {
 }
 
 @media (min-width: 961px) {
+  footer > .w {
+    max-width: none;
+    padding-inline: clamp(40px, 5vw, 112px);
+  }
+
+  footer .fg {
+    grid-template-columns: 1.3fr 0.8fr 1.25fr 0.75fr;
+    column-gap: clamp(24px, 3vw, 64px);
+  }
+
+  footer .ft-description {
+    max-width: 43ch;
+  }
+
+  footer .ft-bottom {
+    margin-top: 28px;
+  }
+
   .ft-column {
     border-left: 1px solid rgba(246, 240, 228, 0.1);
     padding-left: 24px;
@@ -1865,6 +1894,16 @@ footer .logo {
 
 .ft-contact-list li:first-child {
   max-width: 32ch;
+}
+
+.ft-map-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .ft-bottom {
@@ -2275,6 +2314,16 @@ footer .ft-social-links a:focus-visible .ft-social-icon rect:first-of-type {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  body:has(#tools-pin:hover) #cur {
+    background: #fff;
+    box-shadow: 0 0 0 2px #172d23;
+  }
+
+  body:has(#tools-pin:hover) #cr i {
+    border-color: #fff;
+    box-shadow: 0 0 0 1px #172d23;
+  }
+
   #cur {
     display: block;
   }

@@ -117,7 +117,8 @@ module.exports = async function handler(req, res) {
     const originCheck = validateOrigin(req);
     if (!originCheck.ok) return sendJson(res, 403, { error: originCheck.error }, req);
 
-    const rl = checkRateLimit(req, res, "admin-write", { max: 60, windowMs: 5 * 60 * 1000 });
+    const rl = await checkRateLimit(req, res, "admin-write", { max: 60, windowMs: 5 * 60 * 1000 });
+    if (rl.unavailable) return sendJson(res, 503, { error: "Request limits are temporarily unavailable. Please try again." }, req);
     if (!rl.allowed) {
       return sendJson(res, 429, { error: `Too many requests. Try again in ${rl.retryAfterSeconds}s.` }, req);
     }
@@ -380,6 +381,7 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 405, { error: "Method not allowed" }, req);
   } catch (err) {
     console.error("Admin API error:", err);
+    if (err.status === 503) return sendJson(res, 503, { error: "Service temporarily unavailable. Please try again." }, req);
     return sendJson(res, 500, { error: "Internal server error." }, req);
   }
 };

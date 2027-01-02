@@ -112,53 +112,9 @@ function getSessionUser(req, db) {
   const payload = getSessionPayload(req);
   if (!payload) return null;
 
-  const users = db && Array.isArray(db.users) ? db.users : [];
-  let user = users.find((u) => u.id === payload.uid);
-  if (user) {
-    if (user.status === "suspended") return null;
-    if (!user.verified) return null;
-    // Verify tokenVersion so password resets/changes/suspensions immediately revoke old sessions
-    if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
-      return null;
-    }
-    return user;
-  }
-
-  // Fallback for separate serverless functions when ephemeral /tmp or lagging stores
-  // haven't replicated a newly created session user (e.g., Google OAuth callback -> /api/auth)
-  const deletedIds = db && Array.isArray(db.deletedUserIds) ? db.deletedUserIds : [];
-  if (deletedIds.includes(payload.uid)) return null;
-
-  const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
-  if (!email) return null;
-
-  const existingByEmail = users.find((u) => String(u.email || "").trim().toLowerCase() === email);
-  if (existingByEmail) {
-    if (existingByEmail.status === "suspended") return null;
-    if (!existingByEmail.verified) return null;
-    if ((payload.tv ?? 0) !== (existingByEmail.tokenVersion ?? 0)) return null;
-    return existingByEmail;
-  }
-
-  if (!payload.verified) return null;
-
-  user = {
-    id: payload.uid,
-    name: String(payload.name || email.split("@")[0] || "User").slice(0, 100),
-    email,
-    role: String(payload.role || "student"),
-    verified: Boolean(payload.verified),
-    oauthProvider: payload.authProvider || "password",
-    tokenVersion: payload.tv ?? 0,
-    bio: "",
-    phone: "",
-    organization: "",
-    status: "active",
-    createdAt: new Date().toISOString(),
-  };
-  if (db && Array.isArray(db.users)) {
-    db.users.push(user);
-  }
+  const user = db.users.find((candidate) => candidate.id === payload.uid);
+  if (!user || !user.verified || user.status === "suspended") return null;
+  if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) return null;
   return user;
 }
 
@@ -196,6 +152,7 @@ function sanitizeUser(u) {
     name: u.name,
     email: u.email,
     role: u.role,
+    googleLinked: Boolean(u.googleSubject),
     studentCode: u.studentCode || "",
     verified: Boolean(u.verified),
     bio: u.bio || "",
