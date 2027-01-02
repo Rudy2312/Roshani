@@ -260,6 +260,16 @@
 
     const defs = svgEl("defs");
     svg.appendChild(defs);
+    const sheetId = pathId + "-logos";
+    let sheet = props.logoSheet;
+    if (sheet) {
+      const image = svgEl("image", { id: sheetId, href: sheet.url, width: sheet.width, height: sheet.height });
+      image.addEventListener("error", () => {
+        sheet = null;
+        measure();
+      }, { once: true });
+      defs.appendChild(image);
+    }
 
     const measureEl = svgEl("text", { class: "text-loop-measure", style: textCss, "aria-hidden": "true" }, unit);
     svg.appendChild(measureEl);
@@ -439,6 +449,10 @@
       }
 
       function loadLogo(it) {
+        if (sheet && it.crop) {
+          it.aspect = it.crop[2] / it.crop[3];
+          return;
+        }
         if (!it.logo || it.aspect || it._loading) return;
         it._loading = true;
         const probe = new Image();
@@ -474,7 +488,7 @@
         const sepW = textWidth(sepChar);
         const gap = props.itemPad * 2 + sepW;
         const pending = list.some((it) => it.logo && !it.aspect);
-        const key = list.map((it) => (it.logo && it.aspect ? it.logo : it.label)).join("|") + "|" + props.fontSize;
+        const key = list.map((it) => (it.logo && it.aspect ? it.logo : it.label)).join("|") + "|" + props.fontSize + "|" + Boolean(sheet);
         if (pending) return; // wait until logos report their size
         if (key === sig && nodes.length) return;
         sig = key;
@@ -555,15 +569,18 @@
             } else if (e.it.logo) {
               const g = svgEl("g", { "aria-hidden": "true" });
               const cls = "text-loop-logo" + (e.it.raw || tone === "none" ? "" : ` text-loop-logo--${tone}`);
-              const el = svgEl("image", {
+              const attrs = {
                 class: cls,
-                href: e.it.logo,
                 x: -e.w / 2,
                 y: -e.logoH / 2,
                 width: e.logoW,
                 height: e.logoH,
                 preserveAspectRatio: "xMidYMid meet",
-              });
+              };
+              const el = sheet && e.it.crop
+                ? svgEl("svg", { ...attrs, viewBox: e.it.crop.join(" "), overflow: "hidden" })
+                : svgEl("image", { ...attrs, href: e.it.logo });
+              if (sheet && e.it.crop) el.appendChild(svgEl("use", { href: "#" + sheetId }));
               el.appendChild(svgEl("title", null, e.it.name || e.it.label));
               g.appendChild(el);
               layer.appendChild(g);

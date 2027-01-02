@@ -63,6 +63,7 @@
 
     RT.createTextLoop(tl, {
       items: RT.CLIENT_RIBBONS.companies,
+      logoSheet: RT.CLIENT_RIBBONS.sheet,
       crossItems: RT.CLIENT_RIBBONS.government,
       logoTone: "light",
       crossLogoTone: "light",
