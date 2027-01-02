@@ -8,6 +8,46 @@ const TMP_DB_PATH = "/tmp/roshani-db.json";
 const KV_KEY = "roshani_technologies_db_v1";
 const STORE_VERSION = Symbol("roshaniStoreVersion");
 
+const PROFILE_BASELINE = Symbol("supabaseProfiles");
+const HIDDEN_ACCOUNTS = Symbol("accountsWithoutProfiles");
+
+function profileRow(user) {
+  return {
+    id: user.id, name: user.name, email: user.email, role: user.role,
+    verified: Boolean(user.verified), status: user.status || "active",
+    organization: user.organization || "", phone: user.phone || "", bio: user.bio || "",
+    created_at: user.createdAt,
+  };
+}
+
+async function readProfiles(baseUrl, secret, accounts) {
+  const byId = new Map(accounts.map(account => [account.id, account]));
+  const users = [];
+  let offset = 0;
+  while (true) {
+    const query = new URLSearchParams({
+      select: "id,name,email,role,verified,status,organization,phone,bio,created_at",
+      order: "id.asc", limit: "500", offset: String(offset),
+    });
+    const res = await supabaseFetch(`${baseUrl}/rest/v1/roshani_users?${query}`, {
+      cache: "no-store", headers: buildSupabaseHeaders(secret, { Prefer: "count=exact" }),
+    });
+    if (!res.ok) throw new Error(`Supabase user profile read failed (${res.status}).`);
+    const rows = await res.json();
+    if (!Array.isArray(rows)) throw new Error("Invalid Supabase user profile response.");
+    for (const row of rows) {
+      const { created_at, ...profile } = row;
+      const account = byId.get(row.id);
+      users.push({ ...account, ...profile, email: String(profile.email || "").trim().toLowerCase(),
+        createdAt: created_at || account?.createdAt });
+    }
+    offset += rows.length;
+    const count = res.headers?.get("content-range")?.split("/")[1];
+    if (!rows.length || (count && count !== "*" ? offset >= Number(count) : rows.length < 500)) break;
+  }
+  return users;
+}
+
 function normalizeVersion(val) {
   if (typeof val === "number") {
     if (!Number.isSafeInteger(val) || val <= 0) return null;
@@ -1087,6 +1127,15 @@ async function supabaseGet() {
     throw new Error("Supabase GET error: invalid store version.");
   }
   if (data && typeof data === "object") {
+    const accounts = data.users || [];
+    const deletedIds = new Set(data.deletedUserIds || []);
+    const profiles = await readProfiles(baseUrl, secret, accounts);
+    data.users = profiles.filter(user => !deletedIds.has(user.id));
+    const visibleIds = new Set(profiles.map(user => user.id));
+    // A signup may have committed credentials while its profile insert is still in flight.
+    // Preserve unseen credentials in storage without making them available for login.
+    data[HIDDEN_ACCOUNTS] = accounts.filter(user => !visibleIds.has(user.id) && !deletedIds.has(user.id));
+    data[PROFILE_BASELINE] = new Map(data.users.map(user => [user.id, profileRow(user)]));
     Object.defineProperty(data, STORE_VERSION, {
       value: ver,
       writable: true,
@@ -1129,6 +1178,15 @@ async function supabaseUpsert(table, rows, conflictCol = "id") {
   }
 }
 
+async function updateProfile(baseUrl, secret, id, edits) {
+  const res = await supabaseFetch(`${baseUrl}/rest/v1/roshani_users?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: buildSupabaseHeaders(secret, { "Content-Type": "application/json" }),
+    body: JSON.stringify(edits),
+  });
+  if (!res.ok) throw new Error(`Supabase profile update failed (${res.status}).`);
+}
+
 async function supabaseSet(db, options = {}) {
   const { baseUrl, secret } = getSupabaseConfig();
   if (!baseUrl || !secret) return false;
@@ -1146,7 +1204,9 @@ async function supabaseSet(db, options = {}) {
     body: JSON.stringify({
       p_id: KV_KEY,
       p_expected_version: expectedVersion,
-      p_data: db,
+      p_data: db[HIDDEN_ACCOUNTS]?.length
+        ? { ...db, users: [...db.users, ...db[HIDDEN_ACCOUNTS]] }
+        : db,
     }),
   });
   if (!res.ok) {
@@ -1193,19 +1253,21 @@ async function supabaseSet(db, options = {}) {
   const tasks = [];
 
   if (syncTables.has("users")) {
-    const userRows = (db.users || []).map((u) => ({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      role: u.role,
-      verified: Boolean(u.verified),
-      status: u.status || "active",
-      organization: u.organization || "",
-      phone: u.phone || "",
-      bio: u.bio || "",
-      created_at: u.createdAt || new Date().toISOString(),
-    }));
-    tasks.push(supabaseUpsert("roshani_users", userRows));
+    const baseline = db[PROFILE_BASELINE] || new Map();
+    const newProfiles = [];
+    for (const user of db.users || []) {
+      const profile = profileRow(user);
+      const previous = baseline.get(user.id);
+      if (!previous) {
+        newProfiles.push(profile);
+        continue;
+      }
+      const edits = Object.fromEntries(Object.entries(profile).filter(([key, value]) => value !== previous[key]));
+      if (Object.keys(edits).length) {
+        tasks.push(updateProfile(baseUrl, secret, user.id, edits));
+      }
+    }
+    tasks.push(supabaseUpsert("roshani_users", newProfiles));
   }
 
   if (syncTables.has("blogs")) {
@@ -1260,6 +1322,9 @@ async function supabaseSet(db, options = {}) {
     }
   }
 
+  if (syncTables.has("users")) {
+    db[PROFILE_BASELINE] = new Map(db.users.map(user => [user.id, profileRow(user)]));
+  }
   return true;
 }
 
@@ -1289,7 +1354,7 @@ function getWritableFilePath() {
 }
 
 function ensureDemoAccounts(db) {
-  if (isProductionRuntime()) return false;
+  if (isProductionRuntime() || db[PROFILE_BASELINE]) return false;
   if (!Array.isArray(db.users)) db.users = [];
   if (db._demoSeeded) return false;
 
